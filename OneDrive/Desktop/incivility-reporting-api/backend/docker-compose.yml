@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: incivility_api
+    ports:
+      - "5000:5000"
+    volumes:
+      - .:/app
+    environment:
+      - FLASK_APP=app
+      - FLASK_DEBUG=1
+      - JWT_SECRET_KEY=033bd2b45c7d2933e645fc5ccbcfdf074fc823db822b6fe64a9def915161fd1c
+      - DATABASE_URL=postgresql://postgres:Yessin7*2@host.docker.internal:5432/incivility_reports_dev
+    command: flask run --host=0.0.0.0

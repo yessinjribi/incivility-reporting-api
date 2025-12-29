@@ -1,0 +1,88 @@
+classDiagram
+  direction LR
+  
+  class Municipality {
+    +UUID id
+    +string name_ar
+    +string name_fr
+    +string name_en
+    +string governorate_ar
+    +string governorate_fr
+    +string governorate_en
+    +datetime created_at
+  }
+  
+  class Citizen {
+    +UUID id
+    +string email
+    +string password_hash
+    +string full_name
+    +UUID home_municipality_id
+    +bool verified
+    +datetime created_at
+  }
+  
+  class MunicipalityOfficial {
+    +UUID id
+    +string email
+    +string password_hash
+    +string full_name
+    +UUID home_municipality_id
+    +UUID work_municipality_id
+    +DepartmentKey department_key
+    +OfficialRole role
+    +string invite_token_hash
+    +datetime invite_expires_at
+    +bool invite_consumed
+    +bool verified
+    +datetime created_at
+  }
+  
+  class Category {
+    +UUID id
+    +string key
+    +DepartmentKey department_key
+    +int severity_default
+    +string name_ar
+    +string name_fr
+    +string name_en
+    +string description_ar
+    +string description_fr
+    +string description_en
+    +bool active
+    +datetime created_at
+  }
+  
+  class Report {
+    +UUID id
+    +string case_id
+    +string title
+    +string description
+    +UUID municipality_id
+    +UUID category_id
+    +ReportStatus status
+    +float latitude
+    +float longitude
+    +ReportReporterType reporter_type
+    +PrivacyMode privacy_mode
+    +float impact_score
+    +float manual_priority_boost
+    +UUID reporter_citizen_id
+    +UUID reporter_official_id
+    +UUID assigned_to_official_id
+    +UUID assigned_by_official_id
+    +UUID resolved_by_official_id
+    +JSON photos
+    +JSON crowd_validations
+    +JSON status_history
+    +datetime created_at
+    +datetime updated_at
+    +datetime resolved_at
+  }
+  
+  Municipality "1" --> "*" Report
+  Municipality "1" --> "*" Citizen
+  Municipality "1" --> "*" MunicipalityOfficial
+  Category "1" --> "*" Report
+  Citizen "1" --> "*" Report
+  MunicipalityOfficial "1" --> "*" Report
