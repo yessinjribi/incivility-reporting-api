@@ -2,6 +2,7 @@ from database import db
 from models.enums import ReportStatus, ReportReporterType
 from datetime import datetime
 import uuid
+from sqlalchemy.orm.attributes import flag_modified
 
 
 class Report(db.Model):
@@ -104,6 +105,7 @@ class Report(db.Model):
             "created_at": datetime.utcnow().isoformat()
         }
         self.photos.append(photo)
+        flag_modified(self, "photos")
     
     def add_citizen_confirmation(self, validator_citizen_id, validator_full_name, proof_photos, comment=None, description=None, previous_priority=None, new_priority=None):
         """Record a citizen confirmation of the report"""
@@ -121,6 +123,7 @@ class Report(db.Model):
             "created_at": datetime.utcnow().isoformat() + "Z"
         }
         self.citizen_confirmations.append(confirmation)
+        flag_modified(self, "citizen_confirmations")
 
     def add_resolution_submission(self, citizen_id, citizen_full_name, photos, comment, previous_priority=None, new_priority=None):
         """Record a citizen resolution submission"""
@@ -137,6 +140,7 @@ class Report(db.Model):
             "created_at": datetime.utcnow().isoformat() + "Z"
         }
         self.resolution_submissions.append(submission)
+        flag_modified(self, "resolution_submissions")
     
     def add_status_change(self, from_status, to_status, changed_by_official_id, role, notes=None):
         """Add a status change to history"""
@@ -151,6 +155,7 @@ class Report(db.Model):
             "timestamp": datetime.utcnow().isoformat()
         }
         self.status_history.append(change)
+        flag_modified(self, "status_history")
     
     def __repr__(self):
         return f"<Report {self.case_id}>"

@@ -2,6 +2,7 @@ from datetime import datetime
 import hashlib
 import uuid
 from pathlib import Path
+from dateutil import parser as date_parser
 
 from flask import current_app, request
 from flask.views import MethodView
@@ -101,32 +102,21 @@ class OriginalReportSchema(Schema):
     municipality = fields.String()
     category = fields.String()
     severity = fields.Integer()
-    priority_score = fields.Float()
     created_at = fields.DateTime()
     updated_at = fields.DateTime()
     reporter = fields.Dict()
 
 
 class ConfirmationEntrySchema(Schema):
-    action_id = fields.String()
-    validator_citizen_id = fields.String()
     validator_full_name = fields.String()
     proof_photos = fields.List(fields.Dict())
-    comment = fields.String(allow_none=True)
-    description = fields.String(allow_none=True)
-    previous_priority = fields.Float(allow_none=True)
-    new_priority = fields.Float(allow_none=True)
     created_at = fields.DateTime()
 
 
 class ResolutionEntrySchema(Schema):
-    action_id = fields.String()
-    citizen_id = fields.String()
     citizen_full_name = fields.String()
     photos = fields.List(fields.Dict())
     comment = fields.String()
-    previous_priority = fields.Float(allow_none=True)
-    new_priority = fields.Float(allow_none=True)
     created_at = fields.DateTime()
 
 
@@ -193,6 +183,20 @@ def _calculate_priority_score(report: Report) -> float:
     return max(0.0, min(raw_score, 10.0))
 
 
+def _parse_iso_string(iso_string):
+    """Convert ISO 8601 string to datetime object, or return None if invalid"""
+    if iso_string is None:
+        return None
+    if isinstance(iso_string, datetime):
+        return iso_string
+    if isinstance(iso_string, str):
+        try:
+            return date_parser.isoparse(iso_string)
+        except (ValueError, TypeError):
+            return None
+    return None
+
+
 def _serialize_report(report: Report, include_priority: bool = False, include_metadata: bool = False) -> dict:
     reporter_info = {
         "type": report.reporter_type.value,
@@ -217,10 +221,39 @@ def _serialize_report(report: Report, include_priority: bool = False, include_me
         base["priority_score"] = report.priority_score
         base["department"] = report.category.department_key.value
     if include_metadata:
+        # Sort confirmations and resolutions by created_at in descending order (newest first)
+        confirmations = report.citizen_confirmations or []
+        resolutions = report.resolution_submissions or []
+        
+        # Sort by created_at timestamp descending
+        sorted_confirmations = sorted(confirmations, key=lambda x: x.get("created_at", ""), reverse=True)
+        sorted_resolutions = sorted(resolutions, key=lambda x: x.get("created_at", ""), reverse=True)
+        
+        # Format confirmations to include only required fields
+        formatted_confirmations = [
+            {
+                "validator_full_name": conf.get("validator_full_name"),
+                "proof_photos": conf.get("proof_photos", []),
+                "created_at": _parse_iso_string(conf.get("created_at"))
+            }
+            for conf in sorted_confirmations
+        ]
+        
+        # Format resolutions to include only required fields
+        formatted_resolutions = [
+            {
+                "citizen_full_name": res.get("citizen_full_name"),
+                "photos": res.get("photos", []),
+                "comment": res.get("comment"),
+                "created_at": _parse_iso_string(res.get("created_at"))
+            }
+            for res in sorted_resolutions
+        ]
+        
         return {
             "original_report": base,
-            "confirmations": report.citizen_confirmations or [],
-            "resolutions": report.resolution_submissions or []
+            "confirmations": formatted_confirmations,
+            "resolutions": formatted_resolutions
         }
     return base
 
