@@ -91,18 +91,6 @@ ENUM_TRANSLATIONS = {
             "en": "Anonymous"
         }
     },
-    "privacy_mode": {
-        "public": {
-            "ar": "عام",
-            "fr": "Public",
-            "en": "Public"
-        },
-        "municipal_only": {
-            "ar": "البلدية فقط",
-            "fr": "Municipal Seulement",
-            "en": "Municipal Only"
-        }
-    }
 }
 
 

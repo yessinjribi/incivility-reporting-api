@@ -4,6 +4,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 class Config:
     """Base configuration with common settings"""
@@ -24,9 +26,11 @@ class Config:
     SQLALCHEMY_ECHO = False
     
     # JWT
+    ACCESS_TOKEN_LIFETIME_MINUTES = int(os.getenv("ACCESS_TOKEN_LIFETIME_MINUTES", "15"))
+    REFRESH_TOKEN_LIFETIME_DAYS = int(os.getenv("REFRESH_TOKEN_LIFETIME_DAYS", "30"))
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-    JWT_ACCESS_TOKEN_EXPIRES = datetime.timedelta(hours=24)
-    JWT_REFRESH_TOKEN_EXPIRES = datetime.timedelta(days=30)
+    JWT_ACCESS_TOKEN_EXPIRES = datetime.timedelta(minutes=ACCESS_TOKEN_LIFETIME_MINUTES)
+    JWT_REFRESH_TOKEN_EXPIRES = datetime.timedelta(days=REFRESH_TOKEN_LIFETIME_DAYS)
     
     # Frontend
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
@@ -40,12 +44,37 @@ class Config:
     MAX_PHOTO_SIZE_MB = 5
     MAX_PHOTOS_PER_REPORT = 10
     ALLOWED_IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp'}
+
+    # Local file storage helpers (used when no cloud storage configured)
+    PHOTO_UPLOAD_PATH = os.getenv("PHOTO_UPLOAD_PATH", os.path.join(BASE_DIR, "uploads", "photos"))
+    PHOTO_URL_BASE = os.getenv("PHOTO_URL_BASE", "/media/photos")
+    PHOTO_STORAGE_PROVIDER = os.getenv("PHOTO_STORAGE_PROVIDER", "local")
     
     # Validation limits
     MAX_TITLE_LENGTH = 50
     MAX_DESCRIPTION_LENGTH = 500
     MIN_PASSWORD_LENGTH = 12
     EMAIL_VERIFICATION_CODE_EXPIRY_MINUTES = 15
+    
+    # Report scoring
+    REPORT_DEFAULT_SEVERITY = 3
+    REPORT_SEVERITY_WEIGHT = 1.0
+    REPORT_RECENCY_WEIGHT = 1.0
+    REPORT_RECENCY_DECAY_HOURS = 1.0
+    REPORT_MANUAL_PRIORITY_BOOST_WEIGHT = 1.0
+    REPORT_CROWD_VALIDATION_BOOST_INCREMENT = float(os.getenv("REPORT_CROWD_VALIDATION_BOOST_INCREMENT", "0.6"))
+    REPORT_RESOLUTION_PRIORITY_RESET = float(os.getenv("REPORT_RESOLUTION_PRIORITY_RESET", "0.0"))
+    # Email verification
+    SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
+    SENDGRID_SENDER_EMAIL = os.getenv("SENDGRID_SENDER_EMAIL", "noreply@incivility-management.tn")
+    EMAIL_VERIFICATION_ENDPOINT = os.getenv(
+        "EMAIL_VERIFICATION_ENDPOINT",
+        "http://localhost:5000/api/v1/auth/verify-email"
+    )
+    EMAIL_VERIFICATION_REDIRECT_URL = os.getenv(
+        "EMAIL_VERIFICATION_REDIRECT_URL",
+        "https://app.incivility.tn/verification-complete"
+    )
     
     # CAPTCHA
     HCAPTCHA_SECRET_KEY = os.getenv("HCAPTCHA_SECRET_KEY")

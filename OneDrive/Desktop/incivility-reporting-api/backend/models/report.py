@@ -1,14 +1,13 @@
 from database import db
-from models.enums import ReportStatus, ReportReporterType, PrivacyMode
-import uuid
+from models.enums import ReportStatus, ReportReporterType
 from datetime import datetime
+import uuid
 
 
 class Report(db.Model):
     __tablename__ = "reports"
     
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    case_id = db.Column(db.String(50), unique=True, nullable=False)
+    case_id = db.Column(db.String(50), primary_key=True, nullable=False)
     title = db.Column(db.String(50), nullable=False)
     description = db.Column(db.String(500), nullable=False)
     municipality_id = db.Column(db.String(36), db.ForeignKey("municipalities.id"), nullable=False)
@@ -17,9 +16,9 @@ class Report(db.Model):
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
     reporter_type = db.Column(db.Enum(ReportReporterType), nullable=False)
-    privacy_mode = db.Column(db.Enum(PrivacyMode), nullable=True)
-    impact_score = db.Column(db.Float, nullable=False, default=1.0)
     manual_priority_boost = db.Column(db.Float, nullable=False, default=0.0)
+    severity = db.Column(db.Integer, nullable=False, default=3)
+    priority_score = db.Column(db.Float, nullable=False, default=0.0)
     
     # Reporter relationships
     reporter_citizen_id = db.Column(db.String(36), db.ForeignKey("citizens.id"), nullable=True)
@@ -34,8 +33,16 @@ class Report(db.Model):
     photos = db.Column(db.JSON, nullable=False, default=list)
     # Structure: [{"url": "...", "type": "report|completion", "storage_provider": "...", "created_at": "..."}]
     
-    crowd_validations = db.Column(db.JSON, nullable=False, default=list)
-    # Structure: [{"validator_citizen_id": "...", "proof_photo_url": "...", "comment": "...", "created_at": "..."}]
+    citizen_confirmations = db.Column(
+        "crowd_validations",
+        db.JSON,
+        nullable=False,
+        default=list
+    )
+    # Structure: [{"action_id": "...", "validator_citizen_id": "...", "validator_full_name": "...", "proof_photos": [{"url": "...", "type": "..."}], "comment": "...", "description": "...", "previous_priority": 1.2, "new_priority": 2.3, "created_at": "..."}]
+
+    resolution_submissions = db.Column(db.JSON, nullable=False, default=list)
+    # Structure: [{"citizen_id": "...", "citizen_full_name": "...", "photos": [{"url": "...", "type": "..."}], "comment": "...", "previous_priority": 5.0, "new_priority": 0.0, "created_at": "..."}]
     
     status_history = db.Column(db.JSON, nullable=False, default=list)
     # Structure: [{"from_status": "...", "to_status": "...", "changed_by_official_id": "...", "role": "...", "notes": "...", "timestamp": "..."}]
@@ -98,17 +105,38 @@ class Report(db.Model):
         }
         self.photos.append(photo)
     
-    def add_validation(self, validator_citizen_id, proof_photo_url, comment=None):
-        """Add a crowd validation"""
-        if self.crowd_validations is None:
-            self.crowd_validations = []
-        validation = {
+    def add_citizen_confirmation(self, validator_citizen_id, validator_full_name, proof_photos, comment=None, description=None, previous_priority=None, new_priority=None):
+        """Record a citizen confirmation of the report"""
+        if self.citizen_confirmations is None:
+            self.citizen_confirmations = []
+        confirmation = {
+            "action_id": str(uuid.uuid4()),
             "validator_citizen_id": validator_citizen_id,
-            "proof_photo_url": proof_photo_url,
+            "validator_full_name": validator_full_name,
+            "proof_photos": proof_photos,
             "comment": comment,
-            "created_at": datetime.utcnow().isoformat()
+            "description": description,
+            "previous_priority": previous_priority,
+            "new_priority": new_priority,
+            "created_at": datetime.utcnow().isoformat() + "Z"
         }
-        self.crowd_validations.append(validation)
+        self.citizen_confirmations.append(confirmation)
+
+    def add_resolution_submission(self, citizen_id, citizen_full_name, photos, comment, previous_priority=None, new_priority=None):
+        """Record a citizen resolution submission"""
+        if self.resolution_submissions is None:
+            self.resolution_submissions = []
+        submission = {
+            "action_id": str(uuid.uuid4()),
+            "citizen_id": citizen_id,
+            "citizen_full_name": citizen_full_name,
+            "photos": photos,
+            "comment": comment,
+            "previous_priority": previous_priority,
+            "new_priority": new_priority,
+            "created_at": datetime.utcnow().isoformat() + "Z"
+        }
+        self.resolution_submissions.append(submission)
     
     def add_status_change(self, from_status, to_status, changed_by_official_id, role, notes=None):
         """Add a status change to history"""

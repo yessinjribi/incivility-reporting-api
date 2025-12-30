@@ -44,7 +44,3 @@ class ReportReporterType(StrEnum):
     ANONYMOUS = "anonymous"
 
 
-class PrivacyMode(StrEnum):
-    # Must match translations.py ENUM_TRANSLATIONS["privacy_mode"] keys
-    PUBLIC = "public"
-    MUNICIPAL_ONLY = "municipal_only"

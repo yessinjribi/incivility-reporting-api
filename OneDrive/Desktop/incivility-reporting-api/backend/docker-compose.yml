@@ -13,4 +13,7 @@ services:
       - FLASK_DEBUG=1
       - JWT_SECRET_KEY=033bd2b45c7d2933e645fc5ccbcfdf074fc823db822b6fe64a9def915161fd1c
       - DATABASE_URL=postgresql://postgres:Yessin7*2@host.docker.internal:5432/incivility_reports_dev
+      - SENDGRID_API_KEY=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
+      - SENDGRID_SENDER_EMAIL=yessinjribi7@gmail.com
+      - EMAIL_VERIFICATION_REDIRECT_URL=https://app.incivility.tn/verification-complete
     command: flask run --host=0.0.0.0

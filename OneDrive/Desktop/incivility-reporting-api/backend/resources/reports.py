@@ -1,0 +1,530 @@
+from datetime import datetime
+import hashlib
+import uuid
+from pathlib import Path
+
+from flask import current_app, request
+from flask.views import MethodView
+from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_smorest import Blueprint, abort
+from marshmallow import Schema, ValidationError, fields, validates_schema
+from marshmallow.validate import Length, OneOf, Range
+from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
+
+from config import Config
+from database import db
+from models import (
+    Category,
+    Citizen,
+    Municipality,
+    Report,
+    ReportReporterType
+)
+from services.captcha import verify_captcha_token
+from services.storage import persist_report_photos
+
+
+blp = Blueprint(
+    "reports",
+    __name__,
+    url_prefix="/api/v1/reports",
+    description="Endpoints for citizen reporting"
+)
+
+
+class PhotoPayloadSchema(Schema):
+    data = fields.Str(required=True, metadata={"description": "Base64-encoded image or data URI"})
+    filename = fields.Str(required=False, allow_none=True)
+    type = fields.Str(validate=OneOf(["report", "completion"]), load_default="report")
+
+
+class ReportSubmitSchema(Schema):
+    title = fields.Str(required=True, validate=Length(max=Config.MAX_TITLE_LENGTH))
+    description = fields.Str(required=True, validate=Length(max=Config.MAX_DESCRIPTION_LENGTH))
+    municipality_id = fields.UUID(required=True)
+    category_id = fields.UUID(required=True)
+    latitude = fields.Float(required=True, validate=Range(min=-90, max=90))
+    longitude = fields.Float(required=True, validate=Range(min=-180, max=180))
+    photos = fields.List(fields.Nested(PhotoPayloadSchema), load_default=list)
+    captcha_token = fields.Str(required=True)
+
+    @validates_schema
+    def validate_photo_limit(self, data, **kwargs):
+        photos = data.get("photos", [])
+        if len(photos) > Config.MAX_PHOTOS_PER_REPORT:
+            raise ValidationError(
+                f"No more than {Config.MAX_PHOTOS_PER_REPORT} photos are allowed",
+                field_name="photos"
+            )
+
+
+class ReportResponseSchema(Schema):
+    case_id = fields.String()
+    status = fields.String()
+    department = fields.String()
+    category = fields.String()
+    municipality = fields.String()
+    priority_score = fields.Float()
+    severity = fields.Integer()
+    created_at = fields.DateTime()
+    photos = fields.List(fields.Dict(), dump_only=True)
+    title = fields.String()
+    description = fields.String()
+    latitude = fields.Float()
+    longitude = fields.Float()
+    reporter = fields.Dict()
+
+class ReportListSchema(Schema):
+    case_id = fields.String()
+    title = fields.String()
+    description = fields.String()
+    photos = fields.List(fields.Dict(), dump_only=True)
+    latitude = fields.Float()
+    longitude = fields.Float()
+    status = fields.String()
+    municipality = fields.String()
+    severity = fields.Integer()
+    reported_at = fields.DateTime(attribute="created_at")
+    updated_at = fields.DateTime()
+    reporter = fields.Dict()
+
+
+class OriginalReportSchema(Schema):
+    case_id = fields.String()
+    title = fields.String()
+    description = fields.String()
+    photos = fields.List(fields.Dict(), dump_only=True)
+    latitude = fields.Float()
+    longitude = fields.Float()
+    status = fields.String()
+    municipality = fields.String()
+    category = fields.String()
+    severity = fields.Integer()
+    priority_score = fields.Float()
+    created_at = fields.DateTime()
+    updated_at = fields.DateTime()
+    reporter = fields.Dict()
+
+
+class ConfirmationEntrySchema(Schema):
+    action_id = fields.String()
+    validator_citizen_id = fields.String()
+    validator_full_name = fields.String()
+    proof_photos = fields.List(fields.Dict())
+    comment = fields.String(allow_none=True)
+    description = fields.String(allow_none=True)
+    previous_priority = fields.Float(allow_none=True)
+    new_priority = fields.Float(allow_none=True)
+    created_at = fields.DateTime()
+
+
+class ResolutionEntrySchema(Schema):
+    action_id = fields.String()
+    citizen_id = fields.String()
+    citizen_full_name = fields.String()
+    photos = fields.List(fields.Dict())
+    comment = fields.String()
+    previous_priority = fields.Float(allow_none=True)
+    new_priority = fields.Float(allow_none=True)
+    created_at = fields.DateTime()
+
+
+class ReportCompositeSchema(Schema):
+    original_report = fields.Nested(OriginalReportSchema)
+    confirmations = fields.List(fields.Nested(ConfirmationEntrySchema))
+    resolutions = fields.List(fields.Nested(ResolutionEntrySchema))
+
+
+def _ensure_photo_collection(photos):
+    collection = photos or []
+    if len(collection) == 0:
+        raise ValidationError("At least one photo is required", field_name="photos")
+    if len(collection) > Config.MAX_PHOTOS_PER_REPORT:
+        raise ValidationError(
+            f"No more than {Config.MAX_PHOTOS_PER_REPORT} photos are allowed",
+            field_name="photos"
+        )
+
+
+class ReportConfirmationSchema(Schema):
+    photos = fields.List(fields.Nested(PhotoPayloadSchema), required=True)
+    description = fields.Str(validate=Length(max=Config.MAX_DESCRIPTION_LENGTH), allow_none=True)
+    comment = fields.Str(required=False, allow_none=True)
+
+    @validates_schema
+    def validate_photos(self, data, **kwargs):
+        _ensure_photo_collection(data.get("photos"))
+
+
+class ReportResolutionSchema(Schema):
+    photos = fields.List(fields.Nested(PhotoPayloadSchema), required=True)
+    comment = fields.Str(required=True, validate=Length(max=Config.MAX_DESCRIPTION_LENGTH))
+
+    @validates_schema
+    def validate_photos(self, data, **kwargs):
+        _ensure_photo_collection(data.get("photos"))
+
+
+def _build_case_id() -> str:
+    now = datetime.utcnow()
+    suffix = uuid.uuid4().hex[:6].upper()
+    return f"TUN-{now.year}-{now.strftime('%m%d%H%M')}-{suffix}"
+
+
+def _recency_factor(created_at: datetime) -> float:
+    decay_hours = current_app.config.get("REPORT_RECENCY_DECAY_HOURS", 1.0)
+    now = datetime.utcnow()
+    hours_since = max((now - created_at).total_seconds() / 3600.0, 0.0)
+    if decay_hours and decay_hours > 0:
+        hours_since = hours_since / decay_hours
+    return 1.0 / (hours_since + 1.0)
+
+
+def _calculate_priority_score(report: Report) -> float:
+    severity = getattr(report, "severity", current_app.config.get("REPORT_DEFAULT_SEVERITY", 3))
+    severity_weight = current_app.config.get("REPORT_SEVERITY_WEIGHT", 1.0)
+    recency_weight = current_app.config.get("REPORT_RECENCY_WEIGHT", 1.0)
+    recency = _recency_factor(report.created_at)
+    manual_boost = getattr(report, "manual_priority_boost", 0.0) or 0.0
+    manual_boost_weight = current_app.config.get("REPORT_MANUAL_PRIORITY_BOOST_WEIGHT", 1.0)
+    raw_score = (severity * severity_weight) + (recency * recency_weight)
+    raw_score += manual_boost * manual_boost_weight
+    return max(0.0, min(raw_score, 10.0))
+
+
+def _serialize_report(report: Report, include_priority: bool = False, include_metadata: bool = False) -> dict:
+    reporter_info = {
+        "type": report.reporter_type.value,
+        "name": report.reporter_citizen.full_name if report.reporter_citizen else None
+    }
+    base = {
+        "case_id": report.case_id,
+        "title": report.title,
+        "description": report.description,
+        "photos": report.photos,
+        "latitude": report.latitude,
+        "longitude": report.longitude,
+        "status": report.status.value,
+        "municipality": report.municipality.get_name(),
+        "severity": report.severity,
+        "created_at": report.created_at,
+        "updated_at": report.updated_at,
+        "reporter": reporter_info
+    }
+    base["category"] = report.category.key
+    if include_priority:
+        base["priority_score"] = report.priority_score
+        base["department"] = report.category.department_key.value
+    if include_metadata:
+        return {
+            "original_report": base,
+            "confirmations": report.citizen_confirmations or [],
+            "resolutions": report.resolution_submissions or []
+        }
+    return base
+
+
+def _photo_upload_path() -> Path:
+    return Path(current_app.config["PHOTO_UPLOAD_PATH"])
+
+
+def _compute_photo_hash_from_file(photo: dict) -> str | None:
+    path = photo.get("url")
+    if not path:
+        return None
+    filename = Path(path).name
+    candidate = _photo_upload_path() / filename
+    if not candidate.exists():
+        return None
+    digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    photo["hash"] = digest
+    return digest
+
+
+def _existing_photo_hashes(report: Report) -> set[str]:
+    hashes = set()
+    for photo in (report.photos or []):
+        digest = photo.get("hash") or _compute_photo_hash_from_file(photo)
+        if digest:
+            hashes.add(digest)
+    return hashes
+
+
+def _cleanup_stored_photos(stored_photos: list[dict]):
+    base_path = _photo_upload_path()
+    for photo in stored_photos:
+        filename = photo.get("filename")
+        if not filename:
+            continue
+        candidate = base_path / filename
+        try:
+            candidate.unlink(missing_ok=True)
+        except TypeError:
+            if candidate.exists():
+                candidate.unlink()
+
+
+def _prevent_duplicate_photos(report: Report, stored_photos: list[dict]):
+    existing_hashes = _existing_photo_hashes(report)
+    seen = set()
+    for photo in stored_photos:
+        digest = photo.get("hash")
+        if not digest:
+            continue
+        if digest in existing_hashes or digest in seen:
+            _cleanup_stored_photos(stored_photos)
+            raise ValidationError(
+                "A submitted photo was already uploaded for this report",
+                field_name="photos"
+            )
+        seen.add(digest)
+
+
+def _get_report_or_404(case_id: str) -> Report:
+    report = (
+        Report.query.options(
+            joinedload(Report.reporter_citizen),
+            joinedload(Report.municipality),
+            joinedload(Report.category)
+        )
+        .filter_by(case_id=case_id)
+        .first()
+    )
+    if not report:
+        abort(404, message="Report not found")
+    return report
+
+
+def _get_authenticated_citizen() -> Citizen:
+    identity = get_jwt_identity()
+    if not identity:
+        abort(401, message="Authentication required")
+    citizen = Citizen.query.get(identity)
+    if not citizen:
+        abort(404, message="Citizen not found")
+    return citizen
+
+
+def _calculate_citizen_confirmation_priority(report: Report) -> float:
+    base = _calculate_priority_score(report)
+    boost_increment = current_app.config.get(
+        "REPORT_CROWD_VALIDATION_BOOST_INCREMENT",
+        Config.REPORT_CROWD_VALIDATION_BOOST_INCREMENT
+    )
+    confirmations = len(report.citizen_confirmations or [])
+    boosted = base + (confirmations * boost_increment)
+    return min(10.0, boosted)
+
+
+@blp.route("")
+class ReportsResource(MethodView):
+    @jwt_required(optional=True)
+    @blp.arguments(ReportSubmitSchema)
+    @blp.response(201, ReportResponseSchema)
+    def post(self, payload):
+        captcha_token = payload.pop("captcha_token")
+        verify_captcha_token(captcha_token)
+
+        photos_payload = payload.pop("photos", [])
+
+        municipality = Municipality.query.filter_by(id=str(payload["municipality_id"]))
+        municipality = municipality.first()
+        if not municipality:
+            abort(404, message="Municipality not found")
+
+        category = Category.query.filter_by(id=str(payload["category_id"]))
+        category = category.first()
+        if not category or not category.active:
+            abort(404, message="Category not found or inactive")
+
+        reporter_type = ReportReporterType.ANONYMOUS
+        reporter_citizen = None
+        identity = get_jwt_identity()
+        if identity:
+            reporter_citizen = Citizen.query.get(identity)
+            if reporter_citizen:
+                reporter_type = ReportReporterType.CITIZEN
+
+        stored_photos = persist_report_photos(photos_payload)
+
+        report = Report(
+            case_id=_build_case_id(),
+            title=payload["title"],
+            description=payload["description"],
+            municipality_id=municipality.id,
+            category_id=category.id,
+            latitude=payload["latitude"],
+            longitude=payload["longitude"],
+            reporter_type=reporter_type,
+            reporter_citizen_id=reporter_citizen.id if reporter_citizen else None,
+            severity=getattr(category, "severity_default", current_app.config.get("REPORT_DEFAULT_SEVERITY", 3)),
+            photos=stored_photos or []
+        )
+        db.session.add(report)
+        db.session.flush()
+        report.priority_score = _calculate_priority_score(report)
+        db.session.commit()
+        db.session.refresh(report)
+
+        return _serialize_report(report, include_priority=True)
+
+    @blp.response(200, ReportListSchema(many=True))
+    def get(self):
+        governorate = request.args.get("governorate")
+        municipality_id = request.args.get("municipality_id")
+        municipality_name = request.args.get("municipality")
+
+        query = (
+            Report.query.options(
+                joinedload(Report.reporter_citizen),
+                joinedload(Report.municipality)
+            )
+            .join(Municipality)
+        )
+
+        if governorate:
+            pattern = f"%{governorate}%"
+            query = query.filter(
+                or_(
+                    Municipality.governorate_fr.ilike(pattern),
+                    Municipality.governorate_en.ilike(pattern),
+                    Municipality.governorate_ar.ilike(pattern)
+                )
+            )
+
+        if municipality_id:
+            query = query.filter(Report.municipality_id == municipality_id)
+
+        if municipality_name:
+            pattern = f"%{municipality_name}%"
+            query = query.filter(
+                or_(
+                    Municipality.name_fr.ilike(pattern),
+                    Municipality.name_en.ilike(pattern),
+                    Municipality.name_ar.ilike(pattern)
+                )
+            )
+
+        reports = (
+            query.options(
+                joinedload(Report.reporter_citizen),
+                joinedload(Report.municipality),
+                joinedload(Report.category)
+            )
+            .order_by(Report.created_at.desc())
+            .all()
+        )
+        return [_serialize_report(report) for report in reports]
+
+
+@blp.route("/me")
+class MyReportsResource(MethodView):
+    @jwt_required()
+    @blp.response(200, ReportListSchema(many=True))
+    def get(self):
+        identity = get_jwt_identity()
+        reports = (
+            Report.query.options(
+                joinedload(Report.reporter_citizen),
+                joinedload(Report.municipality),
+                joinedload(Report.category)
+            )
+            .filter(Report.reporter_citizen_id == identity)
+            .order_by(Report.created_at.desc())
+            .all()
+        )
+        return [_serialize_report(report) for report in reports]
+
+
+@blp.route("/<string:case_id>")
+class ReportDetailResource(MethodView):
+    @jwt_required(optional=True)
+    @blp.response(200, ReportCompositeSchema)
+    def get(self, case_id):
+        report = _get_report_or_404(case_id)
+        return _serialize_report(report, include_priority=True, include_metadata=True)
+
+
+@blp.route("/<string:case_id>/confirm")
+class ReportConfirmationResource(MethodView):
+    @jwt_required()
+    @blp.arguments(ReportConfirmationSchema)
+    @blp.response(200, ReportCompositeSchema)
+    def post(self, payload, case_id):
+        citizen = _get_authenticated_citizen()
+        report = _get_report_or_404(case_id)
+
+        stored_photos = persist_report_photos(payload["photos"])
+        _prevent_duplicate_photos(report, stored_photos)
+        report.photos = (report.photos or []) + stored_photos
+
+        proof_photos = [
+            {
+                "url": photo["url"],
+                "type": photo.get("type"),
+                "storage_provider": photo.get("storage_provider"),
+                "created_at": photo.get("created_at")
+            }
+            for photo in stored_photos
+        ]
+        previous_priority = report.priority_score
+        report.add_citizen_confirmation(
+            citizen.id,
+            citizen.full_name,
+            proof_photos,
+            comment=payload.get("comment"),
+            description=payload.get("description"),
+            previous_priority=previous_priority,
+            new_priority=None
+        )
+        report.priority_score = _calculate_citizen_confirmation_priority(report)
+        last_validation = report.citizen_confirmations[-1]
+        last_validation["previous_priority"] = previous_priority
+        last_validation["new_priority"] = report.priority_score
+        db.session.commit()
+        db.session.refresh(report)
+        return _serialize_report(report, include_priority=True, include_metadata=True)
+
+
+@blp.route("/<string:case_id>/resolve")
+class ReportResolutionResource(MethodView):
+    @jwt_required()
+    @blp.arguments(ReportResolutionSchema)
+    @blp.response(200, ReportCompositeSchema)
+    def post(self, payload, case_id):
+        citizen = _get_authenticated_citizen()
+        report = _get_report_or_404(case_id)
+
+        stored_photos = persist_report_photos(payload["photos"])
+        _prevent_duplicate_photos(report, stored_photos)
+        report.photos = (report.photos or []) + stored_photos
+
+        resolution_photos = [
+            {
+                "url": photo["url"],
+                "type": photo.get("type"),
+                "storage_provider": photo.get("storage_provider"),
+                "created_at": photo.get("created_at")
+            }
+            for photo in stored_photos
+        ]
+        previous_priority = report.priority_score
+        report.add_resolution_submission(
+            citizen.id,
+            citizen.full_name,
+            resolution_photos,
+            payload["comment"],
+            previous_priority=previous_priority,
+            new_priority=None
+        )
+        report.priority_score = current_app.config.get(
+            "REPORT_RESOLUTION_PRIORITY_RESET",
+            Config.REPORT_RESOLUTION_PRIORITY_RESET
+        )
+        last_submission = report.resolution_submissions[-1]
+        last_submission["previous_priority"] = previous_priority
+        last_submission["new_priority"] = report.priority_score
+        db.session.commit()
+        db.session.refresh(report)
+        return _serialize_report(report, include_priority=True, include_metadata=True)

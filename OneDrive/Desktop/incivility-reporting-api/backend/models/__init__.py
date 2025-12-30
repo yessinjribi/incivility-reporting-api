@@ -2,8 +2,7 @@ from models.enums import (
     DepartmentKey,
     OfficialRole,
     ReportStatus,
-    ReportReporterType,
-    PrivacyMode
+    ReportReporterType
 )
 
 from models.municipality import Municipality
@@ -17,7 +16,6 @@ __all__ = [
     "OfficialRole",
     "ReportStatus",
     "ReportReporterType",
-    "PrivacyMode",
     "Municipality",
     "Category",
     "Citizen",

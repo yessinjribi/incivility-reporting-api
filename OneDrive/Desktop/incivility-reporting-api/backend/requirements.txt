@@ -33,3 +33,6 @@ pillow==10.1.0
 
 # CAPTCHA (for hCaptcha integration)
 requests==2.31.0
+
+# Email Delivery
+sendgrid==6.9.7

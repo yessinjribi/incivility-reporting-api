@@ -1,9 +1,16 @@
 from flask import Flask
 from flask_smorest import Api, Blueprint
 from flask.views import MethodView
+from flask_jwt_extended import JWTManager
 from database import db, migrate
 from config import get_config
 import os
+
+from resources.auth import blp as auth_blp
+from resources.reports import blp as reports_blp
+
+
+jwt = JWTManager()
 
 
 def create_app(config_name=None):
@@ -18,6 +25,7 @@ def create_app(config_name=None):
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
+    jwt.init_app(app)
 
     # ✅ IMPORTANT: import models so Alembic sees them
     # This must happen after db.init_app(app)
@@ -53,6 +61,8 @@ def create_app(config_name=None):
 
     # Register blueprint
     api.register_blueprint(test_blp)
+    api.register_blueprint(auth_blp)
+    api.register_blueprint(reports_blp)
 
     # Root route
     @app.route("/")

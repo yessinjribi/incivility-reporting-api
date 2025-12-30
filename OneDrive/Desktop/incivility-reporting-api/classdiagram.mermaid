@@ -54,7 +54,6 @@ classDiagram
   }
   
   class Report {
-    +UUID id
     +string case_id
     +string title
     +string description
@@ -64,9 +63,9 @@ classDiagram
     +float latitude
     +float longitude
     +ReportReporterType reporter_type
-    +PrivacyMode privacy_mode
-    +float impact_score
     +float manual_priority_boost
+    +int severity
+    +float priority_score
     +UUID reporter_citizen_id
     +UUID reporter_official_id
     +UUID assigned_to_official_id

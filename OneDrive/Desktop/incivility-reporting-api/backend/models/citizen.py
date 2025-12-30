@@ -11,6 +11,8 @@ class Citizen(db.Model):
     full_name = db.Column(db.String(100), nullable=False)
     home_municipality_id = db.Column(db.String(36), db.ForeignKey("municipalities.id"), nullable=False)
     verified = db.Column(db.Boolean, nullable=False, default=False)
+    email_verification_token = db.Column(db.String(64), unique=True, nullable=True)
+    verification_sent_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     # Relationships

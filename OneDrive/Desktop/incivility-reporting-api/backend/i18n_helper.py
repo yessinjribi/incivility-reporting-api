@@ -103,8 +103,4 @@ def localize_report_response(report_dict, locale=None):
     if 'reporter_type' in report_dict:
         report_dict['reporter_type_translated'] = localize_enum('reporter_type', report_dict['reporter_type'], locale)
     
-    # Translate privacy_mode
-    if 'privacy_mode' in report_dict and report_dict['privacy_mode']:
-        report_dict['privacy_mode_translated'] = localize_enum('privacy_mode', report_dict['privacy_mode'], locale)
-    
     return report_dict
