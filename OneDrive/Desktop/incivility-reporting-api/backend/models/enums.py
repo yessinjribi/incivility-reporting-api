@@ -45,3 +45,35 @@ class ReportReporterType(StrEnum):
     ANONYMOUS = "anonymous"
 
 
+class IncidentCategory(StrEnum):
+    """Incident types with predefined resource requirements"""
+    POTHOLE = "pothole"
+    GRAFFITI = "graffiti"
+    FLOODING = "flooding"
+    DAMAGED_INFRASTRUCTURE = "damaged_infrastructure"
+    ILLEGAL_DUMPING = "illegal_dumping"
+    STREET_CLEANING = "street_cleaning"
+    STREET_LIGHTING = "street_lighting"
+    WATER_SUPPLY = "water_supply"
+
+
+class ResourceType(StrEnum):
+    """Types of resources in municipal inventory"""
+    GARBAGE_TRUCK = "garbage_truck"
+    EQUIPMENT = "equipment"
+    CONSUMABLE = "consumable"
+
+
+class ResourceRequestType(StrEnum):
+    """Type of request from department heads"""
+    RESOURCE = "resource"
+    MAINTENANCE = "maintenance"
+
+
+class RequestStatus(StrEnum):
+    """Status of resource/maintenance requests"""
+    PENDING = "pending"
+    APPROVED = "approved"
+    DENIED = "denied"
+
+

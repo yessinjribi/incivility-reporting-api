@@ -36,6 +36,7 @@ class OfficialInviteSchema(Schema):
     full_name = fields.Str(required=True, validate=Length(max=100))
     work_municipality_id = fields.UUID(required=True)
     department_key = fields.Str(required=False, allow_none=True, validate=lambda x: x is None or x in ["parks_green_spaces", "urban_planning", "sanitation_health", "shared_services"])
+    is_department_head = fields.Bool(required=False, load_default=False)
 
 
 class OfficialLoginSchema(Schema):
@@ -117,7 +118,7 @@ class OfficialInviteResource(MethodView):
     def post(self, payload):
         """Create new official (role determined by current user's role)
         - Root Admin creates Mayors
-        - Mayor creates Department Heads and Workers in their municipality
+        - Mayor creates Department Heads (is_department_head=true) and Workers (is_department_head=false) in their municipality
         - Department Head creates Workers in their department
         """
         current_official = _get_authenticated_official()
@@ -133,6 +134,7 @@ class OfficialInviteResource(MethodView):
         # Determine what role to create based on current user's role
         target_role = None
         message_suffix = ""
+        is_department_head = payload.get("is_department_head", False)
         
         if current_official.role == OfficialRole.SUPER_ADMIN:
             # Root admin creates only mayors
@@ -140,9 +142,12 @@ class OfficialInviteResource(MethodView):
             message_suffix = "Mayor"
         
         elif current_official.role == OfficialRole.MAYOR:
-            # Mayor can create department heads and workers
-            # If department_key provided, create department head; otherwise worker
-            if payload.get("department_key"):
+            # Mayor can create department heads OR workers
+            # Both must have department_key now
+            if not payload.get("department_key"):
+                abort(400, message="department_key is required for both department heads and workers")
+            
+            if is_department_head:
                 target_role = OfficialRole.DEPT_HEAD
                 message_suffix = "Department Head"
             else:
@@ -159,6 +164,10 @@ class OfficialInviteResource(MethodView):
                 abort(400, message="department_key is required for creating workers")
             if payload["department_key"] != current_official.department_key.value:
                 abort(403, message="You can only create workers in your department")
+            
+            # Department heads can only create workers, not other department heads
+            if is_department_head:
+                abort(403, message="You can only create field workers, not department heads")
             
             target_role = OfficialRole.FIELD_WORKER
             message_suffix = "Worker"

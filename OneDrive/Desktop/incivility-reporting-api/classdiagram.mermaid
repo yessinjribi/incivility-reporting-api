@@ -79,9 +79,109 @@ classDiagram
     +datetime resolved_at
   }
   
+  class IncidentCategory {
+    +UUID id
+    +IncidentCategory category
+    +string assigned_department
+    +string description
+    +int required_workers
+    +int required_trucks
+    +JSON required_equipment
+    +JSON required_consumables
+    +int base_priority_score
+    +datetime created_at
+  }
+  
+  class MunicipalResource {
+    +UUID id
+    +ResourceType resource_type
+    +string name
+    +string description
+    +int quantity
+    +string unit
+    +float unit_cost
+    +string registration_number*
+    +string vehicle_model*
+    +date purchase_date*
+    +float mileage*
+    +float depreciation_rate
+    +float current_value
+    +date last_maintenance_date*
+    +date next_maintenance_due*
+    +int maintenance_interval_km*
+    +bool is_active
+    +datetime created_at
+  }
+  
+  class ResourceAllocation {
+    +UUID id
+    +UUID resource_id
+    +UUID municipality_id
+    +int quantity_allocated
+    +date allocation_date
+    +bool is_active
+    +datetime created_at
+  }
+  
+  class ResourceRequest {
+    +UUID id
+    +UUID department_head_id
+    +UUID municipality_id
+    +ResourceRequestType request_type
+    +UUID resource_id*
+    +int requested_quantity*
+    +string maintenance_description*
+    +float estimated_cost*
+    +RequestStatus status
+    +UUID approved_by
+    +string approval_notes
+    +datetime approved_at
+    +datetime created_at
+  }
+  
+  class DepartmentBudget {
+    +UUID id
+    +UUID department_key
+    +UUID municipality_id
+    +int fiscal_year
+    +float allocated_budget
+    +float spent_budget
+    +float q1_allocated
+    +float q1_spent
+    +float q2_allocated
+    +float q2_spent
+    +float q3_allocated
+    +float q3_spent
+    +float q4_allocated
+    +float q4_spent
+    +bool is_active
+    +datetime created_at
+  }
+  
+  class IncidentResourceUsage {
+    +UUID id
+    +string case_id
+    +UUID resource_id
+    +float quantity_used
+    +string unit
+    +float cost
+    +date usage_date
+    +string notes
+    +datetime created_at
+  }
+  
   Municipality "1" --> "*" Report
   Municipality "1" --> "*" Citizen
   Municipality "1" --> "*" MunicipalityOfficial
+  Municipality "1" --> "*" ResourceAllocation
+  Municipality "1" --> "*" DepartmentBudget
+  Municipality "1" --> "*" ResourceRequest
   Category "1" --> "*" Report
+  IncidentCategory "1" --> "*" MunicipalResource
+  MunicipalResource "1" --> "*" ResourceAllocation
+  MunicipalResource "1" --> "*" ResourceRequest
+  MunicipalResource "1" --> "*" IncidentResourceUsage
+  Report "1" --> "*" IncidentResourceUsage
   Citizen "1" --> "*" Report
   MunicipalityOfficial "1" --> "*" Report
+  MunicipalityOfficial "1" --> "*" ResourceRequest

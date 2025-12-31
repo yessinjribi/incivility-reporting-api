@@ -9,6 +9,9 @@ import os
 from resources.auth import blp as auth_blp
 from resources.reports import blp as reports_blp
 from resources.officials import blp as officials_blp
+from resources.workers import blp as workers_blp
+from resources.department_heads import blp as dept_heads_blp
+from resources.mayors import blp as mayors_blp
 
 
 jwt = JWTManager()
@@ -60,11 +63,14 @@ def create_app(config_name=None):
                 "version": app.config["API_VERSION"]
             }
 
-    # Register blueprint
+    # Register blueprints
     api.register_blueprint(test_blp)
     api.register_blueprint(auth_blp)
     api.register_blueprint(reports_blp)
     api.register_blueprint(officials_blp)
+    api.register_blueprint(workers_blp)
+    api.register_blueprint(dept_heads_blp)
+    api.register_blueprint(mayors_blp)
 
     # Root route
     @app.route("/")
