@@ -22,6 +22,7 @@ from models import (
     Report,
     ReportReporterType
 )
+from models.enums import ReportStatus
 from services.captcha import verify_captcha_token
 from services.storage import persist_report_photos
 
@@ -124,6 +125,45 @@ class ReportCompositeSchema(Schema):
     original_report = fields.Nested(OriginalReportSchema)
     confirmations = fields.List(fields.Nested(ConfirmationEntrySchema))
     resolutions = fields.List(fields.Nested(ResolutionEntrySchema))
+
+
+class HeatmapClusterSchema(Schema):
+    latitude = fields.Float()
+    longitude = fields.Float()
+    count = fields.Integer()
+    intensity = fields.Float()
+    categories = fields.Dict()
+
+
+class StatisticsSchema(Schema):
+    total_reports = fields.Integer()
+    resolved_count = fields.Integer()
+    pending_count = fields.Integer()
+    avg_resolution_time_hours = fields.Float(allow_none=True)
+    top_categories = fields.List(fields.Dict())
+    total_validations = fields.Integer()
+
+
+class CitizenValidationSchema(Schema):
+    case_id = fields.String()
+    title = fields.String()
+    description = fields.String()
+    municipality = fields.String()
+    category = fields.String()
+    status = fields.String()
+    created_at = fields.DateTime()
+    validation_details = fields.Dict()
+
+
+class CitizenResolutionCommentSchema(Schema):
+    case_id = fields.String()
+    title = fields.String()
+    description = fields.String()
+    municipality = fields.String()
+    category = fields.String()
+    status = fields.String()
+    created_at = fields.DateTime()
+    resolution_details = fields.Dict()
 
 
 def _ensure_photo_collection(photos):
@@ -561,3 +601,206 @@ class ReportResolutionResource(MethodView):
         db.session.commit()
         db.session.refresh(report)
         return _serialize_report(report, include_priority=True, include_metadata=True)
+
+
+@blp.route("/heatmap")
+class HeatmapResource(MethodView):
+    @blp.response(200)
+    def get(self):
+        """Get heatmap data with geospatial clusters"""
+        municipality_id = request.args.get("municipality_id")
+        category_id = request.args.get("category_id")
+        
+        query = Report.query.filter(Report.status != ReportStatus.ARCHIVED)
+        
+        if municipality_id:
+            query = query.filter(Report.municipality_id == municipality_id)
+        
+        if category_id:
+            query = query.filter(Report.category_id == category_id)
+        
+        reports = query.all()
+        
+        # Group reports by proximity (simple grid-based clustering)
+        # Using 0.01 degree grid (~1km at equator)
+        grid_size = 0.01
+        clusters = {}
+        
+        for report in reports:
+            grid_x = round(report.latitude / grid_size) * grid_size
+            grid_y = round(report.longitude / grid_size) * grid_size
+            cluster_key = (grid_x, grid_y)
+            
+            if cluster_key not in clusters:
+                clusters[cluster_key] = {
+                    "latitude": grid_x,
+                    "longitude": grid_y,
+                    "count": 0,
+                    "categories": {}
+                }
+            
+            clusters[cluster_key]["count"] += 1
+            category_key = report.category.key if report.category else "unknown"
+            clusters[cluster_key]["categories"][category_key] = \
+                clusters[cluster_key]["categories"].get(category_key, 0) + 1
+        
+        # Convert to list and calculate intensity (0-1 scale)
+        max_count = max([c["count"] for c in clusters.values()], default=1)
+        result = []
+        for cluster in clusters.values():
+            cluster["intensity"] = min(cluster["count"] / max_count, 1.0)
+            result.append(cluster)
+        
+        return {"clusters": result, "total_reports": len(reports)}
+
+
+@blp.route("/statistics")
+class StatisticsResource(MethodView):
+    @blp.response(200)
+    def get(self):
+        """Get public statistics about reports"""
+        municipality_id = request.args.get("municipality_id")
+        
+        query = Report.query
+        
+        if municipality_id:
+            query = query.filter(Report.municipality_id == municipality_id)
+        
+        total_reports = query.count()
+        resolved_count = query.filter(Report.status == ReportStatus.RESOLVED).count()
+        pending_count = query.filter(Report.status.in_([
+            ReportStatus.RECEIVED,
+            ReportStatus.VALIDATED,
+            ReportStatus.ASSIGNED,
+            ReportStatus.IN_PROGRESS
+        ])).count()
+        
+        # Calculate average resolution time
+        resolved_reports = query.filter(
+            Report.status == ReportStatus.RESOLVED,
+            Report.resolved_at.isnot(None)
+        ).all()
+        
+        avg_resolution_hours = None
+        if resolved_reports:
+            total_hours = 0
+            for report in resolved_reports:
+                if report.resolved_at and report.created_at:
+                    hours = (report.resolved_at - report.created_at).total_seconds() / 3600
+                    total_hours += hours
+            avg_resolution_hours = total_hours / len(resolved_reports)
+        
+        # Get top categories
+        category_stats = db.session.query(
+            Category.key,
+            db.func.count(Report.case_id).label("count")
+        ).join(Report).group_by(Category.key).order_by(
+            db.func.count(Report.case_id).desc()
+        ).limit(5).all()
+        
+        top_categories = [
+            {"category": cat[0], "count": cat[1]} for cat in category_stats
+        ]
+        
+        # Get total validations
+        total_validations = 0
+        for report in query.all():
+            total_validations += len(report.citizen_confirmations or [])
+        
+        return {
+            "total_reports": total_reports,
+            "resolved_count": resolved_count,
+            "pending_count": pending_count,
+            "avg_resolution_time_hours": avg_resolution_hours,
+            "top_categories": top_categories,
+            "total_validations": total_validations
+        }
+
+
+@blp.route("/citizen/my-validations")
+class CitizenValidationsResource(MethodView):
+    @jwt_required()
+    @blp.response(200, CitizenValidationSchema(many=True))
+    def get(self):
+        """Get all reports validated by authenticated citizen"""
+        citizen = _get_authenticated_citizen()
+        citizen_id = citizen.id
+        citizen_name = citizen.full_name
+        
+        # Get all reports where this citizen has validated
+        reports = Report.query.options(
+            joinedload(Report.municipality),
+            joinedload(Report.category)
+        ).all()
+        
+        validated_reports = []
+        for report in reports:
+            confirmations = report.citizen_confirmations or []
+            # Check if this citizen is in the confirmations list
+            for confirmation in confirmations:
+                if confirmation.get("validator_citizen_id") == citizen_id:
+                    validation_details = {
+                        "validator_name": confirmation.get("validator_full_name"),
+                        "proof_photos": confirmation.get("proof_photos", []),
+                        "comment": confirmation.get("comment"),
+                        "validated_at": confirmation.get("created_at"),
+                        "previous_priority": confirmation.get("previous_priority"),
+                        "new_priority": confirmation.get("new_priority")
+                    }
+                    
+                    validated_reports.append({
+                        "case_id": report.case_id,
+                        "title": report.title,
+                        "description": report.description,
+                        "municipality": report.municipality.get_name(),
+                        "category": report.category.key if report.category else None,
+                        "status": report.status.value,
+                        "created_at": report.created_at,
+                        "validation_details": validation_details
+                    })
+        
+        return validated_reports
+
+
+@blp.route("/citizen/my-resolution-comments")
+class CitizenResolutionCommentsResource(MethodView):
+    @jwt_required()
+    @blp.response(200, CitizenResolutionCommentSchema(many=True))
+    def get(self):
+        """Get all resolution comments submitted by authenticated citizen"""
+        citizen = _get_authenticated_citizen()
+        citizen_id = citizen.id
+        
+        # Get all reports where this citizen has submitted a resolution
+        reports = Report.query.options(
+            joinedload(Report.municipality),
+            joinedload(Report.category)
+        ).all()
+        
+        resolution_reports = []
+        for report in reports:
+            resolutions = report.resolution_submissions or []
+            # Check if this citizen is in the resolutions list
+            for resolution in resolutions:
+                if resolution.get("citizen_id") == citizen_id:
+                    resolution_details = {
+                        "submitter_name": resolution.get("citizen_full_name"),
+                        "photos": resolution.get("photos", []),
+                        "comment": resolution.get("comment"),
+                        "submitted_at": resolution.get("created_at"),
+                        "previous_priority": resolution.get("previous_priority"),
+                        "new_priority": resolution.get("new_priority")
+                    }
+                    
+                    resolution_reports.append({
+                        "case_id": report.case_id,
+                        "title": report.title,
+                        "description": report.description,
+                        "municipality": report.municipality.get_name(),
+                        "category": report.category.key if report.category else None,
+                        "status": report.status.value,
+                        "created_at": report.created_at,
+                        "resolution_details": resolution_details
+                    })
+        
+        return resolution_reports

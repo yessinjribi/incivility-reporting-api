@@ -11,10 +11,14 @@ class MunicipalityOfficial(db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=True)
     full_name = db.Column(db.String(100), nullable=False)
-    home_municipality_id = db.Column(db.String(36), db.ForeignKey("municipalities.id"), nullable=False)
+    home_municipality_id = db.Column(db.String(36), db.ForeignKey("municipalities.id"), nullable=True)
     work_municipality_id = db.Column(db.String(36), db.ForeignKey("municipalities.id"), nullable=False)
     department_key = db.Column(db.Enum(DepartmentKey), nullable=True)
     role = db.Column(db.Enum(OfficialRole), nullable=False)
+    
+    # Email verification fields
+    email_verification_token = db.Column(db.String(255), nullable=True, unique=True)
+    verification_sent_at = db.Column(db.DateTime, nullable=True)
     
     # Invite fields (merged from OfficialInvite table)
     invite_token_hash = db.Column(db.String(255), nullable=True, unique=True)

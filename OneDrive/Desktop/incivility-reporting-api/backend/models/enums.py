@@ -22,6 +22,7 @@ class DepartmentKey(StrEnum):
 
 class OfficialRole(StrEnum):
     # Must match translations.py ENUM_TRANSLATIONS["role"] keys
+    SUPER_ADMIN = "super_admin"
     MAYOR = "mayor"
     DEPT_HEAD = "dept_head"
     FIELD_WORKER = "field_worker"

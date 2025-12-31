@@ -1,0 +1,417 @@
+from datetime import datetime, timedelta
+import re
+import uuid
+
+from bcrypt import checkpw, gensalt, hashpw
+from flask import current_app
+from flask.views import MethodView
+from flask_jwt_extended import create_access_token, create_refresh_token, get_jwt_identity, jwt_required
+from flask_smorest import Blueprint, abort
+from marshmallow import Schema, ValidationError, fields, validates_schema
+from marshmallow.validate import Email, Length
+
+from config import Config
+from database import db
+from models import Municipality, MunicipalityOfficial
+from models.enums import OfficialRole, DepartmentKey
+from services.email import send_verification_email
+
+
+EMAIL_PASSWORD_PATTERN = re.compile(r"(?=.*[a-z])(?=.*[A-Z])(?=.*\W)")
+
+# Hardcoded Root Admin Credentials (not in database)
+ROOT_ADMIN_EMAIL = "admin@system.local"
+ROOT_ADMIN_PASSWORD = "SuperSecureRootAdmin123!"
+
+blp = Blueprint(
+    "officials",
+    __name__,
+    url_prefix="/api/v1/officials",
+    description="Municipality official authentication and management"
+)
+
+
+class OfficialInviteSchema(Schema):
+    email = fields.Email(required=True, validate=Length(max=120))
+    full_name = fields.Str(required=True, validate=Length(max=100))
+    work_municipality_id = fields.UUID(required=True)
+    department_key = fields.Str(required=False, allow_none=True, validate=lambda x: x is None or x in ["parks_green_spaces", "urban_planning", "sanitation_health", "shared_services"])
+
+
+class OfficialLoginSchema(Schema):
+    email = fields.Email(required=True)
+    password = fields.Str(required=True)
+
+
+class SetPasswordSchema(Schema):
+    email = fields.Email(required=True)
+    password = fields.Str(required=True, validate=Length(min=Config.MIN_PASSWORD_LENGTH))
+
+
+class SetHomeMunicipalitySchema(Schema):
+    home_municipality_id = fields.UUID(required=True)
+
+
+class RefreshTokenSchema(Schema):
+    refresh_token = fields.Str(required=True)
+
+
+class OfficialTokenSchema(Schema):
+    access_token = fields.String()
+    refresh_token = fields.String()
+    role = fields.String()
+    department_key = fields.String(allow_none=True)
+
+
+def _validate_password_strength(password: str):
+    if not EMAIL_PASSWORD_PATTERN.search(password):
+        raise ValidationError(
+            "Password must include at least one uppercase character, one lowercase character, and one symbol."
+        )
+
+
+def _authenticate_root_admin(email: str, password: str) -> bool:
+    """Verify root admin credentials"""
+    return email == ROOT_ADMIN_EMAIL and password == ROOT_ADMIN_PASSWORD
+
+
+def _get_authenticated_official() -> MunicipalityOfficial:
+    """Get authenticated official from JWT"""
+    identity = get_jwt_identity()
+    if not identity:
+        abort(401, message="Authentication required")
+    
+    # Handle root admin (special case - not in database)
+    if identity == "root-admin-super-user-000":
+        # Create a virtual root admin object
+        root_admin = MunicipalityOfficial()
+        root_admin.id = identity
+        root_admin.email = ROOT_ADMIN_EMAIL
+        root_admin.full_name = "System Administrator"
+        root_admin.role = OfficialRole.SUPER_ADMIN
+        root_admin.verified = True
+        return root_admin
+    
+    official = MunicipalityOfficial.query.get(identity)
+    if not official:
+        abort(404, message="Official not found")
+    return official
+
+
+def _create_tokens(official_id: str):
+    access = create_access_token(
+        identity=official_id,
+        expires_delta=timedelta(minutes=Config.ACCESS_TOKEN_LIFETIME_MINUTES)
+    )
+    refresh = create_refresh_token(identity=official_id)
+    return {
+        "access_token": access,
+        "refresh_token": refresh
+    }
+
+
+@blp.route("/invite")
+class OfficialInviteResource(MethodView):
+    @jwt_required()
+    @blp.arguments(OfficialInviteSchema)
+    def post(self, payload):
+        """Create new official (role determined by current user's role)
+        - Root Admin creates Mayors
+        - Mayor creates Department Heads and Workers in their municipality
+        - Department Head creates Workers in their department
+        """
+        current_official = _get_authenticated_official()
+        
+        email = payload["email"].strip().lower()
+        if MunicipalityOfficial.query.filter_by(email=email).first():
+            abort(409, message="Email already registered")
+        
+        work_municipality = Municipality.query.get(str(payload["work_municipality_id"]))
+        if not work_municipality:
+            abort(404, message="Work municipality not found")
+        
+        # Determine what role to create based on current user's role
+        target_role = None
+        message_suffix = ""
+        
+        if current_official.role == OfficialRole.SUPER_ADMIN:
+            # Root admin creates only mayors
+            target_role = OfficialRole.MAYOR
+            message_suffix = "Mayor"
+        
+        elif current_official.role == OfficialRole.MAYOR:
+            # Mayor can create department heads and workers
+            # If department_key provided, create department head; otherwise worker
+            if payload.get("department_key"):
+                target_role = OfficialRole.DEPT_HEAD
+                message_suffix = "Department Head"
+            else:
+                target_role = OfficialRole.FIELD_WORKER
+                message_suffix = "Worker"
+            
+            # Mayor can only create in their own municipality
+            if current_official.work_municipality_id != work_municipality.id:
+                abort(403, message="You can only create officials in your own municipality")
+        
+        elif current_official.role == OfficialRole.DEPT_HEAD:
+            # Department head can only create workers in their department
+            if not payload.get("department_key"):
+                abort(400, message="department_key is required for creating workers")
+            if payload["department_key"] != current_official.department_key.value:
+                abort(403, message="You can only create workers in your department")
+            
+            target_role = OfficialRole.FIELD_WORKER
+            message_suffix = "Worker"
+            
+            # Can only create in their own municipality
+            if current_official.work_municipality_id != work_municipality.id:
+                abort(403, message="You can only create workers in your own municipality")
+        
+        else:
+            abort(403, message="You do not have permission to create officials")
+        
+        # Validate department_key if required for role
+        if target_role in [OfficialRole.DEPT_HEAD, OfficialRole.FIELD_WORKER]:
+            if not payload.get("department_key"):
+                abort(400, message=f"department_key is required for {message_suffix}")
+            
+            try:
+                DepartmentKey[payload["department_key"].upper()]
+            except KeyError:
+                abort(400, message="Invalid department_key")
+        
+        verification_token = uuid.uuid4().hex
+        
+        new_official = MunicipalityOfficial(
+            email=email,
+            password_hash=None,
+            full_name=payload["full_name"].strip(),
+            work_municipality_id=work_municipality.id,
+            home_municipality_id=None,
+            role=target_role,
+            department_key=DepartmentKey(payload["department_key"]) if payload.get("department_key") else None,
+            email_verification_token=verification_token,
+            verification_sent_at=datetime.utcnow(),
+            verified=False
+        )
+        db.session.add(new_official)
+        db.session.commit()
+        db.session.refresh(new_official)
+        
+        # Send verification email
+        send_verification_email(
+            email=new_official.email,
+            full_name=new_official.full_name,
+            token=verification_token,
+            token_type="official"
+        )
+        
+        return {
+            "success": True,
+            "message": f"{message_suffix} account created. Verification email sent.",
+            "official_id": new_official.id,
+            "email": new_official.email,
+            "role": target_role.value
+        }, 201
+
+
+@blp.route("/authenticate")
+class AuthenticateResource(MethodView):
+    @blp.arguments(SetPasswordSchema)
+    def post(self, payload):
+        """First login: set password and get tokens. Subsequent logins: authenticate with email+password"""
+        email = payload["email"].strip().lower()
+        password = payload["password"]
+        
+        # Check root admin first
+        if _authenticate_root_admin(email, password):
+            root_admin_id = "root-admin-super-user-000"
+            access_token = create_access_token(
+                identity=root_admin_id,
+                expires_delta=timedelta(minutes=Config.ACCESS_TOKEN_LIFETIME_MINUTES)
+            )
+            refresh_token = create_refresh_token(identity=root_admin_id)
+            
+            return {
+                "success": True,
+                "message": "Login successful",
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "official": {
+                    "id": root_admin_id,
+                    "email": ROOT_ADMIN_EMAIL,
+                    "full_name": "System Administrator",
+                    "role": "SUPER_ADMIN",
+                    "department_key": None
+                }
+            }, 200
+        
+        official = MunicipalityOfficial.query.filter_by(email=email).first()
+        
+        if not official:
+            abort(404, message="Official not found")
+        
+        # CASE 1: First time login - user has not set password yet
+        if not official.password_hash and official.email_verification_token:
+            # Check if token has expired (30 days)
+            if official.verification_sent_at:
+                expiry_time = official.verification_sent_at + timedelta(days=30)
+                if datetime.utcnow() > expiry_time:
+                    db.session.delete(official)
+                    db.session.commit()
+                    abort(400, message="Verification token has expired. Please request a new invitation.")
+            
+            _validate_password_strength(password)
+            
+            # Set password and mark as verified
+            password_hash = hashpw(password.encode("utf-8"), gensalt()).decode("utf-8")
+            official.password_hash = password_hash
+            official.verified = True
+            official.email_verification_token = None
+            official.verification_sent_at = None
+            db.session.commit()
+            db.session.refresh(official)
+            
+            # Return tokens
+            tokens = _create_tokens(official.id)
+            tokens["success"] = True
+            tokens["message"] = "Password set successfully. You are now logged in."
+            tokens["official_id"] = official.id
+            tokens["role"] = official.role.value
+            tokens["department_key"] = official.department_key.value if official.department_key else None
+            
+            return tokens, 200
+        
+        # CASE 2: Subsequent login - user already has password set
+        if not official.password_hash:
+            abort(400, message="Account not ready. Please check your email for verification link.")
+        
+        if not official.verified:
+            abort(403, message="Email not verified. Please check your email for verification link.")
+        
+        if not checkpw(password.encode("utf-8"), official.password_hash.encode("utf-8")):
+            abort(401, message="Invalid email or password")
+        
+        tokens = _create_tokens(official.id)
+        tokens["success"] = True
+        tokens["message"] = "Login successful"
+        tokens["role"] = official.role.value
+        tokens["department_key"] = official.department_key.value if official.department_key else None
+        
+        return tokens, 200
+
+
+@blp.route("/refresh")
+class OfficialTokenRefreshResource(MethodView):
+    @blp.arguments(RefreshTokenSchema)
+    def post(self, payload):
+        """Refresh both access and refresh tokens using refresh token"""
+        refresh_token = payload["refresh_token"]
+        
+        try:
+            # Decode the refresh token to get the identity
+            from flask_jwt_extended import decode_token
+            decoded = decode_token(refresh_token)
+            identity = decoded.get("sub")
+            
+            if not identity:
+                abort(401, message="Invalid refresh token")
+            
+            # Handle root admin special case
+            if identity == "root-admin-super-user-000":
+                tokens = _create_tokens(identity)
+                tokens["success"] = True
+                return tokens, 200
+            
+            official = MunicipalityOfficial.query.get(identity)
+            if not official:
+                abort(404, message="Official not found")
+            
+            tokens = _create_tokens(official.id)
+            tokens["success"] = True
+            return tokens, 200
+        except Exception as e:
+            abort(401, message="Invalid or expired refresh token")
+
+
+@blp.route("/home-municipality")
+class SetHomeMunicipalityResource(MethodView):
+    @jwt_required()
+    @blp.arguments(SetHomeMunicipalitySchema)
+    def patch(self, payload):
+        """Set home municipality for official (available to all authenticated officials)"""
+        official = _get_authenticated_official()
+        
+        home_municipality = Municipality.query.get(str(payload["home_municipality_id"]))
+        if not home_municipality:
+            abort(404, message="Home municipality not found")
+        
+        official.home_municipality_id = home_municipality.id
+        db.session.commit()
+        db.session.refresh(official)
+        
+        return {
+            "success": True,
+            "message": "Home municipality set successfully",
+            "home_municipality_id": official.home_municipality_id,
+            "home_municipality": home_municipality.get_name()
+        }, 200
+
+
+class RevokeAccessSchema(Schema):
+    official_id = fields.UUID(required=True)
+
+
+@blp.route("/revoke-access")
+class RevokeAccessResource(MethodView):
+    @jwt_required()
+    @blp.arguments(RevokeAccessSchema)
+    def post(self, payload):
+        """Revoke access from an official (same permissions as invite)
+        - Root Admin can revoke any official
+        - Mayor can revoke department heads and workers in their municipality
+        - Department Head can revoke workers in their department
+        """
+        current_official = _get_authenticated_official()
+        target_official_id = str(payload["official_id"])
+        
+        # Can't revoke yourself
+        if current_official.id == target_official_id:
+            abort(400, message="You cannot revoke your own access")
+        
+        target_official = MunicipalityOfficial.query.get(target_official_id)
+        if not target_official:
+            abort(404, message="Official not found")
+        
+        # Determine if current user can revoke the target official
+        can_revoke = False
+        
+        if current_official.role == OfficialRole.SUPER_ADMIN:
+            # Root admin can revoke anyone
+            can_revoke = True
+        
+        elif current_official.role == OfficialRole.MAYOR:
+            # Mayor can revoke department heads and workers in their municipality
+            if target_official.work_municipality_id == current_official.work_municipality_id:
+                if target_official.role in [OfficialRole.DEPT_HEAD, OfficialRole.FIELD_WORKER]:
+                    can_revoke = True
+        
+        elif current_official.role == OfficialRole.DEPT_HEAD:
+            # Department head can revoke workers in their department
+            if (target_official.work_municipality_id == current_official.work_municipality_id and
+                target_official.role == OfficialRole.FIELD_WORKER and
+                target_official.department_key == current_official.department_key):
+                can_revoke = True
+        
+        if not can_revoke:
+            abort(403, message="You do not have permission to revoke this official")
+        
+        # Deactivate the official (delete from database)
+        db.session.delete(target_official)
+        db.session.commit()
+        
+        return {
+            "success": True,
+            "message": f"Access revoked for {target_official.full_name}",
+            "revoked_official_id": target_official_id
+        }, 200

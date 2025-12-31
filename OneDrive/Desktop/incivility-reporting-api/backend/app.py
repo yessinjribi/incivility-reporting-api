@@ -8,6 +8,7 @@ import os
 
 from resources.auth import blp as auth_blp
 from resources.reports import blp as reports_blp
+from resources.officials import blp as officials_blp
 
 
 jwt = JWTManager()
@@ -63,6 +64,7 @@ def create_app(config_name=None):
     api.register_blueprint(test_blp)
     api.register_blueprint(auth_blp)
     api.register_blueprint(reports_blp)
+    api.register_blueprint(officials_blp)
 
     # Root route
     @app.route("/")
