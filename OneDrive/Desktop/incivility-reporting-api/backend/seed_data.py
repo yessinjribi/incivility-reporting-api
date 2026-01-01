@@ -12,7 +12,7 @@ from datetime import datetime
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from database import db
-from models.enums import DepartmentKey
+from models.enums import DepartmentKey, ResourceType
 from models.category import Category
 from models.municipality import Municipality
 from database import db
@@ -20,6 +20,9 @@ from models.enums import DepartmentKey
 from models.citizen import Citizen  # Add this
 from models.municipality_official import MunicipalityOfficial
 from models.report import Report
+from models.resource import Resource
+from models.municipality_resource_inventory import MunicipalityResourceInventory
+from models.incident_category_resource_requirement import IncidentCategoryResourceRequirement
 
 
 # Database connection
@@ -935,6 +938,392 @@ def clear_existing_data(session):
         print(f"Error clearing data: {e}")
         raise
 
+def seed_master_resources(session):
+    """Seed master resource list with Tunisian municipality context
+    
+    All prices in TND (Tunisian Dinar)
+    Conversion used: 1 EUR ≈ 3.15 TND
+    """
+    print("Seeding master resources...")
+    
+    resources_data = [
+        # Vehicles (prices in TND - Dinars Tunisiens)
+        {
+            "name": "Garbage Truck - 5 Tons",
+            "name_fr": "Camion à ordures - 5 tonnes",
+            "description": "Standard garbage collection truck for municipal waste",
+            "description_fr": "Camion standard pour la collecte des ordures ménagères",
+            "resource_type": "garbage_truck",
+            "unit": "unit",
+            "unit_cost": 141750,  # ≈ 45,000 EUR
+            "depreciation_rate": 0.15,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 17520,  # 2 years
+            "is_vehicle": True,
+            "vehicle_capacity": "5 tons",
+            "maintenance_interval_km": 10000
+        },
+        {
+            "name": "Water Truck",
+            "name_fr": "Camion d'eau",
+            "description": "Tank truck for water distribution and street cleaning",
+            "description_fr": "Camion-citerne pour la distribution d'eau et le nettoyage des rues",
+            "resource_type": "garbage_truck",
+            "unit": "unit",
+            "unit_cost": 100800,  # ≈ 32,000 EUR
+            "depreciation_rate": 0.15,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 17520,  # 2 years
+            "is_vehicle": True,
+            "vehicle_capacity": "3000 liters",
+            "maintenance_interval_km": 12000
+        },
+        
+        # Equipment (prices in TND)
+        {
+            "name": "Trash Cans/Bins",
+            "name_fr": "Poubelles/Bacs",
+            "description": "Metal or plastic waste collection bins for streets",
+            "description_fr": "Bacs de collecte de déchets en métal ou plastique",
+            "resource_type": "equipment",
+            "unit": "piece",
+            "unit_cost": 473,  # ≈ 150 EUR
+            "depreciation_rate": 0.10,
+            "is_depreciable": False,  # Consumable - once placed, considered used
+            "estimated_lifetime_hours": 8760
+        },
+        {
+            "name": "Brooms",
+            "name_fr": "Balais",
+            "description": "Street cleaning brooms",
+            "description_fr": "Balais pour le nettoyage des rues",
+            "resource_type": "equipment",
+            "unit": "piece",
+            "unit_cost": 47,  # ≈ 15 EUR
+            "depreciation_rate": 0.20,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 2190  # 6 months of use
+        },
+        {
+            "name": "Shovels",
+            "name_fr": "Pelles",
+            "description": "Shovels for waste collection and street cleaning",
+            "description_fr": "Pelles pour la collecte des déchets et le nettoyage",
+            "resource_type": "equipment",
+            "unit": "piece",
+            "unit_cost": 79,  # ≈ 25 EUR
+            "depreciation_rate": 0.15,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 4380  # 1 year of use
+        },
+        {
+            "name": "Wheelbarrows",
+            "name_fr": "Brouettes",
+            "description": "Wheelbarrows for transporting materials and waste",
+            "description_fr": "Brouettes pour le transport de matériaux et de déchets",
+            "resource_type": "equipment",
+            "unit": "piece",
+            "unit_cost": 252,  # ≈ 80 EUR
+            "depreciation_rate": 0.12,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 8760  # 1 year of use
+        },
+        {
+            "name": "Safety Vests",
+            "name_fr": "Gilets de sécurité",
+            "description": "Fluorescent safety vests for workers",
+            "description_fr": "Gilets de sécurité réfléchissants pour les travailleurs",
+            "resource_type": "equipment",
+            "unit": "piece",
+            "unit_cost": 63,  # ≈ 20 EUR
+            "depreciation_rate": 0.30,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 2920  # ~8 months of use
+        },
+        {
+            "name": "Protective Gloves",
+            "name_fr": "Gants de protection",
+            "description": "Work gloves for waste handling",
+            "description_fr": "Gants de travail pour la manipulation des déchets",
+            "resource_type": "equipment",
+            "unit": "pair",
+            "unit_cost": 25,  # ≈ 8 EUR
+            "depreciation_rate": 0.40,
+            "is_depreciable": False,  # Consumable - health/safety item
+            "estimated_lifetime_hours": 200  # Single use essentially
+        },
+        {
+            "name": "Face Masks",
+            "name_fr": "Masques de protection",
+            "description": "N95 or surgical masks for workers",
+            "description_fr": "Masques N95 ou chirurgicaux pour les travailleurs",
+            "resource_type": "equipment",
+            "unit": "box",
+            "unit_cost": 95,  # ≈ 30 EUR
+            "depreciation_rate": 0.50,
+            "is_depreciable": False,  # Consumable - single use items
+            "estimated_lifetime_hours": 0
+        },
+        
+        # Consumables (prices in TND per liter/pack/piece)
+        {
+            "name": "Fuel (Diesel)",
+            "name_fr": "Carburant (Diesel)",
+            "description": "Diesel fuel for trucks and equipment",
+            "description_fr": "Carburant diesel pour les camions et équipements",
+            "resource_type": "consumable",
+            "unit": "liter",
+            "unit_cost": 4.7,  # ≈ 1.5 EUR per liter
+            "depreciation_rate": 0.0,
+            "is_depreciable": False,
+            "estimated_lifetime_hours": 0
+        },
+        {
+            "name": "Detergent (Industrial)",
+            "name_fr": "Détergent (Industriel)",
+            "description": "Industrial-grade cleaning detergent",
+            "description_fr": "Détergent de nettoyage de qualité industrielle",
+            "resource_type": "consumable",
+            "unit": "liter",
+            "unit_cost": 25,  # ≈ 8 EUR per liter
+            "depreciation_rate": 0.0,
+            "is_depreciable": False,
+            "estimated_lifetime_hours": 0
+        },
+        {
+            "name": "Disinfectant",
+            "name_fr": "Désinfectant",
+            "description": "Disinfectant solution for sanitation",
+            "description_fr": "Solution désinfectante pour l'assainissement",
+            "resource_type": "consumable",
+            "unit": "liter",
+            "unit_cost": 38,  # ≈ 12 EUR per liter
+            "depreciation_rate": 0.0,
+            "is_depreciable": False,
+            "estimated_lifetime_hours": 0
+        },
+        {
+            "name": "Trash Bags",
+            "name_fr": "Sacs à ordures",
+            "description": "Heavy-duty trash bags for waste collection",
+            "description_fr": "Sacs à ordures robustes pour la collecte des déchets",
+            "resource_type": "consumable",
+            "unit": "pack",
+            "unit_cost": 79,  # ≈ 25 EUR per pack
+            "depreciation_rate": 0.0,
+            "is_depreciable": False,
+            "estimated_lifetime_hours": 0
+        },
+        {
+            "name": "Uniforms",
+            "name_fr": "Uniformes",
+            "description": "Worker uniforms for sanitation teams",
+            "description_fr": "Uniformes pour les équipes d'assainissement",
+            "resource_type": "consumable",
+            "unit": "piece",
+            "unit_cost": 142,  # ≈ 45 EUR per piece
+            "depreciation_rate": 0.25,
+            "is_depreciable": True,
+            "estimated_lifetime_hours": 4380  # 1 year of use
+        },
+        {
+            "name": "Engine Oil",
+            "name_fr": "Huile moteur",
+            "description": "Engine oil for vehicle maintenance",
+            "description_fr": "Huile moteur pour l'entretien des véhicules",
+            "resource_type": "consumable",
+            "unit": "liter",
+            "unit_cost": 19,  # ≈ 6 EUR per liter
+            "depreciation_rate": 0.0,
+            "is_depreciable": False,
+            "estimated_lifetime_hours": 0
+        },
+            "unit_cost": 79,  # ≈ 25 EUR per pack
+            "depreciation_rate": 0.0
+        },
+        {
+            "name": "Uniforms",
+            "name_fr": "Uniformes",
+            "description": "Worker uniforms for sanitation teams",
+            "description_fr": "Uniformes pour les équipes d'assainissement",
+            "resource_type": "consumable",
+            "unit": "piece",
+            "unit_cost": 142,  # ≈ 45 EUR per piece
+            "depreciation_rate": 0.25
+        },
+        {
+            "name": "Engine Oil",
+            "name_fr": "Huile moteur",
+            "description": "Engine oil for vehicle maintenance",
+            "description_fr": "Huile moteur pour l'entretien des véhicules",
+            "resource_type": "consumable",
+            "unit": "liter",
+            "unit_cost": 19,  # ≈ 6 EUR per liter
+            "depreciation_rate": 0.0
+        },
+    ]
+    
+    for resource_data in resources_data:
+        existing = session.query(Resource).filter_by(name=resource_data['name']).first()
+        if not existing:
+            resource = Resource(**resource_data)
+            session.add(resource)
+    
+    session.commit()
+    print(f"✓ Master resources seeded ({session.query(Resource).count()} total)")
+
+
+def seed_municipality_inventories(session):
+    """Seed initial inventory for each municipality - ALL START AT 0"""
+    print("Seeding municipality inventories (all at 0)...")
+    
+    municipalities = session.query(Municipality).all()
+    resources = session.query(Resource).all()
+    
+    if not resources:
+        print("⚠ No resources found, skipping inventory seeding")
+        return
+    
+    # ALL municipalities start with 0 resources - mayor will set initial levels
+    for municipality in municipalities:
+        for resource in resources:
+            # Check if inventory already exists
+            existing = session.query(MunicipalityResourceInventory).filter_by(
+                municipality_id=municipality.id,
+                resource_id=resource.id
+            ).first()
+            
+            if not existing:
+                # Initialize with 0 quantity - mayor sets initial levels
+                inventory = MunicipalityResourceInventory(
+                    municipality_id=municipality.id,
+                    resource_id=resource.id,
+                    quantity_on_hand=0,
+                    quantity_allocated=0,
+                    quantity_available=0,
+                    is_available=True
+                )
+                session.add(inventory)
+    
+    session.commit()
+    print(f"✓ Municipality inventories seeded (all at 0 - mayor will set initial levels)")
+
+
+def seed_category_resource_requirements(session):
+    """Seed resource requirements for each incident category
+    
+    This defines which resources are needed for each type of incident,
+    with default quantities that mayors can reference when allocating resources.
+    """
+    print("Seeding category resource requirements...")
+    
+    # Get all categories and resources
+    categories = {c.key: c.id for c in session.query(Category).all()}
+    resources = {r.name: r.id for r in session.query(Resource).all()}
+    
+    # Define resource requirements for each category
+    # Format: (category_key, resource_name, default_quantity, is_required, notes)
+    requirements_data = [
+        # PARKS & GREEN SPACES - Damaged Park Bench
+        ("damaged_park_bench", "Brooms", 2, True, "For cleaning around bench area"),
+        ("damaged_park_bench", "Shovels", 1, True, "For bench repair/replacement"),
+        ("damaged_park_bench", "Safety Vests", 2, True, "Worker safety"),
+        ("damaged_park_bench", "Protective Gloves", 2, True, "Worker protection"),
+        ("damaged_park_bench", "Trash Bags", 5, False, "Clean-up around area"),
+        
+        # PARKS & GREEN SPACES - Damaged Playground Equipment
+        ("damaged_playground_equipment", "Safety Vests", 3, True, "Worker safety"),
+        ("damaged_playground_equipment", "Protective Gloves", 3, True, "Worker protection"),
+        ("damaged_playground_equipment", "Brooms", 2, True, "Area clean-up"),
+        ("damaged_playground_equipment", "Wheelbarrows", 1, False, "Equipment transport"),
+        
+        # URBAN PLANNING - Pothole
+        ("pothole", "Shovels", 3, True, "Asphalt work"),
+        ("pothole", "Wheelbarrows", 2, True, "Material transport"),
+        ("pothole", "Safety Vests", 3, True, "Worker safety on roads"),
+        ("pothole", "Protective Gloves", 3, True, "Worker protection"),
+        ("pothole", "Water Truck", 0.5, False, "Road cleaning if needed"),
+        
+        # URBAN PLANNING - Illegal Construction
+        ("illegal_construction", "Safety Vests", 2, True, "Inspector safety"),
+        ("illegal_construction", "Protective Gloves", 2, False, "If demolition needed"),
+        
+        # URBAN PLANNING - Building Collapse Risk
+        ("building_collapse_risk", "Safety Vests", 4, True, "Inspector & worker safety"),
+        ("building_collapse_risk", "Protective Gloves", 4, True, "Worker protection"),
+        ("building_collapse_risk", "Brooms", 2, False, "Debris cleaning"),
+        ("building_collapse_risk", "Shovels", 2, False, "Debris removal"),
+        
+        # SANITATION & HEALTH - Illegal Dumping
+        ("illegal_dumping", "Garbage Truck - 5 Tons", 1, True, "Waste collection"),
+        ("illegal_dumping", "Brooms", 4, True, "Area sweeping"),
+        ("illegal_dumping", "Shovels", 3, True, "Waste removal"),
+        ("illegal_dumping", "Trash Bags", 20, True, "Waste bagging"),
+        ("illegal_dumping", "Safety Vests", 4, True, "Worker safety"),
+        ("illegal_dumping", "Protective Gloves", 4, True, "Worker protection"),
+        ("illegal_dumping", "Face Masks", 1, True, "Health protection (box)"),
+        ("illegal_dumping", "Fuel (Diesel)", 30, True, "Truck fuel (liters)"),
+        ("illegal_dumping", "Disinfectant", 5, False, "Area disinfection (liters)"),
+        
+        # SANITATION & HEALTH - Overflowing Trash Bin
+        ("overflowing_trash_bin", "Garbage Truck - 5 Tons", 1, True, "Waste collection"),
+        ("overflowing_trash_bin", "Brooms", 2, True, "Area cleaning"),
+        ("overflowing_trash_bin", "Shovels", 1, True, "Cleanup"),
+        ("overflowing_trash_bin", "Trash Bags", 10, True, "Extra waste bagging"),
+        ("overflowing_trash_bin", "Safety Vests", 2, True, "Worker safety"),
+        ("overflowing_trash_bin", "Protective Gloves", 2, True, "Worker protection"),
+        ("overflowing_trash_bin", "Fuel (Diesel)", 15, True, "Truck fuel (liters)"),
+        ("overflowing_trash_bin", "Detergent (Industrial)", 2, False, "Bin cleaning (liters)"),
+        ("overflowing_trash_bin", "Trash Cans/Bins", 1, False, "Bin replacement if needed"),
+        
+        # SANITATION & HEALTH - Stray Animals
+        ("stray_animals", "Safety Vests", 2, True, "Animal control worker safety"),
+        ("stray_animals", "Protective Gloves", 2, True, "Worker protection"),
+        ("stray_animals", "Fuel (Diesel)", 10, False, "Vehicle fuel if needed"),
+        
+        # SHARED SERVICES - Broken Streetlight
+        ("broken_streetlight", "Safety Vests", 2, True, "Electrician safety"),
+        ("broken_streetlight", "Protective Gloves", 2, True, "Electrician protection"),
+        ("broken_streetlight", "Wheelbarrows", 1, False, "Equipment transport"),
+        
+        # SHARED SERVICES - Traffic Sign Missing
+        ("traffic_sign_missing", "Shovels", 2, True, "Sign post installation"),
+        ("traffic_sign_missing", "Safety Vests", 3, True, "Worker safety on roads"),
+        ("traffic_sign_missing", "Protective Gloves", 3, True, "Worker protection"),
+        ("traffic_sign_missing", "Wheelbarrows", 1, False, "Material transport"),
+    ]
+    
+    added_count = 0
+    for cat_key, resource_name, qty, required, notes in requirements_data:
+        if cat_key not in categories:
+            print(f"  Warning: Category '{cat_key}' not found, skipping...")
+            continue
+        
+        if resource_name not in resources:
+            print(f"  Warning: Resource '{resource_name}' not found, skipping...")
+            continue
+        
+        # Check if requirement already exists
+        existing = session.query(IncidentCategoryResourceRequirement).filter_by(
+            category_id=categories[cat_key],
+            resource_id=resources[resource_name]
+        ).first()
+        
+        if not existing:
+            requirement = IncidentCategoryResourceRequirement(
+                category_id=categories[cat_key],
+                resource_id=resources[resource_name],
+                default_quantity=qty,
+                is_required=required,
+                notes=notes
+            )
+            session.add(requirement)
+            added_count += 1
+    
+    session.commit()
+    print(f"✓ Category resource requirements seeded ({added_count} requirements added)")
+
+
 def main():
     """Main function to run seeding"""
     print("Starting database seeding...")
@@ -942,19 +1331,28 @@ def main():
     session = SessionLocal()
     
     try:
-        # Step 1: Clear existing data
-        clear_existing_data(session)
+        # Step 1: Clear existing data (commented out to preserve existing data)
+        # clear_existing_data(session)
         
         # Step 2: Seed categories
-        seed_categories(session)
+        # seed_categories(session)
         
         # Step 3: Seed municipalities
-        seed_municipalities(session)
+        # seed_municipalities(session)
+        
+        # Step 4: Seed master resources
+        seed_master_resources(session)
+        
+        # Step 5: Seed municipality inventories
+        seed_municipality_inventories(session)
+        
+        # Step 6: Seed category resource requirements
+        seed_category_resource_requirements(session)
         
         print("\n✅ Database seeding completed successfully!")
         print("Summary:")
-        print(f"  - Categories: {session.query(Category).count()} seeded")
-        print(f"  - Municipalities: {session.query(Municipality).count()} seeded")
+        print(f"  - Resources: {session.query(Resource).count()} seeded")
+        print(f"  - Municipality Inventories: {session.query(MunicipalityResourceInventory).count()} seeded")
         
     except Exception as e:
         session.rollback()

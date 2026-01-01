@@ -8,6 +8,7 @@ class MunicipalResource(db.Model):
     __tablename__ = "municipal_resources"
     
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(__import__('uuid').uuid4()))
+    municipality_id = db.Column(db.String(36), db.ForeignKey('municipalities.id'), nullable=False)
     name = db.Column(db.String(120), nullable=False)
     description = db.Column(db.String(255), nullable=True)
     resource_type = db.Column(db.Enum(ResourceType), nullable=False)  # vehicle, equipment, consumable
@@ -36,6 +37,9 @@ class MunicipalResource(db.Model):
     # Timestamps
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    municipality = db.relationship("Municipality", foreign_keys=[municipality_id])
     
     def __repr__(self):
         return f"<MunicipalResource {self.name}>"

@@ -13,6 +13,7 @@ from marshmallow.validate import Email, Length
 from config import Config
 from database import db
 from models import Municipality, MunicipalityOfficial
+from models.department_budget import DepartmentBudget
 from models.enums import OfficialRole, DepartmentKey
 from services.email import send_verification_email
 
@@ -138,6 +139,20 @@ class OfficialInviteResource(MethodView):
         
         if current_official.role == OfficialRole.SUPER_ADMIN:
             # Root admin creates only mayors
+            # SECURITY: Delete previous mayor if exists
+            previous_mayor = MunicipalityOfficial.query.filter(
+                MunicipalityOfficial.work_municipality_id == work_municipality.id,
+                MunicipalityOfficial.role == OfficialRole.MAYOR
+            ).first()
+            
+            if previous_mayor:
+                # Delete associated data
+                DepartmentBudget.query.filter(
+                    DepartmentBudget.municipality_id == work_municipality.id
+                ).delete()
+                db.session.delete(previous_mayor)
+                db.session.commit()
+            
             target_role = OfficialRole.MAYOR
             message_suffix = "Mayor"
         
@@ -150,6 +165,21 @@ class OfficialInviteResource(MethodView):
             if is_department_head:
                 target_role = OfficialRole.DEPT_HEAD
                 message_suffix = "Department Head"
+                
+                # SECURITY: Delete previous department head with same department_key
+                previous_dept_head = MunicipalityOfficial.query.filter(
+                    MunicipalityOfficial.work_municipality_id == work_municipality.id,
+                    MunicipalityOfficial.role == OfficialRole.DEPT_HEAD,
+                    MunicipalityOfficial.department_key == DepartmentKey(payload["department_key"])
+                ).first()
+                
+                if previous_dept_head:
+                    # Delete associated budget
+                    DepartmentBudget.query.filter(
+                        DepartmentBudget.department_head_id == previous_dept_head.id
+                    ).delete()
+                    db.session.delete(previous_dept_head)
+                    db.session.commit()
             else:
                 target_role = OfficialRole.FIELD_WORKER
                 message_suffix = "Worker"

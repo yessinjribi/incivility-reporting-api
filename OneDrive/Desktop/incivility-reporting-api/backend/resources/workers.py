@@ -11,7 +11,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import and_
 
 from database import db
-from models import Report, MunicipalityOfficial, IncidentResourceUsage, MunicipalResource
+from models import Report, MunicipalityOfficial, IncidentResourceUsage
 from models.enums import ReportStatus, OfficialRole
 
 
@@ -111,14 +111,12 @@ class WorkerTaskDetail(MethodView):
     @staticmethod
     def _get_resources_used(case_id):
         """Get resources already used for this task"""
-        usages = IncidentResourceUsage.query.filter_by(case_id=case_id).all()
+        usages = IncidentResourceUsage.query.filter_by(report_id=case_id).all()
         return [{
             "resource_id": usage.resource_id,
             "resource_name": usage.resource.name if usage.resource else "Unknown",
             "quantity_used": usage.quantity_used,
-            "unit": usage.unit,
-            "cost": usage.cost,
-            "usage_date": usage.usage_date.isoformat() if usage.usage_date else None,
+            "usage_date": usage.created_at.isoformat() if usage.created_at else None,
             "notes": usage.notes
         } for usage in usages]
 
@@ -199,22 +197,63 @@ class WorkerResolution(MethodView):
                 resource_id = resource_use.get('resource_id')
                 quantity = resource_use.get('quantity_used')
                 
-                resource = MunicipalResource.query.filter_by(id=resource_id).first()
+                from models.resource import Resource
+                from models.municipality_resource_inventory import MunicipalityResourceInventory
+                
+                # Get resource from master catalog
+                resource = Resource.query.filter_by(id=resource_id).first()
                 if not resource:
                     abort(404, message=f"Resource {resource_id} not found")
+                
+                # Get municipality inventory
+                inventory = MunicipalityResourceInventory.query.filter_by(
+                    municipality_id=report.municipality_id,
+                    resource_id=resource_id
+                ).first()
+                
+                if not inventory:
+                    abort(404, message=f"Resource {resource_id} not found in municipality inventory")
                 
                 # Calculate cost
                 cost = quantity * resource.unit_cost if resource.unit_cost else 0
                 
-                usage = IncidentResourceUsage(
-                    case_id=case_id,
-                    resource_id=resource_id,
-                    quantity_used=quantity,
-                    unit=resource_use.get('unit', resource.unit),
-                    cost=cost,
-                    notes=resource_use.get('notes', '')
-                )
-                db.session.add(usage)
+                # Update inventory (return allocated quantity since work is done)
+                # Only reduce quantity_allocated, NOT quantity_on_hand (it was already reduced at allocation)
+                inventory.quantity_allocated -= quantity
+                inventory.quantity_available = inventory.quantity_on_hand - inventory.quantity_allocated
+                
+                # Update usage record
+                usage = IncidentResourceUsage.query.filter_by(
+                    report_id=case_id,
+                    resource_id=resource_id
+                ).first()
+                
+                if usage:
+                    # Update existing allocation with actual usage
+                    usage.quantity_used = quantity
+                    usage.notes = resource_use.get('notes', '')
+                else:
+                    # Create new usage record
+                    usage = IncidentResourceUsage(
+                        report_id=case_id,
+                        resource_id=resource_id,
+                        quantity_used=quantity,
+                        allocated_by_official_id=official.id,
+                        notes=resource_use.get('notes', '')
+                    )
+                    db.session.add(usage)
+                
+                # Deduct cost from department budget
+                from models.department_budget import DepartmentBudget
+                budget = DepartmentBudget.query.filter_by(
+                    municipality_id=report.municipality_id,
+                    fiscal_year=datetime.utcnow().year
+                ).join(MunicipalityOfficial).filter(
+                    MunicipalityOfficial.department_key == official.department_key
+                ).first()
+                
+                if budget and cost:
+                    budget.spent_budget += cost
         
         # Mark as resolved
         report.status = ReportStatus.RESOLVED

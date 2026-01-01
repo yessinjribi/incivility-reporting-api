@@ -7,8 +7,9 @@ class IncidentResourceUsage(db.Model):
     __tablename__ = "incident_resource_usages"
     
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(__import__('uuid').uuid4()))
-    case_id = db.Column(db.String(50), db.ForeignKey('reports.case_id'), nullable=False)
-    resource_id = db.Column(db.String(36), db.ForeignKey('municipal_resources.id'), nullable=False)
+    report_id = db.Column(db.String(50), db.ForeignKey('reports.case_id'), nullable=False)
+    resource_id = db.Column(db.String(36), db.ForeignKey('resources.id'), nullable=False)
+    allocated_by_official_id = db.Column(db.String(36), db.ForeignKey('municipality_officials.id'), nullable=True)
     
     # Usage details
     quantity_used = db.Column(db.Integer, nullable=False)
@@ -22,20 +23,22 @@ class IncidentResourceUsage(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships
-    report = db.relationship("Report", backref="resource_usages")
-    resource = db.relationship("MunicipalResource", backref="usage_history")
+    report = db.relationship("Report", foreign_keys=[report_id], backref="resource_usages")
+    resource = db.relationship("Resource", foreign_keys=[resource_id], backref="usage_history")
+    allocated_by = db.relationship("MunicipalityOfficial", foreign_keys=[allocated_by_official_id])
     
     def __repr__(self):
-        return f"<IncidentResourceUsage case={self.case_id} resource={self.resource_id}>"
+        return f"<IncidentResourceUsage report={self.report_id} resource={self.resource_id}>"
     
     def to_dict(self):
         return {
             "id": self.id,
-            "case_id": self.case_id,
+            "report_id": self.report_id,
             "resource_id": self.resource_id,
             "quantity_used": self.quantity_used,
             "unit": self.unit,
             "cost": self.cost,
             "usage_date": self.usage_date.isoformat(),
-            "notes": self.notes
+            "notes": self.notes,
+            "allocated_by": self.allocated_by.full_name if self.allocated_by else None
         }

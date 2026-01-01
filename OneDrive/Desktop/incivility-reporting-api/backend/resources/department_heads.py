@@ -14,7 +14,8 @@ from sqlalchemy import and_, func
 from database import db
 from models import (
     Report, MunicipalityOfficial, Municipality, IncidentResourceUsage, 
-    ResourceRequest, DepartmentBudget, MunicipalResource, IncidentResourceUsage
+    ResourceRequest, DepartmentBudget,
+    Resource, MunicipalityResourceInventory
 )
 from models.enums import ReportStatus, OfficialRole, DepartmentKey, ResourceRequestType, RequestStatus
 
@@ -341,7 +342,7 @@ class DeptHeadBudgetAnalytics(MethodView):
         budget = DepartmentBudget.query.filter(
             and_(
                 DepartmentBudget.municipality_id == official.work_municipality_id,
-                DepartmentBudget.department_key == official.department_key,
+                DepartmentBudget.department_head_id == official.id,
                 DepartmentBudget.fiscal_year == datetime.now().year
             )
         ).first()
@@ -417,6 +418,26 @@ class DeptHeadResourceRequests(MethodView):
             if not resource_id or not quantity:
                 abort(400, message="resource_id and requested_quantity are required for resource requests")
             
+            # Validate resource exists in master list
+            resource = Resource.query.get(resource_id)
+            if not resource:
+                abort(404, message="Resource not found in system")
+            
+            # Check municipality has this resource in inventory
+            inventory = MunicipalityResourceInventory.query.filter_by(
+                municipality_id=official.work_municipality_id,
+                resource_id=resource_id
+            ).first()
+            
+            if not inventory:
+                abort(404, message="Resource not available in your municipality inventory")
+            
+            if not inventory.is_available:
+                abort(400, message="Resource is currently unavailable")
+            
+            if inventory.quantity_available < quantity:
+                abort(400, message=f"Insufficient quantity available. Available: {inventory.quantity_available}, Requested: {quantity}")
+            
             resource_req = ResourceRequest(
                 department_head_id=official.id,
                 municipality_id=official.work_municipality_id,
@@ -432,6 +453,23 @@ class DeptHeadResourceRequests(MethodView):
             
             if not resource_id or not description:
                 abort(400, message="resource_id and maintenance_description are required for maintenance requests")
+            
+            # Validate resource exists in master list
+            resource = Resource.query.get(resource_id)
+            if not resource:
+                abort(404, message="Resource not found in system")
+            
+            # Check municipality has this resource in inventory
+            inventory = MunicipalityResourceInventory.query.filter_by(
+                municipality_id=official.work_municipality_id,
+                resource_id=resource_id
+            ).first()
+            
+            if not inventory:
+                abort(404, message="Resource not available in your municipality inventory")
+            
+            if not inventory.is_available:
+                abort(400, message="Resource is currently unavailable")
             
             resource_req = ResourceRequest(
                 department_head_id=official.id,

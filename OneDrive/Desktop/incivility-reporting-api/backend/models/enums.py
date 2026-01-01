@@ -68,6 +68,7 @@ class ResourceRequestType(StrEnum):
     """Type of request from department heads"""
     RESOURCE = "resource"
     MAINTENANCE = "maintenance"
+    BUDGET = "budget"
 
 
 class RequestStatus(StrEnum):

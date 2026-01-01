@@ -7,7 +7,7 @@ class ResourceAllocation(db.Model):
     __tablename__ = "resource_allocations"
     
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(__import__('uuid').uuid4()))
-    resource_id = db.Column(db.String(36), db.ForeignKey('municipal_resources.id'), nullable=False)
+    resource_id = db.Column(db.String(36), db.ForeignKey('resources.id'), nullable=False)
     municipality_id = db.Column(db.String(36), db.ForeignKey('municipalities.id'), nullable=False)
     
     # Allocation details
@@ -21,7 +21,7 @@ class ResourceAllocation(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    resource = db.relationship("MunicipalResource", backref="allocations")
+    resource = db.relationship("Resource", foreign_keys=[resource_id], backref="allocations")
     municipality = db.relationship("Municipality", foreign_keys=[municipality_id], backref="resource_allocations")
     
     def __repr__(self):

@@ -92,25 +92,28 @@ classDiagram
     +datetime created_at
   }
   
-  class MunicipalResource {
+  class Resource {
     +UUID id
-    +ResourceType resource_type
     +string name
+    +string name_fr
     +string description
-    +int quantity
+    +string description_fr
+    +string resource_type
     +string unit
     +float unit_cost
-    +string registration_number*
-    +string vehicle_model*
-    +date purchase_date*
-    +float mileage*
     +float depreciation_rate
-    +float current_value
-    +date last_maintenance_date*
-    +date next_maintenance_due*
-    +int maintenance_interval_km*
+    +bool is_vehicle
+    +string vehicle_capacity
+    +int maintenance_interval_km
     +bool is_active
     +datetime created_at
+    +datetime updated_at
+    +bool is_depreciable
+    +float usage_hours_accumulated
+    +float estimated_lifetime_hours
+    +calculate_hourly_cost()
+    +calculate_usage_cost(hours)
+    +is_fully_depreciated()
   }
   
   class ResourceAllocation {
@@ -177,10 +180,10 @@ classDiagram
   Municipality "1" --> "*" DepartmentBudget
   Municipality "1" --> "*" ResourceRequest
   Category "1" --> "*" Report
-  IncidentCategory "1" --> "*" MunicipalResource
-  MunicipalResource "1" --> "*" ResourceAllocation
-  MunicipalResource "1" --> "*" ResourceRequest
-  MunicipalResource "1" --> "*" IncidentResourceUsage
+  IncidentCategory "1" --> "*" Resource
+  Resource "1" --> "*" ResourceAllocation
+  Resource "1" --> "*" ResourceRequest
+  Resource "1" --> "*" IncidentResourceUsage
   Report "1" --> "*" IncidentResourceUsage
   Citizen "1" --> "*" Report
   MunicipalityOfficial "1" --> "*" Report
