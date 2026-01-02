@@ -1,0 +1,146 @@
+import { authService } from '../services/auth.js';
+import { LandingPage } from '../pages/Landing.js';
+import { LoginPage } from '../pages/auth/Login.js';
+import { RegisterPage } from '../pages/auth/Register.js';
+import { OfficialLoginPage } from '../pages/auth/OfficialLogin.js';
+import { CitizenDashboard } from '../pages/citizen/Dashboard.js';
+import { ReportWizard } from '../pages/citizen/ReportWizard.js';
+import { MyReports } from '../pages/citizen/MyReports.js';
+import { ReportDetails } from '../pages/citizen/ReportDetails.js';
+import { NearbyReports } from '../pages/citizen/NearbyReports.js';
+import { IncidentHeatmap } from '../pages/citizen/IncidentHeatmap.js';
+import { MayorDashboard } from '../pages/mayor/MayorDashboard.js';
+import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.js';
+import { WorkerDashboard } from '../pages/worker/WorkerDashboard.js';
+
+class Router {
+  constructor() {
+    this.routes = {};
+    this.currentPage = null;
+    this.appContainer = null;
+  }
+
+  init() {
+    this.appContainer = document.getElementById('app');
+    
+    // Register all routes
+    // Public routes
+    this.register('/', LandingPage, false);
+    this.register('/auth/login', LoginPage, false);
+    this.register('/auth/register', RegisterPage, false);
+    this.register('/officials/login', OfficialLoginPage, false);
+    this.register('/reports/anonymous', ReportWizard, false); // Anonymous reporting
+    
+    // Citizen routes
+    this.register('/citizen/dashboard', CitizenDashboard, true, 'citizen');
+    this.register('/citizen/reports/new', ReportWizard, true, 'citizen');
+    this.register('/citizen/reports', MyReports, true, 'citizen');
+    this.register('/citizen/validate', NearbyReports, true, 'citizen');
+    this.register('/citizen/heatmap', IncidentHeatmap, true, 'citizen');
+    
+    // Mayor routes
+    this.register('/mayor/dashboard', MayorDashboard, true, 'mayor');
+    
+    // Department Head routes
+    this.register('/dept-head/dashboard', DepartmentHeadDashboard, true, 'dept_head');
+    
+    // Worker routes
+    this.register('/worker/dashboard', WorkerDashboard, true, 'worker');
+    
+    // Handle initial route
+    this.handleRoute(window.location.pathname);
+    
+    // Handle link clicks
+    document.addEventListener('click', (e) => {
+      if (e.target.matches('[data-link]')) {
+        e.preventDefault();
+        const href = e.target.getAttribute('href');
+        this.navigate(href);
+      }
+    });
+
+    // Handle browser back button
+    window.addEventListener('popstate', () => {
+      this.handleRoute(window.location.pathname);
+    });
+  }
+
+  register(path, PageClass, requiresAuth = false, requiredRole = null) {
+    this.routes[path] = {
+      PageClass,
+      requiresAuth,
+      requiredRole
+    };
+  }
+
+  navigate(path) {
+    window.history.pushState({}, '', path);
+    this.handleRoute(path);
+  }
+
+  handleRoute(path) {
+    // Check for dynamic routes (e.g., /citizen/reports/:id)
+    let route = this.routes[path];
+    let params = {};
+    
+    if (!route) {
+      // Try to match dynamic routes
+      const reportDetailMatch = path.match(/^\/citizen\/reports\/(\d+)$/);
+      if (reportDetailMatch) {
+        params.reportId = reportDetailMatch[1];
+        route = {
+          PageClass: ReportDetails,
+          requiresAuth: true,
+          requiredRole: 'citizen',
+          params
+        };
+      }
+    }
+    
+    if (!route) {
+      // 404 - Show landing page
+      this.renderPage(this.routes['/']);
+      return;
+    }
+
+    // Check authentication
+    if (route.requiresAuth && !authService.isLoggedIn()) {
+      this.navigate('/auth/login');
+      return;
+    }
+
+    // Check role
+    if (route.requiredRole && authService.getUserRole() !== route.requiredRole) {
+      this.navigate('/');
+      return;
+    }
+
+    this.renderPage(route);
+  }
+
+  renderPage(route) {
+    if (this.currentPage && typeof this.currentPage.destroy === 'function') {
+      this.currentPage.destroy();
+    }
+
+    // Handle pages with parameters (like ReportDetails)
+    if (route.params) {
+      this.currentPage = new route.PageClass(route.params.reportId);
+    } else {
+      this.currentPage = new route.PageClass();
+    }
+    
+    // Call init() if available, otherwise render()
+    if (typeof this.currentPage.init === 'function') {
+      this.currentPage.init();
+    } else if (typeof this.currentPage.render === 'function') {
+      this.currentPage.render(this.appContainer);
+    }
+  }
+  
+  navigateTo(path) {
+    this.navigate(path);
+  }
+}
+
+export const router = new Router();

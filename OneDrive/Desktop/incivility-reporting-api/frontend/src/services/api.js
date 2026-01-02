@@ -1,0 +1,169 @@
+import axios from 'axios';
+import { config } from '../config/index.js';
+import { authService } from './auth.js';
+import { showToast } from '../utils/toast.js';
+
+// Create axios instance
+const api = axios.create({
+  baseURL: config.apiBaseUrl,
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  timeout: 30000
+});
+
+// Request interceptor - Add auth token
+api.interceptors.request.use(
+  (config) => {
+    const token = authService.getAccessToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor - Handle errors and token refresh
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Handle 401 Unauthorized
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      try {
+        // Try to refresh token
+        const refreshToken = authService.getRefreshToken();
+        if (refreshToken) {
+          const response = await axios.post(
+            `${config.apiBaseUrl}/auth/refresh`,
+            { refresh_token: refreshToken }
+          );
+          
+          const { access_token } = response.data;
+          authService.setAccessToken(access_token);
+          
+          // Retry original request with new token
+          originalRequest.headers.Authorization = `Bearer ${access_token}`;
+          return api(originalRequest);
+        }
+      } catch (refreshError) {
+        // Refresh failed, logout user
+        authService.logout();
+        window.location.href = '/auth/login';
+        return Promise.reject(refreshError);
+      }
+    }
+
+    // Handle other errors
+    const message = error.response?.data?.message || error.message || 'Une erreur est survenue';
+    
+    if (error.response?.status === 403) {
+      showToast('Accès non autorisé', 'error');
+    } else if (error.response?.status === 404) {
+      showToast('Ressource non trouvée', 'error');
+    } else if (error.response?.status >= 500) {
+      showToast('Erreur serveur. Veuillez réessayer plus tard.', 'error');
+    } else {
+      showToast(message, 'error');
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export { api };
+
+// API service methods
+export const apiService = {
+  // Auth endpoints
+  auth: {
+    register: (data) => api.post('/auth/register', data),
+    login: (data) => api.post('/auth/login', data),
+    verifyEmail: (token) => api.post('/auth/verify-email', { token }),
+    refreshToken: (refreshToken) => api.post('/auth/refresh', { refresh_token: refreshToken })
+  },
+
+  // Officials auth
+  officials: {
+    login: (data) => api.post('/officials/authenticate', data),
+    setPassword: (data) => api.post('/officials/authenticate', data)
+  },
+
+  // Reports endpoints
+  reports: {
+    create: (data) => api.post('/reports', data),
+    getAll: (params) => api.get('/reports', { params }),
+    getById: (caseId) => api.get(`/reports/${caseId}`),
+    getMine: () => api.get('/reports/me'),
+    getNearby: (params) => api.get('/reports/nearby', { params }),
+    getCategories: () => api.get('/categories'),
+    confirm: (caseId, data) => api.post(`/reports/${caseId}/confirm`, data),
+    resolve: (caseId, data) => api.post(`/reports/${caseId}/resolve`, data),
+    getHeatmap: (params) => api.get('/reports/heatmap', { params }),
+    getStatistics: (params) => api.get('/reports/statistics', { params }),
+    getMyValidations: () => api.get('/reports/citizen/my-validations'),
+    getMyComments: () => api.get('/reports/citizen/my-resolution-comments')
+  },
+
+  // Citizen endpoints
+  citizen: {
+    getStats: () => api.get('/citizen/stats'),
+    getNotifications: () => api.get('/citizen/notifications')
+  },
+
+  // Mayor endpoints
+  mayor: {
+    getStats: () => api.get('/mayors/stats'),
+    getRecentReports: (params) => api.get('/mayors/reports/recent', { params }),
+    getAISuggestions: () => api.get('/mayors/ai-suggestions'),
+    getBudget: () => api.get('/mayors/budget'),
+    getPendingApprovals: () => api.get('/mayors/approvals/pending'),
+    getDashboard: (params) => api.get('/mayors/dashboard', { params }),
+    getAnalytics: (params) => api.get('/mayors/analytics/details', { params }),
+    getReports: (params) => api.get('/mayors/reports', { params }),
+    getReportDetails: (reportId) => api.get(`/mayors/reports/${reportId}`),
+    getResources: (params) => api.get('/mayors/resources', { params }),
+    getRequests: (params) => api.get('/mayors/requests', { params }),
+    approveRequest: (requestId, data) => api.post(`/mayors/requests/${requestId}/approve`, data),
+    denyRequest: (requestId, data) => api.post(`/mayors/requests/${requestId}/deny`, data)
+  },
+
+  // Department Head endpoints
+  deptHead: {
+    getStats: () => api.get('/dept-heads/stats'),
+    getIncidents: (params) => api.get('/dept-heads/incidents', { params }),
+    getIncidentDetails: (caseId) => api.get(`/dept-heads/incidents/${caseId}`),
+    assignIncident: (caseId, data) => api.post(`/dept-heads/incidents/${caseId}/assign`, data),
+    getWorkers: () => api.get('/dept-heads/workers'),
+    getResources: () => api.get('/dept-heads/resources'),
+    getAnalytics: (params) => api.get('/dept-heads/analytics/department', { params }),
+    getResourceRequests: (params) => api.get('/dept-heads/resource-requests', { params })
+  },
+
+  // Worker endpoints
+  worker: {
+    getTasks: () => api.get('/workers/tasks'),
+    getTaskDetails: (caseId) => api.get(`/workers/tasks/${caseId}`),
+    updateTask: (caseId, data) => api.put(`/workers/tasks/${caseId}`, data),
+    updateTaskStatus: (caseId, data) => api.put(`/workers/tasks/${caseId}/status`, data),
+    submitResolution: (caseId, data) => api.post(`/workers/tasks/${caseId}/resolution`, data)
+  },
+
+  // Municipality data
+  municipalities: {
+    getAll: () => api.get('/municipalities')
+  },
+
+  // Categories
+  categories: {
+    getAll: () => api.get('/categories')
+  }
+};
+
+export default apiService;

@@ -1,0 +1,150 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-neutral-100;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-neutral-400 rounded;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-neutral-500;
+}
+
+/* Base styles */
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+html[lang="ar"] body {
+  font-family: 'Cairo', system-ui, sans-serif;
+}
+
+/* RTL Support for Arabic */
+html[lang="ar"] {
+  direction: rtl;
+}
+
+html[lang="ar"] .leaflet-top.leaflet-left {
+  right: 10px;
+  left: auto;
+}
+
+html[lang="ar"] .leaflet-top.leaflet-right {
+  left: 10px;
+  right: auto;
+}
+
+/* Custom components */
+@layer components {
+  .btn-primary {
+    @apply bg-primary-400 hover:bg-primary-500 text-[#F5F2F2] font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-sm hover:shadow-md;
+  }
+  
+  .btn-secondary {
+    @apply bg-secondary-500 hover:bg-secondary-600 text-[#F5F2F2] font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-sm hover:shadow-md;
+  }
+  
+  .btn-outline {
+    @apply border-2 border-primary-400 text-primary-400 hover:bg-primary-400 hover:text-white font-semibold py-3 px-6 rounded-lg transition duration-200;
+  }
+  
+  .input-field {
+    @apply w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent transition duration-200;
+  }
+  
+  .card {
+    @apply bg-white rounded-xl shadow-sm hover:shadow-md transition duration-200 p-6;
+  }
+  
+  .section-title {
+    @apply text-3xl md:text-4xl font-bold text-[#2B2A2A] mb-4;
+  }
+  
+  .feature-card {
+    @apply bg-white p-6 rounded-xl shadow-sm hover:shadow-lg transition duration-300 hover:-translate-y-1;
+  }
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.5s ease-out;
+}
+
+/* Loading spinner */
+.spinner {
+  border: 3px solid rgba(254, 176, 93, 0.3);
+  border-top-color: #FEB05D;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toast notifications */
+.toast {
+  @apply fixed bottom-4 right-4 z-50 max-w-sm p-4 rounded-lg shadow-lg transform transition-all duration-300;
+}
+
+.toast.success {
+  @apply bg-green-500 text-white;
+}
+
+.toast.error {
+  @apply bg-red-500 text-white;
+}
+
+.toast.info {
+  @apply bg-secondary-500 text-white;
+}
+
+/* Modal overlay */
+.modal-overlay {
+  @apply fixed inset-0 bg-black bg-opacity-50 z-40 flex items-center justify-center p-4;
+}
+
+.modal-content {
+  @apply bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#2B2A2A];
+}
+
+/* Hero gradient */
+.hero-gradient {
+  background: linear-gradient(135deg, #5A7ACD 0%, #FEB05D 100%);
+}
+
+/* Feature icon background */
+.feature-icon {
+  @apply w-16 h-16 rounded-full flex items-center justify-center text-3xl;
+  background: linear-gradient(135deg, #FEB05D 0%, #5A7ACD 100%);
+}
+
+/* Statistics banner */
+.stats-banner {
+  @apply bg-gradient-to-r from-secondary-500 to-primary-400 text-white;
+}

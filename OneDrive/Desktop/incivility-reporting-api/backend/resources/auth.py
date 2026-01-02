@@ -30,7 +30,7 @@ class RegisterSchema(Schema):
     email = fields.Email(required=True, validate=Length(max=120))
     password = fields.Str(required=True, validate=Length(min=Config.MIN_PASSWORD_LENGTH))
     full_name = fields.Str(required=True, validate=Length(max=100))
-    home_municipality_id = fields.UUID(required=True)
+    home_municipality_id = fields.Str(required=True)
     verification_redirect_uri = fields.Url(required=False)
 
 
@@ -71,35 +71,58 @@ def _validate_password_strength(password: str):
 @blp.route("/register")
 class CitizenRegisterResource(MethodView):
     @blp.arguments(RegisterSchema)
+    @blp.response(201)
     def post(self, payload):
-        email = payload["email"].strip().lower()
-        if Citizen.query.filter_by(email=email).first():
-            abort(409, message="Email already registered")
+        try:
+            print(f"[REGISTER] Received payload: {payload}")
+            
+            email = payload.get("email", "").strip().lower()
+            full_name = payload.get("full_name", "").strip()
+            password = payload.get("password", "")
+            municipality_id = payload.get("home_municipality_id", "")
+            
+            print(f"[REGISTER] Email: {email}, FullName: {full_name}, MunicipalityID: {municipality_id}")
+            
+            if not email or not full_name or not password or not municipality_id:
+                abort(400, message="Missing required fields")
+            
+            if Citizen.query.filter_by(email=email).first():
+                abort(409, message="Email already registered")
 
-        municipality = Municipality.query.get(str(payload["home_municipality_id"]))
-        if not municipality:
-            abort(404, message="Municipality not found")
+            municipality_id = str(municipality_id).strip()
+            municipality = Municipality.query.get(municipality_id)
+            if not municipality:
+                print(f"[REGISTER] Municipality not found for ID: {municipality_id}")
+                abort(404, message="Municipality not found")
 
-        password = payload["password"]
-        _validate_password_strength(password)
+            # Validate password strength
+            if not EMAIL_PASSWORD_PATTERN.search(password):
+                abort(400, message="Password must include at least one uppercase character, one lowercase character, and one symbol")
 
-        password_hash = hashpw(password.encode("utf-8"), gensalt()).decode("utf-8")
-        verification_token = uuid.uuid4().hex
+            password_hash = hashpw(password.encode("utf-8"), gensalt()).decode("utf-8")
+            verification_token = uuid.uuid4().hex
 
-        citizen = Citizen(
-            email=email,
-            password_hash=password_hash,
-            full_name=payload["full_name"].strip(),
-            home_municipality_id=municipality.id,
-            email_verification_token=verification_token,
-            verification_sent_at=datetime.utcnow()
-        )
-        db.session.add(citizen)
-        db.session.commit()
-        db.session.refresh(citizen)
+            citizen = Citizen(
+                email=email,
+                password_hash=password_hash,
+                full_name=full_name,
+                home_municipality_id=municipality_id,
+                email_verification_token=verification_token,
+                verification_sent_at=datetime.utcnow()
+            )
+            db.session.add(citizen)
+            db.session.commit()
+            db.session.refresh(citizen)
 
-        send_verification_email(citizen, verification_token, payload.get("verification_redirect_uri"))
-        return {"message": "Verification email sent"}
+            print(f"[REGISTER] Citizen created with ID: {citizen.id}")
+            send_verification_email(citizen, verification_token, payload.get("verification_redirect_uri"))
+            return {"message": "Verification email sent", "citizen_id": citizen.id}
+        except Exception as e:
+            db.session.rollback()
+            print(f"[REGISTER] Error: {type(e).__name__}: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            abort(500, message=f"Registration failed: {str(e)}")
 
 
 @blp.route("/login")

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Building Base -->
+  <rect x="155" y="285" width="190" height="30" fill="none" stroke="#6B8DC7" stroke-width="4"/>
+  
+  <!-- Main Building Body -->
+  <rect x="165" y="195" width="170" height="90" fill="none" stroke="#6B8DC7" stroke-width="4"/>
+  
+  <!-- Windows - Left Column -->
+  <rect x="175" y="205" width="25" height="25" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <rect x="175" y="245" width="25" height="25" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  
+  <!-- Windows - Center (top) -->
+  <rect x="220" y="205" width="60" height="15" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <rect x="220" y="225" width="15" height="20" fill="none" stroke="#6B8DC7" stroke-width="2"/>
+  <rect x="245" y="225" width="15" height="20" fill="none" stroke="#6B8DC7" stroke-width="2"/>
+  <rect x="265" y="225" width="15" height="20" fill="none" stroke="#6B8DC7" stroke-width="2"/>
+  
+  <!-- Door -->
+  <path d="M 230 255 Q 230 250, 235 250 L 265 250 Q 270 250, 270 255 L 270 285 L 230 285 Z" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <circle cx="240" cy="270" r="2" fill="#6B8DC7"/>
+  <line x1="250" y1="250" x2="250" y2="285" stroke="#6B8DC7" stroke-width="2"/>
+  
+  <!-- Windows - Right Column -->
+  <rect x="295" y="205" width="25" height="25" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <rect x="295" y="245" width="25" height="25" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  
+  <!-- Dome Base -->
+  <rect x="225" y="145" width="50" height="10" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  
+  <!-- Dome Arches -->
+  <path d="M 185 175 Q 185 160, 195 160" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <path d="M 205 160 Q 205 150, 215 150" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <path d="M 225 150 Q 225 145, 235 145" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <path d="M 245 145 Q 255 145, 255 150" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <path d="M 255 150 Q 265 150, 265 160" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <path d="M 265 160 Q 275 160, 275 175" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  
+  <!-- Dome Top Structure -->
+  <rect x="238" y="125" width="14" height="20" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  <rect x="233" y="115" width="24" height="10" fill="none" stroke="#6B8DC7" stroke-width="3"/>
+  
+  <!-- Flag -->
+  <line x1="245" y1="115" x2="245" y2="95" stroke="#6B8DC7" stroke-width="2"/>
+  <polygon points="245,100 260,105 245,110" fill="#6B8DC7"/>
+  
+  <!-- Dome Connection to Building -->
+  <line x1="225" y1="175" x2="165" y2="195" stroke="#6B8DC7" stroke-width="3"/>
+  <line x1="275" y1="175" x2="335" y2="195" stroke="#6B8DC7" stroke-width="3"/>
+  
+  <!-- Text: REPORTY -->
+  <text x="250" y="360" font-family="Arial, sans-serif" font-size="48" font-weight="bold" fill="#6B8DC7" text-anchor="middle">REPORTY</text>
+  
+  <!-- Accent Circle on 'O' -->
+  <circle cx="268" cy="345" r="16" fill="none" stroke="#F4A261" stroke-width="3"/>
+</svg>

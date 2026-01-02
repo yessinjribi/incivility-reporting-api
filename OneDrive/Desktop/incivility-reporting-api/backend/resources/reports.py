@@ -654,6 +654,77 @@ class HeatmapResource(MethodView):
         return {"clusters": result, "total_reports": len(reports)}
 
 
+
+@blp.route("/public/municipalities")
+class PublicMunicipalitiesResource(MethodView):
+    @blp.response(200)
+    def get(self):
+        """Get list of all municipalities for citizen registration"""
+        try:
+            municipalities = Municipality.query.all()
+            result = []
+            for mun in municipalities:
+                result.append({
+                    "id": mun.id,
+                    "name_fr": mun.name_fr,
+                    "name_en": mun.name_en,
+                    "name_ar": mun.name_ar,
+                    "governorate_fr": mun.governorate_fr,
+                    "governorate_en": mun.governorate_en,
+                    "governorate_ar": mun.governorate_ar
+                })
+            return result
+        except Exception as e:
+            print(f"Error fetching municipalities: {e}")
+            return []
+
+
+@blp.route("/public/stats")
+class PublicStatsResource(MethodView):
+    @blp.response(200)
+    def get(self):
+        """Get public statistics for landing page"""
+        try:
+            # Get statistics
+            total_resolved = Report.query.filter(Report.status == ReportStatus.RESOLVED).count()
+            total_citizens = Citizen.query.count()
+            total_municipalities = Municipality.query.count()
+            
+            # Calculate average resolution time in days
+            resolved_reports = Report.query.filter(
+                Report.status == ReportStatus.RESOLVED,
+                Report.resolved_at.isnot(None)
+            ).all()
+            
+            avg_resolution_days = 0
+            if resolved_reports:
+                total_days = 0
+                for report in resolved_reports:
+                    if report.resolved_at and report.created_at:
+                        days = (report.resolved_at - report.created_at).days
+                        total_days += days
+                avg_resolution_days = round(total_days / len(resolved_reports), 1)
+            
+            return {
+                "stats": {
+                    "incidents_resolved": total_resolved,
+                    "active_citizens": total_citizens,
+                    "partner_municipalities": total_municipalities,
+                    "avg_resolution_days": avg_resolution_days
+                }
+            }
+        except Exception as e:
+            print(f"Error fetching stats: {e}")
+            return {
+                "stats": {
+                    "incidents_resolved": 0,
+                    "active_citizens": 0,
+                    "partner_municipalities": 0,
+                    "avg_resolution_days": 0
+                }
+            }
+
+
 @blp.route("/statistics")
 class StatisticsResource(MethodView):
     @blp.response(200)

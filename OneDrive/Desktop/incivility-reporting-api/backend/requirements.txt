@@ -1,6 +1,7 @@
 # Core Flask
 flask>=3.0.2
 python-dotenv==1.0.0
+flask-cors==4.0.0
 
 # API Framework
 flask-smorest==0.44.0
