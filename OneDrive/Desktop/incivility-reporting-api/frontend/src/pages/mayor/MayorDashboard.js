@@ -9,6 +9,8 @@ import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
 import { formatDate } from '../../utils/dateFormatter';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
+import { authService } from '../../services/auth';
+import { router } from '../../router/index';
 
 export class MayorDashboard {
   constructor() {
@@ -24,9 +26,14 @@ export class MayorDashboard {
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-7xl mx-auto px-4">
           <!-- Header -->
-          <div class="mb-8">
-            <h1 class="text-3xl font-bold text-dark-gray">${t('mayor.dashboard')}</h1>
-            <p class="text-neutral-gray-600 mt-2">${t('mayor.welcome')}</p>
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+            <div>
+              <h1 class="text-3xl font-bold text-dark-gray">${t('mayor.dashboard')}</h1>
+              <p class="text-neutral-gray-600 mt-2">${t('mayor.welcome')}</p>
+            </div>
+            <button id="mayor-dashboard-logout" class="btn-outline self-start md:self-center">
+              ${t('nav.logout')}
+            </button>
           </div>
 
           <!-- Stats Grid -->
@@ -97,6 +104,16 @@ export class MayorDashboard {
   async init() {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
+    const t = i18next.t.bind(i18next);
+
+    const logoutBtn = document.getElementById('mayor-dashboard-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        authService.logout();
+        showToast(t('nav.logout'), 'success');
+        router.navigate('/');
+      });
+    }
 
     // Load data
     await Promise.all([

@@ -1,10 +1,12 @@
-import { t } from '../../i18n/index.js';
+import { t, getCurrentLanguage } from '../../i18n/index.js';
 import { SimpleHeader } from '../../components/SimpleHeader.js';
 import { apiService, api } from '../../services/api.js';
 import { authService } from '../../services/auth.js';
 import { showToast } from '../../utils/toast.js';
 import { router } from '../../router/index.js';
 import { config } from '../../config/index.js';
+
+const MIN_PASSWORD_LENGTH = 12;
 
 export class RegisterPage {
   constructor() {
@@ -82,7 +84,7 @@ export class RegisterPage {
                   id="password"
                   name="password"
                   required
-                  minlength="8"
+                  minlength="${MIN_PASSWORD_LENGTH}"
                   class="input-field"
                 />
                 <p class="text-xs text-neutral-500 mt-1">
@@ -187,10 +189,17 @@ export class RegisterPage {
         return;
       }
 
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        showToast(t('auth.password_requirements'), 'error');
+        submitBtn.disabled = false;
+        submitBtn.textContent = t('auth.signup_btn');
+        return;
+      }
+
       // Validate password strength (at least one uppercase, lowercase, and symbol)
       const passwordRegex = /(?=.*[a-z])(?=.*[A-Z])(?=.*\W)/;
       if (!passwordRegex.test(password)) {
-        showToast('Le mot de passe doit contenir une lettre majuscule, minuscule et un symbole', 'error');
+        showToast(t('auth.password_requirements'), 'error');
         submitBtn.disabled = false;
         submitBtn.textContent = t('auth.signup_btn');
         return;
@@ -231,18 +240,24 @@ export class RegisterPage {
           email: email,
           home_municipality_id: municipalityId,
           password: password,
-          verification_redirect_uri: `${config.frontendUrl}/auth/verify-email`
+          verification_redirect_uri: `${config.frontendUrl}/auth/verify-email`,
+          preferred_language: getCurrentLanguage()
         };
         
         console.log('Sending registration payload:', payload);
-        
-        await apiService.auth.register(payload);
+
+        const response = await apiService.auth.register(payload);
 
         // Show success message
         showToast(t('auth.verification_sent'), 'success');
 
-        // Show verification pending screen
-        this.showVerificationPending(email);
+        const expiresAt = response?.data?.expires_at || '';
+        sessionStorage.setItem('pendingVerificationEmail', email);
+        sessionStorage.setItem('pendingVerificationExpiresAt', expiresAt);
+        sessionStorage.setItem('pendingVerificationLanguage', getCurrentLanguage());
+        sessionStorage.setItem('pendingVerificationRemaining', '3');
+
+        router.navigate('/auth/verify');
 
       } catch (error) {
         submitBtn.disabled = false;
@@ -271,26 +286,6 @@ export class RegisterPage {
         showToast(message, 'error');
       }
     });
-  }
-
-  showVerificationPending(email) {
-    const container = document.getElementById('register-form').parentElement;
-    container.innerHTML = `
-      <div class="text-center">
-        <div class="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <span class="text-5xl">✉️</span>
-        </div>
-        <h2 class="text-2xl font-bold mb-4">${t('auth.verification_sent')}</h2>
-        <p class="text-neutral-600 mb-2">${t('auth.check_email')}</p>
-        <p class="text-lg font-medium text-primary-500 mb-6">${email}</p>
-        <p class="text-sm text-neutral-500 mb-8">
-          Cliquez sur le lien dans l'email pour activer votre compte.
-        </p>
-        <button onclick="window.location.reload()" class="btn-outline">
-          ${t('auth.resend_email')}
-        </button>
-      </div>
-    `;
   }
 
   destroy() {

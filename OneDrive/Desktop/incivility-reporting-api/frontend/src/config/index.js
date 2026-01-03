@@ -1,7 +1,7 @@
 export const config = {
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5000/api/v1',
   recaptchaSiteKey: import.meta.env.VITE_RECAPTCHA_SITE_KEY || '',
-  frontendUrl: import.meta.env.VITE_FRONTEND_URL || 'http://localhost:5173',
+  frontendUrl: import.meta.env.VITE_FRONTEND_URL || 'http://127.0.0.1:5173',
   
   // Storage keys
   storageKeys: {

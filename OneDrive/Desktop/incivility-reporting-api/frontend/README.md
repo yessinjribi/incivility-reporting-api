@@ -20,11 +20,14 @@ npm install
 # Copy environment file
 copy .env.example .env
 
-# Start development server
+# Start development server (127.0.0.1 for reCAPTCHA)
 npm run dev
+
+# Alternatively, expose on the LAN
+npm run dev:lan
 ```
 
-The app will be available at **http://localhost:5173**
+The app will be available at **http://127.0.0.1:5173** by default.
 
 ## 🔑 API Keys Required
 
@@ -35,7 +38,7 @@ The app will be available at **http://localhost:5173**
 1. Go to https://www.google.com/recaptcha/admin
 2. Register your site
 3. Choose reCAPTCHA v2 "I'm not a robot" checkbox
-4. Add your domain (localhost for dev)
+4. Add your domain (`127.0.0.1` for the default dev server)
 5. Copy the **Site Key**
 6. Update `.env`:
    ```
@@ -126,7 +129,7 @@ Switch languages using the dropdown in the top-right corner.
 ```bash
 npm run dev
 ```
-Visit http://localhost:5173 - You should see:
+Visit http://127.0.0.1:5173 - You should see:
 - Hero section with gradient
 - Features showcase
 - Benefits for citizens and municipalities

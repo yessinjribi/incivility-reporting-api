@@ -22,6 +22,7 @@ export class MapPicker {
     this.map = null;
     this.marker = null;
     this.selectedLocation = null;
+    this.pendingLocation = null;
     this.onLocationSelect = options.onLocationSelect || (() => {});
     this.initialCenter = options.center || [36.8065, 10.1815]; // Tunisia center
     this.initialZoom = options.zoom || 7;
@@ -50,9 +51,23 @@ export class MapPicker {
 
     // Add current location button
     this.addCurrentLocationButton();
+
+    if (this.pendingLocation) {
+      const { lat, lng, emit } = this.pendingLocation;
+      this.pendingLocation = null;
+      this.setLocation(lat, lng, { emit });
+    }
   }
 
-  setLocation(lat, lng) {
+  setLocation(lat, lng, options = {}) {
+    const { emit = true } = options;
+    this.selectedLocation = { latitude: lat, longitude: lng };
+
+    if (!this.map) {
+      this.pendingLocation = { lat, lng, emit };
+      return;
+    }
+
     // Remove existing marker
     if (this.marker) {
       this.map.removeLayer(this.marker);
@@ -60,13 +75,14 @@ export class MapPicker {
 
     // Add new marker
     this.marker = L.marker([lat, lng]).addTo(this.map);
-    this.selectedLocation = { latitude: lat, longitude: lng };
 
     // Pan to location
     this.map.setView([lat, lng], 15);
 
     // Notify callback
-    this.onLocationSelect(this.selectedLocation);
+    if (emit) {
+      this.onLocationSelect(this.selectedLocation);
+    }
   }
 
   getCurrentLocation() {
@@ -122,6 +138,7 @@ export class MapPicker {
       this.map.remove();
       this.map = null;
     }
+    this.pendingLocation = null;
   }
 }
 

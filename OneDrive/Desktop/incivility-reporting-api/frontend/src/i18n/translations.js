@@ -126,11 +126,23 @@ export const translations = {
         access_dashboard: 'Accéder à mon tableau de bord',
         resend_email: 'Renvoyer l\'email',
         
-        password_requirements: 'Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule et un symbole',
+        password_requirements: 'Le mot de passe doit contenir au moins 12 caractères, une majuscule, une minuscule et un symbole',
         
         error_invalid_credentials: 'Email ou mot de passe incorrect',
         error_email_exists: 'Cet email est déjà utilisé',
-        error_weak_password: 'Mot de passe trop faible'
+        error_weak_password: 'Mot de passe trop faible',
+        code_label: 'Code de vérification',
+        code_placeholder: 'Entrez les 6 chiffres',
+        submit_code: 'Valider le code',
+        code_instructions: 'Saisissez le code à 6 chiffres reçu par e-mail.',
+        code_expiry_notice: 'Ce code expire dans 15 minutes.',
+        code_expires_at: 'Expiration à {{time}}',
+        code_attempts_left: 'Tentatives restantes : {{count}}',
+        code_invalid: 'Code de vérification invalide.',
+        code_expired: 'Le code a expiré. Demandez un nouveau code.',
+        resend_email_sent: 'Nouveau code envoyé.',
+        resend_limit_reached: 'Vous avez atteint la limite de renvois.',
+        verification_context_missing: 'Session de vérification introuvable, veuillez recommencer l\'inscription.'
       },
       
       // Common
@@ -192,6 +204,7 @@ export const translations = {
           title: 'Créer un signalement',
           subtitle: 'Aidez votre municipalité à résoudre les problèmes',
           steps: {
+            mode: 'Mode de dépôt',
             municipality: 'Municipalité',
             location: 'Localisation',
             category: 'Catégorie',
@@ -200,8 +213,18 @@ export const translations = {
           },
           selectMunicipality: 'Sélectionnez la municipalité',
           municipalityHint: 'Choisissez la municipalité concernée par le problème',
+          governorateLabel: 'Gouvernorat',
+          selectGovernoratePlaceholder: 'Choisir un gouvernorat',
+          municipalityLabel: 'Municipalité',
+          selectMunicipalityPlaceholder: 'Choisir une municipalité',
+          selectedMunicipalitySummary: 'Municipalité sélectionnée',
+          chooseModeTitle: 'Comment souhaitez-vous soumettre votre signalement ?',
+          chooseModeHint: 'Choisissez de rester anonyme ou connectez-vous pour suivre ce signalement.',
+          accountModeHint: 'Vous serez redirigé vers la page de connexion pour poursuivre avec votre compte.',
           pinLocation: 'Épinglez l\'emplacement',
           locationHint: 'Cliquez sur la carte ou utilisez votre position actuelle',
+          locationMunicipalitySummary: 'Municipalité ciblée',
+          noLocationSelected: 'Sélectionnez un point sur la carte pour confirmer l\'emplacement.',
           locationSelected: 'Emplacement sélectionné',
           coordinates: 'Coordonnées',
           useMyLocation: 'Utiliser ma position',
@@ -223,23 +246,39 @@ export const translations = {
           or: 'ou',
           selectPhotos: 'Sélectionner des photos',
           photoLimits: 'Maximum {{max}} photos (JPG, PNG, WebP - 5 MB max chacune)',
+          privacyTitle: 'Visibilité du signalement',
+          privacyAnonymousLabel: 'Soumettre anonymement',
+          privacyAnonymousHint: 'Vous ne pourrez pas suivre ce signalement dans votre tableau de bord. Pour consulter son évolution, recherchez-le dans le tableau public des signalements.',
+          privacyLoginLabel: 'Se connecter pour suivre ce signalement',
+          privacyLoginHint: 'Connectez-vous ou créez un compte pour retrouver automatiquement ce signalement dans votre tableau de bord citoyen.',
+          privacyLoginCta: 'Se connecter',
+          privacyAccountNotice: 'Ce signalement sera associé à votre compte citoyen.',
+          loginRedirecting: 'Redirection vers la page de connexion...',
+          captchaTitle: 'Vérification de sécurité',
+          captchaHint: 'Confirmez que vous êtes un humain avant de soumettre le signalement.',
+          captchaMissing: 'Captcha indisponible. Veuillez réessayer plus tard.',
+          anonymousSubmitInfo: 'Signalement transmis à la municipalité. Notez son numéro pour le retrouver dans le tableau public.',
           submit: 'Soumettre le signalement',
           submitting: 'Envoi en cours...',
           success: 'Signalement créé avec succès !',
           errors: {
             selectMunicipality: 'Veuillez sélectionner une municipalité',
+            selectSubmissionMode: 'Veuillez choisir un mode de dépôt',
             selectLocation: 'Veuillez épingler l\'emplacement sur la carte',
             selectCategory: 'Veuillez sélectionner une catégorie',
             enterTitle: 'Veuillez entrer un titre',
             enterDescription: 'Veuillez entrer une description',
-            titleTooShort: 'Le titre doit contenir au moins 5 caractères',
-            descriptionTooShort: 'La description doit contenir au moins 10 caractères',
+            titleTooShort: 'Le titre doit contenir au moins 10 caractères',
+            descriptionTooShort: 'La description doit contenir au moins 50 caractères',
             tooManyPhotos: 'Maximum {{max}} photos autorisées',
             geolocationNotSupported: 'La géolocalisation n\'est pas supportée',
             geolocationFailed: 'Impossible de récupérer votre position',
             loadMunicipalitiesFailed: 'Échec du chargement des municipalités',
             loadCategoriesFailed: 'Échec du chargement des catégories',
-            submitFailed: 'Échec de l\'envoi du signalement'
+            submitFailed: 'Échec de l\'envoi du signalement',
+            captchaRequired: 'Veuillez valider le captcha avant de soumettre.',
+            captchaLoadFailed: 'Impossible de charger la vérification de sécurité. Actualisez la page.',
+            captchaInvalidConfiguration: 'Captcha mal configuré. Vérifiez la clé reCAPTCHA du site.'
           }
         },
         
@@ -547,11 +586,23 @@ export const translations = {
         access_dashboard: 'Access my dashboard',
         resend_email: 'Resend email',
         
-        password_requirements: 'Password must contain at least 8 characters, one uppercase, one lowercase, and one symbol',
+        password_requirements: 'Password must contain at least 12 characters, one uppercase, one lowercase, and one symbol',
         
         error_invalid_credentials: 'Invalid email or password',
         error_email_exists: 'This email is already in use',
-        error_weak_password: 'Password too weak'
+        error_weak_password: 'Password too weak',
+        code_label: 'Verification code',
+        code_placeholder: 'Enter the 6 digits',
+        submit_code: 'Verify code',
+        code_instructions: 'Enter the 6-digit code you received by email.',
+        code_expiry_notice: 'This code expires in 15 minutes.',
+        code_expires_at: 'Expires at {{time}}',
+        code_attempts_left: 'Attempts remaining: {{count}}',
+        code_invalid: 'Invalid verification code.',
+        code_expired: 'The code has expired. Please request a new one.',
+        resend_email_sent: 'A new code has been sent.',
+        resend_limit_reached: 'You have reached the resend limit.',
+        verification_context_missing: 'Verification session not found. Please register again.'
       },
       
       common: {
@@ -613,6 +664,7 @@ export const translations = {
           title: 'Create Report',
           subtitle: 'Help your municipality solve problems',
           steps: {
+            mode: 'Submission mode',
             municipality: 'Municipality',
             location: 'Location',
             category: 'Category',
@@ -621,8 +673,18 @@ export const translations = {
           },
           selectMunicipality: 'Select Municipality',
           municipalityHint: 'Choose the municipality concerned by the issue',
+          governorateLabel: 'Governorate',
+          selectGovernoratePlaceholder: 'Choose a governorate',
+          municipalityLabel: 'Municipality',
+          selectMunicipalityPlaceholder: 'Choose a municipality',
+          selectedMunicipalitySummary: 'Selected municipality',
+          chooseModeTitle: 'How would you like to submit your report?',
+          chooseModeHint: 'Submit anonymously or sign in to track progress from your dashboard.',
+          accountModeHint: 'You will be redirected to the login page to continue with your account.',
           pinLocation: 'Pin Location',
           locationHint: 'Click on the map or use your current location',
+          locationMunicipalitySummary: 'Selected municipality for this report',
+          noLocationSelected: 'Select a point on the map to confirm the location.',
           locationSelected: 'Location selected',
           coordinates: 'Coordinates',
           useMyLocation: 'Use my location',
@@ -649,6 +711,7 @@ export const translations = {
           success: 'Report created successfully!',
           errors: {
             selectMunicipality: 'Please select a municipality',
+            selectSubmissionMode: 'Please choose how you want to submit',
             selectLocation: 'Please pin the location on the map',
             selectCategory: 'Please select a category',
             enterTitle: 'Please enter a title',
@@ -660,7 +723,10 @@ export const translations = {
             geolocationFailed: 'Unable to get your location',
             loadMunicipalitiesFailed: 'Failed to load municipalities',
             loadCategoriesFailed: 'Failed to load categories',
-            submitFailed: 'Failed to submit report'
+            submitFailed: 'Failed to submit report',
+            captchaRequired: 'Please validate the captcha before submitting.',
+            captchaLoadFailed: 'Security check could not be loaded. Refresh the page.',
+            captchaInvalidConfiguration: 'reCAPTCHA is misconfigured. Please verify the site key configuration.'
           }
         },
         
@@ -970,11 +1036,23 @@ export const translations = {
         access_dashboard: 'الوصول إلى لوحة التحكم',
         resend_email: 'إعادة إرسال البريد',
         
-        password_requirements: 'يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل، حرف كبير، حرف صغير ورمز',
+        password_requirements: 'يجب أن تحتوي كلمة المرور على 12 حرفًا على الأقل، حرف كبير، حرف صغير ورمز',
         
         error_invalid_credentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
         error_email_exists: 'هذا البريد الإلكتروني مستخدم بالفعل',
-        error_weak_password: 'كلمة المرور ضعيفة جداً'
+        error_weak_password: 'كلمة المرور ضعيفة جداً',
+        code_label: 'رمز التفعيل',
+        code_placeholder: 'أدخل الأرقام الستة',
+        submit_code: 'تأكيد الرمز',
+        code_instructions: 'أدخل الرمز المكوّن من 6 أرقام الذي وصل إلى بريدك الإلكتروني.',
+        code_expiry_notice: 'هذا الرمز ينتهي صلاحيته خلال 15 دقيقة.',
+        code_expires_at: 'ينتهي في {{time}}',
+        code_attempts_left: 'المحاولات المتبقية: {{count}}',
+        code_invalid: 'رمز التفعيل غير صالح.',
+        code_expired: 'انتهت صلاحية الرمز. يرجى طلب رمز جديد.',
+        resend_email_sent: 'تم إرسال رمز جديد.',
+        resend_limit_reached: 'لقد وصلت إلى الحد الأقصى لطلبات إعادة الإرسال.',
+        verification_context_missing: 'تعذر العثور على جلسة التحقق، يرجى إعادة التسجيل.'
       },
       
       common: {
@@ -1036,6 +1114,7 @@ export const translations = {
           title: 'إنشاء بلاغ',
           subtitle: 'ساعد بلديتك على حل المشاكل',
           steps: {
+            mode: 'طريقة الإرسال',
             municipality: 'البلدية',
             location: 'الموقع',
             category: 'الفئة',
@@ -1044,8 +1123,18 @@ export const translations = {
           },
           selectMunicipality: 'اختر البلدية',
           municipalityHint: 'اختر البلدية المعنية بالمشكلة',
+          governorateLabel: 'الولاية',
+          selectGovernoratePlaceholder: 'اختر الولاية',
+          municipalityLabel: 'البلدية',
+          selectMunicipalityPlaceholder: 'اختر البلدية',
+          selectedMunicipalitySummary: 'البلدية المختارة',
+          chooseModeTitle: 'كيف تود إرسال البلاغ؟',
+          chooseModeHint: 'أرسل البلاغ بشكل مجهول أو سجّل الدخول لتتبعه من لوحة التحكم.',
+          accountModeHint: 'سيتم تحويلك إلى صفحة تسجيل الدخول للمتابعة بحسابك.',
           pinLocation: 'حدد الموقع',
           locationHint: 'انقر على الخريطة أو استخدم موقعك الحالي',
+          locationMunicipalitySummary: 'البلدية المختارة لهذا البلاغ',
+          noLocationSelected: 'يرجى اختيار نقطة على الخريطة لتأكيد الموقع.',
           locationSelected: 'تم تحديد الموقع',
           coordinates: 'الإحداثيات',
           useMyLocation: 'استخدم موقعي',
@@ -1072,6 +1161,7 @@ export const translations = {
           success: 'تم إنشاء البلاغ بنجاح!',
           errors: {
             selectMunicipality: 'الرجاء اختيار بلدية',
+            selectSubmissionMode: 'يرجى اختيار طريقة الإرسال',
             selectLocation: 'الرجاء تحديد الموقع على الخريطة',
             selectCategory: 'الرجاء اختيار فئة',
             enterTitle: 'الرجاء إدخال عنوان',
@@ -1083,7 +1173,10 @@ export const translations = {
             geolocationFailed: 'تعذر تحديد موقعك',
             loadMunicipalitiesFailed: 'فشل تحميل البلديات',
             loadCategoriesFailed: 'فشل تحميل الفئات',
-            submitFailed: 'فشل إرسال البلاغ'
+            submitFailed: 'فشل إرسال البلاغ',
+            captchaRequired: 'يرجى التحقق من captcha قبل الإرسال.',
+            captchaLoadFailed: 'تعذر تحميل التحقق الأمني. يرجى تحديث الصفحة.',
+            captchaInvalidConfiguration: 'إعداد reCAPTCHA غير صحيح. يرجى التحقق من مفتاح الموقع.'
           }
         },
         

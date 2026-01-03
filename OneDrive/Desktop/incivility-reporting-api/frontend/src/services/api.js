@@ -85,7 +85,8 @@ export const apiService = {
   auth: {
     register: (data) => api.post('/auth/register', data),
     login: (data) => api.post('/auth/login', data),
-    verifyEmail: (token) => api.post('/auth/verify-email', { token }),
+    verifyEmail: (data) => api.post('/auth/verify-email', data),
+    resendVerification: (data) => api.post('/auth/resend-verification', data),
     refreshToken: (refreshToken) => api.post('/auth/refresh', { refresh_token: refreshToken })
   },
 
@@ -102,13 +103,15 @@ export const apiService = {
     getById: (caseId) => api.get(`/reports/${caseId}`),
     getMine: () => api.get('/reports/me'),
     getNearby: (params) => api.get('/reports/nearby', { params }),
-    getCategories: () => api.get('/categories'),
+    getCategories: () => api.get('/reports/public/categories'),
+    getPublicMunicipalities: () => api.get('/reports/public/municipalities'),
     confirm: (caseId, data) => api.post(`/reports/${caseId}/confirm`, data),
     resolve: (caseId, data) => api.post(`/reports/${caseId}/resolve`, data),
     getHeatmap: (params) => api.get('/reports/heatmap', { params }),
     getStatistics: (params) => api.get('/reports/statistics', { params }),
     getMyValidations: () => api.get('/reports/citizen/my-validations'),
-    getMyComments: () => api.get('/reports/citizen/my-resolution-comments')
+    getMyComments: () => api.get('/reports/citizen/my-resolution-comments'),
+    getPublicMunicipalities: () => api.get('/reports/public/municipalities')
   },
 
   // Citizen endpoints
@@ -162,7 +165,7 @@ export const apiService = {
 
   // Categories
   categories: {
-    getAll: () => api.get('/categories')
+    getAll: () => api.get('/reports/public/categories')
   }
 };
 

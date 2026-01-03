@@ -163,14 +163,19 @@ export class IncidentHeatmap {
   async loadCategories() {
     try {
       const response = await apiService.categories.getAll();
-      this.categories = response.data.categories || [];
+      const payload = response?.data;
+      this.categories = Array.isArray(payload) ? payload : (payload?.categories || []);
 
       const categoryFilter = document.getElementById('categoryFilter');
       if (categoryFilter) {
-        this.categories.forEach(cat => {
+        this.categories.forEach((cat) => {
+          const value = cat.key || cat.id;
+          if (!value) {
+            return;
+          }
           const option = document.createElement('option');
-          option.value = cat.id;
-          option.textContent = cat.name;
+          option.value = value;
+          option.textContent = cat.name || cat.name_fr || cat.name_en || cat.name_ar || value;
           categoryFilter.appendChild(option);
         });
       }
@@ -208,7 +213,7 @@ export class IncidentHeatmap {
   getFilteredReports() {
     return this.reports.filter(report => {
       if (this.filters.status !== 'all' && report.status !== this.filters.status) return false;
-      if (this.filters.category !== 'all' && report.category_id !== parseInt(this.filters.category)) return false;
+      if (this.filters.category !== 'all' && report.category !== this.filters.category) return false;
       if (this.filters.severity !== 'all' && report.severity !== parseInt(this.filters.severity)) return false;
       return true;
     });

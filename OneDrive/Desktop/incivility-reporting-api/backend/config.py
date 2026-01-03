@@ -12,6 +12,10 @@ class Config:
     
     # Flask
     PROPAGATE_EXCEPTIONS = True
+
+    # Localization
+    SUPPORTED_LANGUAGES = ("fr", "en", "ar")
+    DEFAULT_LANGUAGE = os.getenv("DEFAULT_LANGUAGE", "fr")
     
     # API Documentation
     API_TITLE = "Public Incivility Management API"
@@ -75,10 +79,14 @@ class Config:
         "EMAIL_VERIFICATION_REDIRECT_URL",
         "https://app.incivility.tn/verification-complete"
     )
+    EMAIL_VERIFICATION_CODE_LENGTH = int(os.getenv("EMAIL_VERIFICATION_CODE_LENGTH", "6"))
     
     # CAPTCHA
+    CAPTCHA_PROVIDER = os.getenv("CAPTCHA_PROVIDER", "hcaptcha").lower()
     HCAPTCHA_SECRET_KEY = os.getenv("HCAPTCHA_SECRET_KEY")
     HCAPTCHA_VERIFY_URL = "https://hcaptcha.com/siteverify"
+    RECAPTCHA_SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY")
+    RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify"
     
     # Email (to be configured later)
     SMTP_SERVER = os.getenv("SMTP_SERVER")

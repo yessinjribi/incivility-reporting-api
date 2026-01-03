@@ -159,7 +159,7 @@ export class LandingPage {
           
           <!-- CTA Buttons -->
           <div class="flex flex-col sm:flex-row gap-4 justify-center fade-in mb-8">
-            <a href="/reports/anonymous" data-link class="btn-primary text-lg px-8 py-4 shadow-lg hover:shadow-xl">
+            <a href="/reports/start" data-link class="btn-primary text-lg px-8 py-4 shadow-lg hover:shadow-xl">
               ${t('landing.btn_report')}
             </a>
             <a href="/auth/register" data-link class="btn-outline bg-white text-primary-500 hover:bg-primary-500 hover:text-white text-lg px-8 py-4 transition-colors">

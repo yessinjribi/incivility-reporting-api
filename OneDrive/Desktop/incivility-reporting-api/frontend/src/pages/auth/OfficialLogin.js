@@ -107,7 +107,7 @@ export class OfficialLoginPage {
 
         // Redirect based on role
         setTimeout(() => {
-          router.navigate(authService.getRoleDashboardPath());
+          router.navigate(authService.getRoleDashboardPath(), { replace: true });
         }, 1000);
 
       } catch (error) {

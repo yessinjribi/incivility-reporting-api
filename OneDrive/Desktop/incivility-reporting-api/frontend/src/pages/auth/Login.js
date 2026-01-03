@@ -4,6 +4,7 @@ import { apiService } from '../../services/api.js';
 import { authService } from '../../services/auth.js';
 import { showToast } from '../../utils/toast.js';
 import { router } from '../../router/index.js';
+import { consumeWizardRedirect } from '../../utils/wizardStorage.js';
 
 export class LoginPage {
   constructor() {
@@ -120,7 +121,10 @@ export class LoginPage {
 
         // Redirect to citizen dashboard
         setTimeout(() => {
-          router.navigate('/citizen/dashboard');
+          const redirectTarget = consumeWizardRedirect();
+          const destination = redirectTarget?.path || '/citizen/dashboard';
+          const state = redirectTarget?.context || undefined;
+          router.navigate(destination, { replace: true, state });
         }, 1000);
 
       } catch (error) {

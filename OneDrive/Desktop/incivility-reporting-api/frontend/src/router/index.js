@@ -2,6 +2,7 @@ import { authService } from '../services/auth.js';
 import { LandingPage } from '../pages/Landing.js';
 import { LoginPage } from '../pages/auth/Login.js';
 import { RegisterPage } from '../pages/auth/Register.js';
+import { VerifyEmailPage } from '../pages/auth/VerifyEmail.js';
 import { OfficialLoginPage } from '../pages/auth/OfficialLogin.js';
 import { CitizenDashboard } from '../pages/citizen/Dashboard.js';
 import { ReportWizard } from '../pages/citizen/ReportWizard.js';
@@ -28,7 +29,9 @@ class Router {
     this.register('/', LandingPage, false);
     this.register('/auth/login', LoginPage, false);
     this.register('/auth/register', RegisterPage, false);
+    this.register('/auth/verify', VerifyEmailPage, false);
     this.register('/officials/login', OfficialLoginPage, false);
+    this.register('/reports/start', ReportWizard, false);
     this.register('/reports/anonymous', ReportWizard, false); // Anonymous reporting
     
     // Citizen routes
@@ -73,8 +76,13 @@ class Router {
     };
   }
 
-  navigate(path) {
-    window.history.pushState({}, '', path);
+  navigate(path, options = {}) {
+    const { replace = false, state = {} } = options;
+    if (replace) {
+      window.history.replaceState(state, '', path);
+    } else {
+      window.history.pushState(state, '', path);
+    }
     this.handleRoute(path);
   }
 
@@ -138,8 +146,8 @@ class Router {
     }
   }
   
-  navigateTo(path) {
-    this.navigate(path);
+  navigateTo(path, options = {}) {
+    this.navigate(path, options);
   }
 }
 

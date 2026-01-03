@@ -32,8 +32,8 @@ export function getCurrentLanguage() {
   return i18next.language;
 }
 
-export function t(key) {
-  return i18next.t(key);
+export function t(key, options) {
+  return i18next.t(key, options);
 }
 
 function updateHtmlAttributes() {

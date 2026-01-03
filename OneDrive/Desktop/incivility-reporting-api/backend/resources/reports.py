@@ -23,7 +23,6 @@ from models import (
     ReportReporterType
 )
 from models.enums import ReportStatus
-from services.captcha import verify_captcha_token
 from services.storage import persist_report_photos
 
 
@@ -42,14 +41,20 @@ class PhotoPayloadSchema(Schema):
 
 
 class ReportSubmitSchema(Schema):
-    title = fields.Str(required=True, validate=Length(max=Config.MAX_TITLE_LENGTH))
-    description = fields.Str(required=True, validate=Length(max=Config.MAX_DESCRIPTION_LENGTH))
+    title = fields.Str(
+        required=True,
+        validate=Length(min=10, max=Config.MAX_TITLE_LENGTH)
+    )
+    description = fields.Str(
+        required=True,
+        validate=Length(min=50, max=Config.MAX_DESCRIPTION_LENGTH)
+    )
     municipality_id = fields.UUID(required=True)
     category_id = fields.UUID(required=True)
     latitude = fields.Float(required=True, validate=Range(min=-90, max=90))
     longitude = fields.Float(required=True, validate=Range(min=-180, max=180))
     photos = fields.List(fields.Nested(PhotoPayloadSchema), load_default=list)
-    captcha_token = fields.Str(required=True)
+    is_anonymous = fields.Boolean(load_default=None)
 
     @validates_schema
     def validate_photo_limit(self, data, **kwargs):
@@ -390,14 +395,24 @@ def _calculate_citizen_confirmation_priority(report: Report) -> float:
     return min(10.0, boosted)
 
 
+def _coerce_to_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "1", "yes", "on"}
+    if isinstance(value, (int, float)):
+        return value != 0
+    return False
+
+
 @blp.route("")
 class ReportsResource(MethodView):
     @jwt_required(optional=True)
     @blp.arguments(ReportSubmitSchema)
     @blp.response(201, ReportResponseSchema)
     def post(self, payload):
-        captcha_token = payload.pop("captcha_token")
-        verify_captcha_token(captcha_token)
+        payload.pop("captcha_token", None)
+        is_anonymous = _coerce_to_bool(payload.pop("is_anonymous", None))
 
         photos_payload = payload.pop("photos", [])
 
@@ -413,11 +428,15 @@ class ReportsResource(MethodView):
 
         reporter_type = ReportReporterType.ANONYMOUS
         reporter_citizen = None
-        identity = get_jwt_identity()
-        if identity:
-            reporter_citizen = Citizen.query.get(identity)
-            if reporter_citizen:
-                reporter_type = ReportReporterType.CITIZEN
+
+        if not is_anonymous:
+            identity = get_jwt_identity()
+            if identity:
+                reporter_citizen = Citizen.query.get(identity)
+                if reporter_citizen:
+                    reporter_type = ReportReporterType.CITIZEN
+        else:
+            reporter_citizen = None
 
         stored_photos = persist_report_photos(photos_payload)
 
@@ -676,6 +695,40 @@ class PublicMunicipalitiesResource(MethodView):
             return result
         except Exception as e:
             print(f"Error fetching municipalities: {e}")
+            return []
+
+
+@blp.route("/public/categories")
+class PublicCategoriesResource(MethodView):
+    @blp.response(200)
+    def get(self):
+        """Get list of incident categories for the public wizard"""
+        try:
+            categories = (
+                Category.query
+                .filter(Category.active.is_(True))
+                .order_by(Category.name_fr.asc())
+                .all()
+            )
+
+            result = []
+            for category in categories:
+                result.append({
+                    "id": category.id,
+                    "key": category.key,
+                    "department_key": category.department_key.value if category.department_key else None,
+                    "severity_default": category.severity_default,
+                    "name_fr": category.name_fr,
+                    "name_en": category.name_en,
+                    "name_ar": category.name_ar,
+                    "description_fr": category.description_fr,
+                    "description_en": category.description_en,
+                    "description_ar": category.description_ar
+                })
+
+            return result
+        except Exception as exc:
+            print(f"Error fetching categories: {exc}")
             return []
 
 

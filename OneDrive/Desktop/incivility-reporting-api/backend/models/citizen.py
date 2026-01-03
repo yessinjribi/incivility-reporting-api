@@ -12,7 +12,11 @@ class Citizen(db.Model):
     home_municipality_id = db.Column(db.String(36), db.ForeignKey("municipalities.id"), nullable=False)
     verified = db.Column(db.Boolean, nullable=False, default=False)
     email_verification_token = db.Column(db.String(64), unique=True, nullable=True)
+    email_verification_code = db.Column(db.String(6), nullable=True)
+    verification_expires_at = db.Column(db.DateTime, nullable=True)
+    verification_resend_count = db.Column(db.Integer, nullable=False, default=0)
     verification_sent_at = db.Column(db.DateTime, nullable=True)
+    preferred_language = db.Column(db.String(5), nullable=False, default="fr")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     # Relationships

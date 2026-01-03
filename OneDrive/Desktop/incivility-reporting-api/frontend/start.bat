@@ -34,7 +34,7 @@ echo ========================================
 echo Frontend is starting...
 echo ========================================
 echo.
-echo Once server starts, open: http://localhost:5173
+echo Once server starts, open: http://127.0.0.1:5173
 echo.
 echo Press Ctrl+C to stop the server
 echo ========================================
