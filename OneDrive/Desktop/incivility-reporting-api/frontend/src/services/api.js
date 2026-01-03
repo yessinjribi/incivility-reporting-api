@@ -116,7 +116,7 @@ export const apiService = {
 
   // Citizen endpoints
   citizen: {
-    getStats: () => api.get('/citizen/stats'),
+    getStats: () => api.get('/reports/citizen/stats'),
     getNotifications: () => api.get('/citizen/notifications')
   },
 

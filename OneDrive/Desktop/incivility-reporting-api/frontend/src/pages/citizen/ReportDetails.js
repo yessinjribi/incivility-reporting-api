@@ -16,6 +16,7 @@ export class ReportDetails {
     this.reportId = reportId;
     this.report = null;
     this.map = null;
+    this.categoriesMap = {};
   }
 
   async render() {
@@ -29,30 +30,69 @@ export class ReportDetails {
       `;
     }
 
+    // Resolve category name: prefer mapped name, then name/title, then i18n translations, otherwise turn key into title case
+    let categoryKey = this.report.category || this.report.category_key || this.report.category_id;
+    let categoryName = '';
+    if (categoryKey) {
+      categoryName = this.categoriesMap[categoryKey] || this.report.category_name || this.report.category_title || '';
+      // try i18n categories.<key> if present
+      try {
+        if (!categoryName && i18next.exists && i18next.exists(`categories.${categoryKey}`)) {
+          categoryName = i18next.t(`categories.${categoryKey}`);
+        }
+      } catch (e) {
+        // ignore
+      }
+      if (!categoryName) {
+        // fallback: convert snake_case or keys to Title Case
+        categoryName = String(categoryKey).replace(/[_-]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+      }
+    }
+
+    // Priority display: prefer numeric score, then numeric priority, otherwise show N/A
+    const priorityDisplay = this.report.priority_score != null
+      ? Number(this.report.priority_score).toFixed(1)
+      : (this.report.priority != null ? String(this.report.priority) : 'N/A');
+
+    // Status label: prefer i18n, fallback to French 'Reçu' for received status
+    let statusLabel = '';
+    try {
+      if (i18next.exists && i18next.exists(`reports.status.${this.report.status}`)) {
+        statusLabel = i18next.t(`reports.status.${this.report.status}`);
+      } else if (this.report.status === 'received') {
+        statusLabel = 'Reçu';
+      } else {
+        statusLabel = this.report.status || '';
+      }
+    } catch (e) {
+      statusLabel = this.report.status || '';
+    }
+
+    // Municipality + governorate
+    const municipalityName = this.report.municipality_name || this.report.municipality || this.report.municipality_display || '';
+    const governorateName = this.report.governorate_name || this.report.governorate || this.report.municipality_governorate || '';
+
     return `
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-6xl mx-auto px-4">
           <!-- Header -->
           <div class="mb-6">
-            <button onclick="history.back()" class="text-primary-blue hover:text-blue-700 mb-4">
-              ← ${t('common.back')}
+            <button onclick="window.router.navigateTo('/citizen/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
+              Retour au tableau de bord ↩
             </button>
             <div class="flex justify-between items-start">
               <div>
-                <div class="flex items-center gap-2 mb-2">
-                  ${StatusBadge(this.report.status)}
-                  ${this.report.severity ? SeverityBadge(this.report.severity) : ''}
-                </div>
-                <h1 class="text-3xl font-bold text-dark-gray">${this.report.title}</h1>
+                
+                <h1 class="text-3xl font-bold text-dark-gray">Informations du signalement</h1>
                 <p class="text-neutral-gray-600 mt-2">
                   ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
                 </p>
               </div>
-              ${this.report.status === 'pending' ? `
-                <button class="btn-secondary text-sm">
-                  ${t('reports.details.editReport')}
-                </button>
-              ` : ''}
+                  ${this.report.status === 'pending' ? `
+                    <button class="btn-secondary text-sm">
+                      ${t('reports.details.editReport')}
+                    </button>
+                  ` : ''}
             </div>
           </div>
 
@@ -127,23 +167,35 @@ export class ReportDetails {
             <div class="space-y-6">
               <!-- Report Info -->
               <div class="card">
-                <h3 class="font-semibold text-dark-gray mb-4">${t('reports.details.reportInfo')}</h3>
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-semibold text-dark-gray">Informations du signalement</h3>
+                </div>
                 <div class="space-y-3 text-sm">
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">${t('reports.details.reportId')}</span>
-                    <span class="font-medium text-dark-gray">#${this.report.id}</span>
+                    <span class="text-neutral-gray-600">N° de signalement</span>
+                    <span class="font-medium text-dark-gray">${this.report.case_id}</span>
+                  </div>
+                  ${governorateName ? `
+                    <div class="flex justify-between">
+                      <span class="text-neutral-gray-600">Gouvernorat</span>
+                      <span class="font-medium text-dark-gray">${governorateName}</span>
+                    </div>
+                  ` : ''}
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">Municipalité</span>
+                    <span class="font-medium text-dark-gray">${municipalityName}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">${t('reports.details.municipality')}</span>
-                    <span class="font-medium text-dark-gray">${this.report.municipality_name}</span>
+                    <span class="text-neutral-gray-600">Catégorie</span>
+                    <span class="font-medium text-dark-gray">${categoryName}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">${t('reports.details.category')}</span>
-                    <span class="font-medium text-dark-gray">${this.report.category_name}</span>
+                    <span class="text-neutral-gray-600">Priorité</span>
+                    <span class="font-medium text-dark-gray">${priorityDisplay}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">${t('reports.details.priority')}</span>
-                    <span class="font-medium text-dark-gray">${this.report.priority_score?.toFixed(1) || 'N/A'}</span>
+                    <span class="text-neutral-gray-600">État</span>
+                    <span class="font-medium text-dark-gray">${statusLabel}</span>
                   </div>
                   ${this.report.assigned_to ? `
                     <div class="flex justify-between">
@@ -260,7 +312,25 @@ export class ReportDetails {
     try {
       // Fetch report details
       const response = await apiService.reports.getById(this.reportId);
-      this.report = response.report;
+      const responseData = response?.data ?? response;
+      this.report = responseData.original_report ?? responseData.report ?? responseData;
+      
+      // Try to fetch categories to resolve keys to human names in current locale
+      try {
+        const catRes = await apiService.categories.getAll();
+        const catPayload = catRes?.data ?? catRes;
+        const categories = Array.isArray(catPayload) ? catPayload : (catPayload?.categories || []);
+        const locale = (i18next.language || 'fr').split('-')[0];
+        categories.forEach(c => {
+          const nameKey = `name_${locale}`;
+          const displayName = c[nameKey] || c.name_fr || c.name_en || c.name_ar || c.title || c.key || c.id;
+          if (c.key) this.categoriesMap[c.key] = displayName;
+          if (c.id) this.categoriesMap[c.id] = displayName;
+        });
+      } catch (e) {
+        // silent - fallback will display raw category
+        console.warn('Failed to load categories for mapping', e);
+      }
 
       // Render page
       const app = document.getElementById('app');

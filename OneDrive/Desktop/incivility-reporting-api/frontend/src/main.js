@@ -3,6 +3,8 @@ import { router } from './router/index.js';
 import { initI18n } from './i18n/index.js';
 import { authService } from './services/auth.js';
 
+window.router = router;
+
 // Global error handler - catch everything
 window.addEventListener('error', (event) => {
   console.error('Global error:', event.error);

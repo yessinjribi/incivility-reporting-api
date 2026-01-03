@@ -106,6 +106,8 @@ class OriginalReportSchema(Schema):
     longitude = fields.Float()
     status = fields.String()
     municipality = fields.String()
+    municipality_governorate = fields.String()
+    priority_score = fields.Float()
     category = fields.String()
     severity = fields.Integer()
     created_at = fields.DateTime()
@@ -256,14 +258,16 @@ def _serialize_report(report: Report, include_priority: bool = False, include_me
         "longitude": report.longitude,
         "status": report.status.value,
         "municipality": report.municipality.get_name(),
+        "municipality_governorate": report.municipality.get_governorate(),
         "severity": report.severity,
         "created_at": report.created_at,
         "updated_at": report.updated_at,
         "reporter": reporter_info
     }
     base["category"] = report.category.key
+    # Always include priority_score (may be None) so frontend can display it directly
+    base["priority_score"] = getattr(report, "priority_score", None)
     if include_priority:
-        base["priority_score"] = report.priority_score
         base["department"] = report.category.department_key.value
     if include_metadata:
         # Sort confirmations and resolutions by created_at in descending order (newest first)
@@ -839,6 +843,52 @@ class StatisticsResource(MethodView):
             "top_categories": top_categories,
             "total_validations": total_validations
         }
+
+
+@blp.route("/citizen/stats")
+class CitizenDashboardStatsResource(MethodView):
+    @jwt_required()
+    def get(self):
+        """Return dashboard stats for the authenticated citizen"""
+        try:
+            citizen = _get_authenticated_citizen()
+            citizen_filter = (Report.reporter_citizen_id == citizen.id)
+
+            total_reports = Report.query.filter(citizen_filter).count()
+            resolved_count = Report.query.filter(
+                citizen_filter,
+                Report.status == ReportStatus.RESOLVED
+            ).count()
+            validated_count = Report.query.filter(
+                citizen_filter,
+                Report.status == ReportStatus.VALIDATED
+            ).count()
+            in_progress_count = Report.query.filter(
+                citizen_filter,
+                Report.status.in_([
+                    ReportStatus.ASSIGNED,
+                    ReportStatus.IN_PROGRESS
+                ])
+            ).count()
+
+            return {
+                "stats": {
+                    "total_reports": total_reports,
+                    "resolved": resolved_count,
+                    "validated": validated_count,
+                    "in_progress": in_progress_count
+                }
+            }
+        except Exception as exc:
+            print(f"Error fetching citizen dashboard stats: {exc}")
+            return {
+                "stats": {
+                    "total_reports": 0,
+                    "resolved": 0,
+                    "validated": 0,
+                    "in_progress": 0
+                }
+            }
 
 
 @blp.route("/citizen/my-validations")

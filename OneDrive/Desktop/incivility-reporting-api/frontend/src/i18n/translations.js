@@ -185,10 +185,13 @@ export const translations = {
         status: {
           pending: 'En attente',
           in_progress: 'En cours',
+          received: 'Reçu',
           resolved: 'Résolu',
           rejected: 'Rejeté',
           validated: 'Validé'
         },
+        reportedOn: 'Signalé le',
+        statusLabel: 'État',
         severity: {
           low: 'Faible',
           medium: 'Moyen',
@@ -316,6 +319,7 @@ export const translations = {
           priority: 'Priorité',
           assignedTo: 'Assigné à',
           worker: 'Ouvrier',
+          backToDashboard: 'Retour au tableau de bord',
           timeline: 'Chronologie',
           addComment: 'Ajouter un commentaire',
           errors: {
@@ -338,6 +342,8 @@ export const translations = {
         myReports: 'Mes signalements',
         resolved: 'Résolus',
         pending: 'En attente',
+        validated: 'Validés',
+        inProgress: 'En cours',
         validations: 'Validations',
         newReport: 'Nouveau signalement',
         newReportDesc: 'Signalez un nouveau problème',
@@ -644,6 +650,7 @@ export const translations = {
         status: {
           pending: 'Pending',
           in_progress: 'In Progress',
+          received: 'Received',
           resolved: 'Resolved',
           rejected: 'Rejected',
           validated: 'Validated'
@@ -659,6 +666,7 @@ export const translations = {
         assigned: 'Assigned',
         resolutionNotes: 'Resolution Notes',
         reportedOn: 'Reported on',
+        statusLabel: 'Status',
         
         create: {
           title: 'Create Report',
@@ -764,6 +772,7 @@ export const translations = {
           priority: 'Priority',
           assignedTo: 'Assigned To',
           worker: 'Worker',
+          backToDashboard: 'Back to Dashboard',
           timeline: 'Timeline',
           addComment: 'Add Comment',
           errors: {
@@ -787,6 +796,8 @@ export const translations = {
         myReports: 'My reports',
         resolved: 'Resolved',
         pending: 'Pending',
+        validated: 'Validated',
+        inProgress: 'In progress',
         validations: 'Validations',
         newReport: 'New report',
         newReportDesc: 'Report a new issue',
@@ -1094,6 +1105,7 @@ export const translations = {
         status: {
           pending: 'قيد الانتظار',
           in_progress: 'قيد التنفيذ',
+          received: 'تم الاستلام',
           resolved: 'تم الحل',
           rejected: 'مرفوض',
           validated: 'تم التحقق'
@@ -1109,6 +1121,7 @@ export const translations = {
         assigned: 'تم التعيين',
         resolutionNotes: 'ملاحظات الحل',
         reportedOn: 'تم الإبلاغ في',
+        statusLabel: 'الحالة',
         
         create: {
           title: 'إنشاء بلاغ',
@@ -1214,6 +1227,7 @@ export const translations = {
           priority: 'الأولوية',
           assignedTo: 'تم التعيين إلى',
           worker: 'عامل',
+          backToDashboard: 'العودة إلى لوحة التحكم',
           timeline: 'الجدول الزمني',
           addComment: 'أضف تعليق',
           errors: {
@@ -1237,6 +1251,8 @@ export const translations = {
         myReports: 'بلاغاتي',
         resolved: 'تم الحل',
         pending: 'قيد الانتظار',
+        validated: 'تم التحقق',
+        inProgress: 'قيد التنفيذ',
         validations: 'تحققات',
         newReport: 'بلاغ جديد',
         newReportDesc: 'قم بالإبلاغ عن مشكلة جديدة',

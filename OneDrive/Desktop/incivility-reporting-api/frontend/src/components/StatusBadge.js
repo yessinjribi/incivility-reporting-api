@@ -15,6 +15,10 @@ export const StatusBadge = (status) => {
       color: 'bg-blue-100 text-blue-800',
       icon: '🔄'
     },
+    received: {
+      color: 'bg-indigo-100 text-indigo-800',
+      icon: '📥'
+    },
     resolved: {
       color: 'bg-green-100 text-green-800',
       icon: '✅'

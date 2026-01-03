@@ -26,7 +26,8 @@ export const formatDate = (dateString, format = 'short') => {
     time: { hour: '2-digit', minute: '2-digit' }
   };
   
-  return date.toLocaleDateString(localeMap[locale], options[format]);
+  // Use toLocaleString so long format can include time components across locales
+  return date.toLocaleString(localeMap[locale], options[format]);
 };
 
 /**

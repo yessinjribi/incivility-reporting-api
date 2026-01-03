@@ -93,7 +93,7 @@ class Router {
     
     if (!route) {
       // Try to match dynamic routes
-      const reportDetailMatch = path.match(/^\/citizen\/reports\/(\d+)$/);
+      const reportDetailMatch = path.match(/^\/citizen\/reports\/([^/]+)$/);
       if (reportDetailMatch) {
         params.reportId = reportDetailMatch[1];
         route = {
