@@ -232,9 +232,9 @@ export class DepartmentHeadDashboard {
     return `
       <div class="border border-neutral-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
         <div class="flex justify-between items-start mb-3">
-          <div class="flex-1">
-            <h4 class="font-semibold text-dark-gray mb-1">${incident.title}</h4>
-            <p class="text-sm text-neutral-gray-600">${incident.description.substring(0, 100)}...</p>
+            <div class="flex-1">
+            <h4 class="font-semibold text-dark-gray mb-1 break-words">${incident.title}</h4>
+            <p class="text-sm text-neutral-gray-600 whitespace-normal break-words">${incident.description || ''}</p>
           </div>
           ${incident.photos && incident.photos[0] ? `
             <img src="${incident.photos[0]}" class="w-16 h-16 object-cover rounded ml-4" />
@@ -247,9 +247,9 @@ export class DepartmentHeadDashboard {
         </div>
 
         <div class="flex gap-3 text-xs text-neutral-gray-500 mb-3">
-          <span>📍 ${incident.location || 'N/A'}</span>
-          <span>🕐 ${getRelativeTime(incident.created_at)}</span>
-          ${incident.assigned_to ? `<span>👷 ${incident.assigned_to_name}</span>` : ''}
+          <span class="text-neutral-gray-500">${incident.location || 'N/A'}</span>
+          <span class="text-neutral-gray-500">${getRelativeTime(incident.created_at)}</span>
+          ${incident.assigned_to ? `<span class="text-neutral-gray-500">${incident.assigned_to_name}</span>` : ''}
         </div>
 
         <div class="flex gap-2">

@@ -8,6 +8,7 @@ from flask_jwt_extended import JWTManager
 from config import Config, DevelopmentConfig, ProductionConfig
 from database import db, migrate
 import os
+from flask import send_from_directory, current_app
 
 # Import resources
 from resources.auth import blp as auth_blp
@@ -34,7 +35,14 @@ def create_app(config_class=None):
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    # Enable permissive CORS for development (allow frontend dev server)
+    # Use a broad pattern so preflight OPTIONS are handled for all API routes
+    # Restrict to the local dev frontend origins so the browser receives
+    # a proper Access-Control-Allow-Origin header when using credentials.
+    CORS(app, resources={r"/api/*": {"origins": [
+        "http://127.0.0.1:5173",
+        "http://localhost:5173"
+    ]}}, supports_credentials=True)
     JWTManager(app)
     
     # Register blueprints
@@ -53,6 +61,13 @@ def create_app(config_class=None):
     @app.route('/health')
     def health():
         return {'status': 'healthy'}, 200
+
+    # Serve uploaded photos in development at PHOTO_URL_BASE (e.g. /media/photos/...)
+    photo_base = app.config.get('PHOTO_URL_BASE', '/media/photos').rstrip('/')
+    @app.route(f"{photo_base}/<path:filename>")
+    def serve_report_photo(filename):
+        upload_dir = app.config.get('PHOTO_UPLOAD_PATH')
+        return send_from_directory(upload_dir, filename)
     
     return app
 

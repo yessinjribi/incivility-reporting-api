@@ -27,6 +27,7 @@ export const translations = {
         btn_report: 'Signaler un incident maintenant',
         btn_signup: 'Créer un compte',
         btn_guest: 'Continuer en tant qu\'invité',
+        viewMap: 'Voir la carte',
         
         how_it_works: 'Comment ça marche',
         how_it_works_subtitle: 'Signaler une incivilité n\'a jamais été aussi simple',
@@ -182,6 +183,8 @@ export const translations = {
       
       // Reports
       reports: {
+        photos: 'Photos',
+        photos: 'Photos',
         status: {
           pending: 'En attente',
           in_progress: 'En cours',
@@ -347,8 +350,9 @@ export const translations = {
         validations: 'Validations',
         newReport: 'Nouveau signalement',
         newReportDesc: 'Signalez un nouveau problème',
-        validateNearby: 'Valider à proximité',
-        validateNearbyDesc: 'Aidez à valider les signalements près de chez vous',
+        validateNearby: 'Commenter à proximité',
+        validateNearbyDesc: 'Aidez à commenter les signalements près de chez vous',
+        comments: 'Commentaires',
         viewHeatmap: 'Voir la carte',
         viewHeatmapDesc: 'Visualisez tous les incidents sur la carte',
         recentReports: 'Signalements récents',
@@ -367,17 +371,40 @@ export const translations = {
         detectingLocation: 'Détection en cours...',
         noReports: 'Aucun signalement à proximité',
         noReportsHint: 'Parfait ! Aucun signalement non validé dans votre zone',
-        validate: 'Valider',
+        validate: 'Commenter pour confirmer l\'incident',
+        popupConfirm: 'Commenter validation',
         errors: {
           geolocationNotSupported: 'Géolocalisation non supportée',
           locationFailed: 'Échec de la détection de position',
-          loadFailed: 'Échec du chargement des signalements'
-        }
+          loadFailed: 'Échec du chargement des signalements',
+          photosRequired: 'Veuillez ajouter au moins une photo',
+          commentRequired: 'Veuillez saisir un commentaire',
+          submitFailed: 'Échec de l\'envoi, veuillez réessayer'
+        },
+        validateReport: 'Valider le signalement',
+        validateHint: 'Fournissez des preuves (photos) et une description courte pour confirmer cet incident.',
+        description: 'Description (optionnelle)',
+        proposeResolution: 'Commenter une résolution',
+        popupPropose: 'Commenter résolution',
+        proposeResolutionHint: 'Fournissez des photos et un commentaire décrivant la résolution proposée.',
+        comment: 'Commentaire',
+        submitResolution: 'Soumettre la proposition',
+        success: {
+          confirmed: 'Merci — votre confirmation a été enregistrée',
+          resolved: 'Merci — votre proposition de résolution a été soumise'
+        },
+      },
+      photos: {
+        original: 'Photos originales',
+        validation: 'Photos de validation',
+        resolution: 'Photos de résolution'
       },
       
       // Heatmap
       heatmap: {
         title: 'Carte des incidents',
+        viewPhotos: 'Voir photos',
+        reset: 'Réinitialiser',
         filters: 'Filtres',
         filtersTitle: 'Filtrer les signalements',
         status: 'Statut',
@@ -494,6 +521,7 @@ export const translations = {
         btn_report: 'Report an incident now',
         btn_signup: 'Create an account',
         btn_guest: 'Continue as guest',
+        viewMap: 'View Map',
         
         how_it_works: 'How it works',
         how_it_works_subtitle: 'Reporting a civic issue has never been easier',
@@ -788,6 +816,11 @@ export const translations = {
           resolved: 'Problem resolved'
         }
       },
+      photos: {
+        original: 'Original photos',
+        validation: 'Validation photos',
+        resolution: 'Resolution photos'
+      },
       
       // Citizen Dashboard
       citizen: {
@@ -801,8 +834,9 @@ export const translations = {
         validations: 'Validations',
         newReport: 'New report',
         newReportDesc: 'Report a new issue',
-        validateNearby: 'Validate nearby',
-        validateNearbyDesc: 'Help validate reports in your area',
+        validateNearby: 'Comment nearby',
+        validateNearbyDesc: 'Help comment on reports in your area',
+        comments: 'Comments',
         viewHeatmap: 'View map',
         viewHeatmapDesc: 'Visualize all incidents on the map',
         recentReports: 'Recent reports',
@@ -821,7 +855,11 @@ export const translations = {
         detectingLocation: 'Detecting location...',
         noReports: 'No nearby reports',
         noReportsHint: 'Great! No unvalidated reports in your area',
-        validate: 'Validate',
+        validate: 'Comment to confirm incident',
+        popupConfirm: 'Comment validation',
+        proposeResolution: 'Comment on resolution',
+        popupPropose: 'Comment resolution',
+        proposeResolutionHint: 'Provide photos and a short comment describing the proposed resolution.',
         errors: {
           geolocationNotSupported: 'Geolocation not supported',
           locationFailed: 'Failed to detect location',
@@ -832,6 +870,8 @@ export const translations = {
       // Heatmap
       heatmap: {
         title: 'Incident Map',
+        viewPhotos: 'View photos',
+        reset: 'Reset',
         filters: 'Filters',
         filtersTitle: 'Filter reports',
         status: 'Status',
@@ -1102,6 +1142,7 @@ export const translations = {
       
       // Reports (Arabic translations)
       reports: {
+        photos: 'الصور',
         status: {
           pending: 'قيد الانتظار',
           in_progress: 'قيد التنفيذ',
@@ -1256,8 +1297,9 @@ export const translations = {
         validations: 'تحققات',
         newReport: 'بلاغ جديد',
         newReportDesc: 'قم بالإبلاغ عن مشكلة جديدة',
-        validateNearby: 'التحقق من البلاغات القريبة',
-        validateNearbyDesc: 'ساعد المجتمع في التحقق من البلاغات',
+        validateNearby: 'التعليق بالقرب منك',
+        validateNearbyDesc: 'ساعد في التعليق على البلاغات بالقرب منك',
+        comments: 'تعليقات',
         viewHeatmap: 'عرض الخريطة الحرارية',
         viewHeatmapDesc: 'شاهد جميع البلاغات على الخريطة',
         recentReports: 'البلاغات الأخيرة',
@@ -1276,7 +1318,9 @@ export const translations = {
         detectingLocation: 'جار تحديد الموقع...',
         noReports: 'لا توجد بلاغات قريبة',
         noReportsHint: 'رائع! لا توجد بلاغات غير محققة في منطقتك',
-        validate: 'التحقق',
+        validate: 'التعليق لتأكيد الحادث',
+        proposeResolution: 'التعليق على حل',
+        proposeResolutionHint: 'قدّم صورًا وتعليقًا يصف الحل المقترح.',
         errors: {
           geolocationNotSupported: 'الموقع الجغرافي غير مدعوم',
           locationFailed: 'فشل تحديد الموقع',
@@ -1287,6 +1331,7 @@ export const translations = {
       // Heatmap
       heatmap: {
         title: 'خريطة البلاغات',
+        reset: 'إعادة التعيين',
         filters: 'الفلاتر',
         filtersTitle: 'تصفية البلاغات',
         status: 'الحالة',

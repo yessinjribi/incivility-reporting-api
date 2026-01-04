@@ -226,8 +226,8 @@ export class WorkerDashboard {
               ${StatusBadge(task.status)}
               ${task.priority ? SeverityBadge(task.priority) : ''}
             </div>
-            <h4 class="font-semibold text-dark-gray mb-1">${task.title}</h4>
-            <p class="text-sm text-neutral-gray-600">${task.description.substring(0, 120)}...</p>
+            <h4 class="font-semibold text-dark-gray mb-1 break-words">${task.title}</h4>
+            <p class="text-sm text-neutral-gray-600 whitespace-normal break-words">${task.description || ''}</p>
           </div>
           ${task.photos && task.photos[0] ? `
             <img src="${task.photos[0]}" class="w-20 h-20 object-cover rounded ml-4" />
@@ -235,8 +235,8 @@ export class WorkerDashboard {
         </div>
 
         <div class="flex gap-4 text-xs text-neutral-gray-500">
-          <span>📍 ${task.location || 'N/A'}</span>
-          <span>🕐 ${t('worker.assigned')} ${getRelativeTime(task.assigned_at)}</span>
+          <span class="text-neutral-gray-500">${task.location || 'N/A'}</span>
+          <span class="text-neutral-gray-500">${t('worker.assigned')} ${getRelativeTime(task.assigned_at)}</span>
         </div>
       </div>
     `;

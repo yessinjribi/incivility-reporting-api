@@ -37,8 +37,7 @@ export const StatusBadge = (status) => {
   const label = i18next.t(`reports.status.${status}`);
   
   return `
-    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${config.color}">
-      <span>${config.icon}</span>
+    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.color}">
       <span>${label}</span>
     </span>
   `;

@@ -152,8 +152,8 @@ export const MyReports = {
                   </span>
                 ` : ''}
               </div>
-              <h3 class="text-xl font-semibold text-dark-gray mb-2">${report.title}</h3>
-              <p class="text-neutral-gray-600 line-clamp-2">${report.description}</p>
+                <h3 class="text-xl font-semibold text-dark-gray mb-2 break-words">${report.title}</h3>
+                <p class="text-neutral-gray-600 whitespace-normal break-words">${report.description || ''}</p>
             </div>
             
             ${report.photos && report.photos.length > 0 ? `
@@ -174,20 +174,16 @@ export const MyReports = {
 
           <div class="flex flex-wrap gap-4 text-sm text-neutral-gray-600">
             <div class="flex items-center gap-1">
-              <span>📍</span>
               <span>${report.municipality_name || t('common.unknown')}</span>
             </div>
             <div class="flex items-center gap-1">
-              <span>📋</span>
               <span>${report.category_name || t('common.unknown')}</span>
             </div>
             <div class="flex items-center gap-1">
-              <span>🕐</span>
               <span>${getRelativeTime(report.created_at)}</span>
             </div>
             ${report.assigned_to ? `
               <div class="flex items-center gap-1">
-                <span>👷</span>
                 <span>${t('reports.assigned')}</span>
               </div>
             ` : ''}

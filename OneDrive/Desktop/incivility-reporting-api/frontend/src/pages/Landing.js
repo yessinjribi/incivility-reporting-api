@@ -116,6 +116,11 @@ export class LandingPage {
                 ${t('landing.citizen_space')}
               </a>
               
+              <!-- Map View Button -->
+              <button id="landing-view-map" class="ml-4 px-4 py-2.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium">
+                🗺️ ${t('landing.viewMap')}
+              </button>
+              
               <!-- Language Switcher -->
               <div id="lang-switcher-container" class="flex items-center"></div>
             </div>
@@ -456,6 +461,15 @@ export class LandingPage {
     if (mobileMenuBtn && mobileMenu) {
       mobileMenuBtn.addEventListener('click', () => {
         mobileMenu.classList.toggle('hidden');
+      });
+    }
+
+    // Map view button
+    const mapBtn = document.getElementById('landing-view-map');
+    if (mapBtn) {
+      mapBtn.addEventListener('click', () => {
+        // navigate to public heatmap
+        window.router.navigateTo('/citizen/heatmap');
       });
     }
   }

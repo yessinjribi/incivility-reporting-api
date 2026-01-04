@@ -108,6 +108,7 @@ export const apiService = {
     confirm: (caseId, data) => api.post(`/reports/${caseId}/confirm`, data),
     resolve: (caseId, data) => api.post(`/reports/${caseId}/resolve`, data),
     getHeatmap: (params) => api.get('/reports/heatmap', { params }),
+    	getPublicStatuses: () => api.get('/reports/public/statuses'),
     getStatistics: (params) => api.get('/reports/statistics', { params }),
     getMyValidations: () => api.get('/reports/citizen/my-validations'),
     getMyComments: () => api.get('/reports/citizen/my-resolution-comments'),

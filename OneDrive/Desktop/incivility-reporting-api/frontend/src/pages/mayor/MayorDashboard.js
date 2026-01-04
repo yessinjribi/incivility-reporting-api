@@ -183,13 +183,13 @@ export class MayorDashboard {
           <div class="border-l-4 border-${this.getSeverityColorClass(report.severity)} pl-4 py-2 hover:bg-gray-50 cursor-pointer"
                onclick="window.router.navigateTo('/mayor/reports/${report.id}')">
             <div class="flex justify-between items-start mb-1">
-              <h4 class="font-medium text-dark-gray">${report.title}</h4>
+              <h4 class="font-medium text-dark-gray break-words">${report.title}</h4>
               ${StatusBadge(report.status)}
             </div>
-            <p class="text-sm text-neutral-gray-600 mb-1">${report.description.substring(0, 80)}...</p>
+            <p class="text-sm text-neutral-gray-600 mb-1 whitespace-normal break-words">${report.description || ''}</p>
             <div class="flex gap-3 text-xs text-neutral-gray-500">
-              <span>📍 ${report.municipality_name || 'N/A'}</span>
-              <span>🕐 ${formatDate(report.created_at)}</span>
+              <span class="text-neutral-gray-500">${report.municipality_name || 'N/A'}</span>
+              <span class="text-neutral-gray-500">${formatDate(report.created_at)}</span>
             </div>
           </div>
         `).join('')}

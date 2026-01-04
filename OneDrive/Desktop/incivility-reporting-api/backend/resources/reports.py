@@ -91,6 +91,8 @@ class ReportListSchema(Schema):
     longitude = fields.Float()
     status = fields.String()
     municipality = fields.String()
+    municipality_governorate = fields.String()
+    category = fields.String()
     severity = fields.Integer()
     reported_at = fields.DateTime(attribute="created_at")
     updated_at = fields.DateTime()
@@ -736,6 +738,42 @@ class PublicCategoriesResource(MethodView):
             return []
 
 
+@blp.route("/public/statuses")
+class PublicStatusesResource(MethodView):
+    @blp.response(200)
+    def get(self):
+        """Return list of report statuses with localized labels and optional color codes for UI"""
+        try:
+            from i18n_helper import get_locale, localize_enum
+
+            # Default color mapping; can be moved to DB later
+            color_map = {
+                str(ReportStatus.RECEIVED): "#6B7280",    # gray
+                str(ReportStatus.VALIDATED): "#3B82F6",   # blue
+                str(ReportStatus.ASSIGNED): "#F97316",    # orange
+                str(ReportStatus.IN_PROGRESS): "#F59E0B", # amber
+                str(ReportStatus.RESOLVED): "#10B981",    # green
+                str(ReportStatus.ARCHIVED): "#374151"     # dark gray
+            }
+
+            result = []
+            # Include translations for fr/en/ar explicitly
+            for status in ReportStatus:
+                key = str(status)
+                result.append({
+                    "key": key,
+                    "label_fr": localize_enum('status', key, 'fr'),
+                    "label_en": localize_enum('status', key, 'en'),
+                    "label_ar": localize_enum('status', key, 'ar'),
+                    "color": color_map.get(key, "#6B7280")
+                })
+
+            return result
+        except Exception as e:
+            print(f"Error fetching statuses: {e}")
+            return []
+
+
 @blp.route("/public/stats")
 class PublicStatsResource(MethodView):
     @blp.response(200)
@@ -871,12 +909,27 @@ class CitizenDashboardStatsResource(MethodView):
                 ])
             ).count()
 
+            # Count comments made by this citizen: confirmations and resolution comments
+            comments_count = 0
+            try:
+                all_reports = Report.query.all()
+                for rpt in all_reports:
+                    for res in (rpt.resolution_submissions or []):
+                        if res.get('citizen_id') == citizen.id and res.get('comment'):
+                            comments_count += 1
+                    for conf in (rpt.citizen_confirmations or []):
+                        if conf.get('validator_citizen_id') == citizen.id and conf.get('comment'):
+                            comments_count += 1
+            except Exception:
+                comments_count = 0
+
             return {
                 "stats": {
                     "total_reports": total_reports,
                     "resolved": resolved_count,
                     "validated": validated_count,
-                    "in_progress": in_progress_count
+                    "in_progress": in_progress_count,
+                    "comments": comments_count
                 }
             }
         except Exception as exc:

@@ -36,7 +36,7 @@ export class CitizenDashboard {
           </div>
 
           <!-- Stats Cards -->
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
             <div class="bg-white rounded-lg shadow-sm p-6">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-2xl">📋</span>
@@ -68,30 +68,33 @@ export class CitizenDashboard {
               </div>
               <p class="text-neutral-gray-600 text-sm">${t('citizen.inProgress')}</p>
             </div>
+
+            <div class="bg-white rounded-lg shadow-sm p-6">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-2xl">💬</span>
+                <span class="text-3xl font-bold text-teal-600" id="commentsCount">0</span>
+              </div>
+              <p class="text-neutral-gray-600 text-sm">${t('citizen.comments') || 'Commentaires'}</p>
+            </div>
           </div>
 
           <!-- Quick Actions -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div class="grid grid-cols-1 md:grid-cols-1 gap-6 mb-8">
             <a href="/citizen/reports/new" data-link
-               class="bg-primary-orange hover:bg-orange-600 text-white rounded-lg p-6 text-left transition-colors block">
+               class="bg-primary-orange hover:bg-orange-600 text-white rounded-lg p-6 text-left transition-colors block w-full">
               <div class="text-3xl mb-2">➕</div>
               <h3 class="text-xl font-semibold mb-1">${t('citizen.newReport')}</h3>
               <p class="text-sm opacity-90">${t('citizen.newReportDesc')}</p>
             </a>
 
                 <button id="citizen-dashboard-validate"
-                  class="bg-primary-blue hover:bg-blue-700 text-white rounded-lg p-6 text-left transition-colors">
+                  class="bg-primary-blue hover:bg-blue-700 text-white rounded-lg p-6 text-left transition-colors block w-full">
               <div class="text-3xl mb-2">✓</div>
               <h3 class="text-xl font-semibold mb-1">${t('citizen.validateNearby')}</h3>
               <p class="text-sm opacity-90">${t('citizen.validateNearbyDesc')}</p>
             </button>
 
-                <button id="citizen-dashboard-heatmap"
-                  class="bg-purple-600 hover:bg-purple-700 text-white rounded-lg p-6 text-left transition-colors">
-              <div class="text-3xl mb-2">🗺️</div>
-              <h3 class="text-xl font-semibold mb-1">${t('citizen.viewHeatmap')}</h3>
-              <p class="text-sm opacity-90">${t('citizen.viewHeatmapDesc')}</p>
-            </button>
+            
           </div>
 
           <!-- Recent Reports -->
@@ -143,6 +146,21 @@ export class CitizenDashboard {
       const responseData = response?.data ?? response;
       const statsPayload = responseData.stats ? responseData.stats : responseData;
       this.stats = statsPayload.stats ? statsPayload.stats : statsPayload;
+
+      // Also fetch per-citizen validations and resolution comments to compute accurate comments stat
+      try {
+        const [validationsResp, resolutionsResp] = await Promise.all([
+          apiService.reports.getMyValidations(),
+          apiService.reports.getMyComments()
+        ]);
+        const myValidations = (validationsResp?.data ?? validationsResp) || [];
+        const myResolutions = (resolutionsResp?.data ?? resolutionsResp) || [];
+        const commentsCount = (Array.isArray(myValidations) ? myValidations.length : 0) + (Array.isArray(myResolutions) ? myResolutions.length : 0);
+        this.stats.comments = commentsCount;
+      } catch (innerErr) {
+        console.warn('Failed to fetch personal validation/resolution lists for comments stat', innerErr);
+      }
+
       this.updateStats();
     } catch (error) {
       console.error('Failed to load stats:', error);
@@ -164,6 +182,10 @@ export class CitizenDashboard {
     document.getElementById('resolvedCount').textContent = this.stats.resolved || 0;
     document.getElementById('validatedCount').textContent = this.stats.validated || 0;
     document.getElementById('inProgressCount').textContent = this.stats.in_progress || 0;
+    // comments stat: prefer 'comments' or 'comments_count' from API
+    const comments = this.stats.comments || this.stats.comments_count || this.stats.total_comments || 0;
+    const commentsEl = document.getElementById('commentsCount');
+    if (commentsEl) commentsEl.textContent = comments;
   }
 
   async loadRecentReports() {
@@ -206,13 +228,13 @@ export class CitizenDashboard {
       <div class="border-l-4 border-primary-blue pl-4 py-3 hover:bg-gray-50 cursor-pointer rounded"
            data-report-card data-case-id="${report.case_id || report.id}">
         <div class="flex justify-between items-start mb-1">
-          <h4 class="font-medium text-dark-gray">${report.title}</h4>
+          <h4 class="font-medium text-dark-gray break-words">${report.title}</h4>
           ${StatusBadge(report.status)}
         </div>
-        <p class="text-sm text-neutral-gray-600 mb-1">${(report.description || '').substring(0, 80)}${report.description && report.description.length > 80 ? '...' : ''}</p>
+        <p class="text-sm text-neutral-gray-600 mb-1 whitespace-normal break-words">${report.description || ''}</p>
         <div class="flex gap-3 text-xs text-neutral-gray-500">
-          <span>🕐 ${getRelativeTime(report.created_at)}</span>
-          ${report.validated_count > 0 ? `<span class="text-purple-600">✓ ${report.validated_count}</span>` : ''}
+          <span class="whitespace-normal">${getRelativeTime(report.created_at)}</span>
+          ${report.validated_count > 0 ? `<span class="text-purple-600">${report.validated_count}</span>` : ''}
         </div>
       </div>
     `).join('');

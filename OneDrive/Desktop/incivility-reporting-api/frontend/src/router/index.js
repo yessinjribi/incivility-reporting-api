@@ -39,7 +39,8 @@ class Router {
     this.register('/citizen/reports/new', ReportWizard, true, 'citizen');
     this.register('/citizen/reports', MyReports, true, 'citizen');
     this.register('/citizen/validate', NearbyReports, true, 'citizen');
-    this.register('/citizen/heatmap', IncidentHeatmap, true, 'citizen');
+    // Make heatmap public so landing page visitors can view incidents
+    this.register('/citizen/heatmap', IncidentHeatmap, false);
     
     // Mayor routes
     this.register('/mayor/dashboard', MayorDashboard, true, 'mayor');

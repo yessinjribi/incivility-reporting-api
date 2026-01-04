@@ -6,6 +6,7 @@
 import i18next from 'i18next';
 import L from 'leaflet';
 import apiService from '../../services/api';
+import { config } from '../../config/index.js';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
 import { showToast } from '../../utils/toast';
@@ -102,7 +103,7 @@ export class ReportDetails {
               <!-- Description -->
               <div class="card">
                 <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.description')}</h2>
-                <p class="text-neutral-gray-700 whitespace-pre-wrap">${this.report.description}</p>
+                <div class="text-neutral-gray-700 whitespace-pre-wrap max-h-60 overflow-auto break-words py-1">${this.report.description}</div>
               </div>
 
               <!-- Photos -->
@@ -112,15 +113,25 @@ export class ReportDetails {
                     ${t('reports.details.photos')} (${this.report.photos.length})
                   </h2>
                   <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    ${this.report.photos.map((photo, index) => `
+                    ${this.report.photos.map((photo, index) => {
+                      const photoSrc = (this.photoSrcs && this.photoSrcs[index])
+                        || (typeof photo === 'string'
+                          ? (photo.startsWith('http') ? photo : `${config.apiBaseUrl.replace(/\/api\/v1$/, '')}${photo}`)
+                          : (photo.url || ''));
+                      return `
                       <div class="cursor-pointer" onclick="window.openPhotoLightbox(${index})">
-                        <img 
-                          src="${photo}" 
-                          alt="Photo ${index + 1}"
-                          class="w-full h-40 object-cover rounded-lg hover:opacity-90 transition-opacity"
-                        >
+                        <div class="rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
+                          <img
+                            src="${photoSrc}"
+                            alt="Photo ${index + 1}"
+                            class="w-full h-40 md:h-48 object-cover"
+                            style="display:block"
+                            onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'300\'><rect width=\'100%\' height=\'100%\' fill=\'%23e5e7eb\'/><text x=\'50%\' y=\'50%\' dominant-baseline=\'middle\' text-anchor=\'middle\' fill=\'%23737474\' font-size=\'20\'>Image unavailable</text></svg>' ; console.warn('Failed to load image', this.src);"
+                          />
+                        </div>
+                        <p class="text-center text-sm text-neutral-gray-600 mt-2">Photo ${index + 1}</p>
                       </div>
-                    `).join('')}
+                    `}).join('')}
                   </div>
                 </div>
               ` : ''}
@@ -226,7 +237,7 @@ export class ReportDetails {
       </div>
 
       <!-- Photo Lightbox -->
-      <div id="photoLightbox" class="hidden fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+      <div id="photoLightbox" class="hidden fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center p-4" style="z-index:12000">
         <button onclick="window.closePhotoLightbox()" class="absolute top-4 right-4 text-white text-4xl hover:text-gray-300">
           ×
         </button>
@@ -314,6 +325,16 @@ export class ReportDetails {
       const response = await apiService.reports.getById(this.reportId);
       const responseData = response?.data ?? response;
       this.report = responseData.original_report ?? responseData.report ?? responseData;
+      // Normalize photo sources so thumbnails and lightbox use absolute URLs
+      const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '');
+      this.photoSrcs = (this.report.photos || []).map(p => {
+        let src = (typeof p === 'string') ? p : (p.url || '');
+        if (src && !src.startsWith('http')) {
+          // ensure leading slash preserved
+          src = `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
+        }
+        return src;
+      });
       
       // Try to fetch categories to resolve keys to human names in current locale
       try {
@@ -365,10 +386,14 @@ export class ReportDetails {
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(this.map);
 
-      // Add marker
+      // Add marker with constrained popup to avoid overflow
       L.marker([this.report.latitude, this.report.longitude])
         .addTo(this.map)
-        .bindPopup(`<b>${this.report.title}</b><br>${this.report.description.substring(0, 100)}...`)
+        .bindPopup(
+          L.popup({ maxWidth: 300, keepInView: true }).setContent(
+            `<div style="max-width:260px;word-wrap:break-word;"><b>${this.report.title}</b><br>${this.report.description.substring(0, 200)}...</div>`
+          )
+        )
         .openPopup();
     }, 100);
   }
@@ -382,7 +407,7 @@ export class ReportDetails {
       currentPhotoIndex = index;
       const lightbox = document.getElementById('photoLightbox');
       const image = document.getElementById('lightboxImage');
-      image.src = this.report.photos[currentPhotoIndex];
+      image.src = (this.photoSrcs && this.photoSrcs[currentPhotoIndex]) || this.report.photos[currentPhotoIndex];
       lightbox.classList.remove('hidden');
     };
 
