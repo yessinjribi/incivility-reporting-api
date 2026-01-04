@@ -93,7 +93,19 @@ export const apiService = {
   // Officials auth
   officials: {
     login: (data) => api.post('/officials/authenticate', data),
-    setPassword: (data) => api.post('/officials/authenticate', data)
+    setPassword: (data) => api.post('/officials/set-password', data),
+    setHomeMunicipality: (data) => api.post('/officials/set-home-municipality', data),
+    verifyCode: (data) => api.post('/officials/verify-code', data),
+    completeSetup: (data) => api.post('/officials/complete-setup', data)
+  },
+  // Officials self-service
+  officialsSelf: {
+    me: () => api.get('/officials/me')
+  },
+  
+  // Officials management (mayor actions)
+  officialsAdmin: {
+    invite: (data) => api.post('/officials/invite', data)
   },
 
   // Reports endpoints
@@ -161,7 +173,8 @@ export const apiService = {
 
   // Municipality data
   municipalities: {
-    getAll: () => api.get('/municipalities')
+    // Backend exposes public municipalities at /reports/public/municipalities
+    getAll: () => api.get('/reports/public/municipalities')
   },
 
   // Categories

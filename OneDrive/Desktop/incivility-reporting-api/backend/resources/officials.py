@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import secrets
 import re
 import uuid
 
@@ -40,6 +41,21 @@ class OfficialInviteSchema(Schema):
     is_department_head = fields.Bool(required=False, load_default=False)
 
 
+class OfficialVerifyCodeSchema(Schema):
+    email = fields.Email(required=True)
+    code = fields.Str(required=True)
+
+
+class OfficialCompleteSetupSchema(Schema):
+    email = fields.Email(required=True)
+    password = fields.Str(required=True, validate=Length(min=Config.MIN_PASSWORD_LENGTH))
+    home_municipality_id = fields.UUID(required=True)
+
+
+class OfficialResendSchema(Schema):
+    email = fields.Email(required=True)
+
+
 class OfficialLoginSchema(Schema):
     email = fields.Email(required=True)
     password = fields.Str(required=True)
@@ -54,6 +70,81 @@ class SetHomeMunicipalitySchema(Schema):
     home_municipality_id = fields.UUID(required=True)
 
 
+@blp.route('/set-password')
+class OfficialSetPasswordResource(MethodView):
+    @blp.arguments(SetPasswordSchema)
+    @blp.response(200)
+    def post(self, payload):
+        email = payload['email'].strip().lower()
+        password = payload['password']
+
+        official = MunicipalityOfficial.query.filter_by(email=email).first()
+        if not official:
+            abort(404, message='Official not found')
+
+        if not official.verified:
+            abort(403, message='Account not verified. Please verify your code first.')
+
+        if official.password_hash:
+            return {'message': 'Password already set'}, 200
+
+        _validate_password_strength(password)
+        password_hash = hashpw(password.encode('utf-8'), gensalt()).decode('utf-8')
+        official.password_hash = password_hash
+        db.session.commit()
+
+        return {'success': True, 'message': 'Password set'}, 200
+
+
+@blp.route('/set-home-municipality')
+class OfficialSetHomeMunicipalityResource(MethodView):
+    @blp.arguments(OfficialCompleteSetupSchema)
+    @blp.response(200)
+    def post(self, payload):
+        # Reuse OfficialCompleteSetupSchema which requires email, password and home_municipality_id
+        email = payload['email'].strip().lower()
+        password = payload['password']
+        home_municipality_id = str(payload['home_municipality_id'])
+
+        official = MunicipalityOfficial.query.filter_by(email=email).first()
+        if not official:
+            abort(404, message='Official not found')
+
+        if not official.verified:
+            abort(403, message='Account not verified. Please verify your code first.')
+
+        # Ensure password is set and matches
+        if not official.password_hash:
+            abort(400, message='Password not set. Please set a password first.')
+
+        if not checkpw(password.encode('utf-8'), official.password_hash.encode('utf-8')):
+            abort(401, message='Invalid password')
+
+        home_municipality = Municipality.query.get(home_municipality_id)
+        if not home_municipality:
+            abort(404, message='Home municipality not found')
+
+        official.home_municipality_id = home_municipality.id
+        official.email_verification_code = None
+        official.verification_expires_at = None
+        official.verification_sent_at = None
+        db.session.commit()
+
+        # Return tokens so frontend can auto-login and redirect
+        tokens = _create_tokens(official.id)
+        tokens["success"] = True
+        tokens["message"] = "Setup complete. Redirecting to dashboard."
+        tokens["official"] = {
+            "id": str(official.id),
+            "email": official.email,
+            "full_name": official.full_name,
+            "role": official.role.value,
+            "department_key": official.department_key.value if official.department_key else None
+        }
+
+        return tokens, 200
+
+
 class RefreshTokenSchema(Schema):
     refresh_token = fields.Str(required=True)
 
@@ -63,6 +154,122 @@ class OfficialTokenSchema(Schema):
     refresh_token = fields.String()
     role = fields.String()
     department_key = fields.String(allow_none=True)
+
+
+@blp.route('/verify-code')
+class OfficialVerifyCodeResource(MethodView):
+    @blp.arguments(OfficialVerifyCodeSchema)
+    @blp.response(200)
+    def post(self, payload):
+        email = payload['email'].strip().lower()
+        code = payload['code'].strip()
+
+        official = MunicipalityOfficial.query.filter_by(email=email).first()
+        if not official:
+            abort(404, message='Official not found')
+
+        if official.verified:
+            return {'message': 'Already verified'}, 200
+
+        if not official.email_verification_code or official.email_verification_code != code:
+            abort(400, message='Invalid verification code')
+
+        if official.verification_expires_at and datetime.utcnow() > official.verification_expires_at:
+            abort(400, message='Verification code expired')
+
+        official.verified = True
+        # Optionally clear code after verification
+        official.email_verification_code = None
+        official.verification_expires_at = None
+        db.session.commit()
+
+        return {'success': True, 'message': 'Verification successful'}, 200
+
+
+@blp.route('/complete-setup')
+class OfficialCompleteSetupResource(MethodView):
+    @blp.arguments(OfficialCompleteSetupSchema)
+    @blp.response(200)
+    def post(self, payload):
+        email = payload['email'].strip().lower()
+        password = payload['password']
+        home_municipality_id = str(payload['home_municipality_id'])
+
+        official = MunicipalityOfficial.query.filter_by(email=email).first()
+        if not official:
+            abort(404, message='Official not found')
+
+        # Must have verified code first
+        if not official.verified:
+            abort(403, message='Account not verified. Please verify your code first.')
+
+        # Validate password strength
+        _validate_password_strength(password)
+
+        # Validate municipality
+        home_municipality = Municipality.query.get(home_municipality_id)
+        if not home_municipality:
+            abort(404, message='Home municipality not found')
+
+        # Set password and home municipality, clear verification fields
+        password_hash = hashpw(password.encode('utf-8'), gensalt()).decode('utf-8')
+        official.password_hash = password_hash
+        official.home_municipality_id = home_municipality.id
+        official.email_verification_code = None
+        official.verification_expires_at = None
+        official.verification_sent_at = None
+        db.session.commit()
+
+        # Create auth tokens so the user can be redirected and logged in immediately
+        tokens = _create_tokens(official.id)
+        tokens["success"] = True
+        tokens["message"] = "Account setup complete. Redirecting to dashboard."
+        tokens["official"] = {
+            "id": str(official.id),
+            "email": official.email,
+            "full_name": official.full_name,
+            "role": official.role.value,
+            "department_key": official.department_key.value if official.department_key else None
+        }
+
+        return tokens, 200
+
+
+@blp.route('/resend-code')
+class OfficialResendCodeResource(MethodView):
+    @blp.arguments(OfficialResendSchema)
+    @blp.response(200)
+    def post(self, payload):
+        email = payload['email'].strip().lower()
+        official = MunicipalityOfficial.query.filter_by(email=email).first()
+        if not official:
+            abort(404, message='Official not found')
+
+        if official.verified:
+            return {'message': 'Already verified'}, 200
+
+        # Limit resend attempts
+        if official.verification_resend_count is not None and official.verification_resend_count >= 3:
+            abort(429, message='Maximum resend attempts reached')
+
+        code_length = Config.EMAIL_VERIFICATION_CODE_LENGTH
+        verification_code = f"{secrets.randbelow(10 ** code_length):0{code_length}d}"
+        verification_expires_at = datetime.utcnow() + timedelta(minutes=Config.EMAIL_VERIFICATION_CODE_EXPIRY_MINUTES)
+
+        official.email_verification_code = verification_code
+        official.verification_expires_at = verification_expires_at
+        official.verification_sent_at = datetime.utcnow()
+        official.verification_resend_count = (official.verification_resend_count or 0) + 1
+        db.session.commit()
+
+        send_verification_email(
+            email=official.email,
+            full_name=official.full_name,
+            verification_code=verification_code,
+            language=Config.DEFAULT_LANGUAGE
+        )
+
+        return {'success': True, 'message': 'Verification code resent'}, 200
 
 
 def _validate_password_strength(password: str):
@@ -162,6 +369,12 @@ class OfficialInviteResource(MethodView):
             if not payload.get("department_key"):
                 abort(400, message="department_key is required for both department heads and workers")
             
+            # SECURITY: Force work_municipality_id to be the mayor's municipality
+            # Ignore any work_municipality_id sent in the payload
+            work_municipality = Municipality.query.get(str(current_official.work_municipality_id))
+            if not work_municipality:
+                abort(500, message="Mayor's municipality not found")
+            
             if is_department_head:
                 target_role = OfficialRole.DEPT_HEAD
                 message_suffix = "Department Head"
@@ -183,10 +396,6 @@ class OfficialInviteResource(MethodView):
             else:
                 target_role = OfficialRole.FIELD_WORKER
                 message_suffix = "Worker"
-            
-            # Mayor can only create in their own municipality
-            if current_official.work_municipality_id != work_municipality.id:
-                abort(403, message="You can only create officials in your own municipality")
         
         elif current_official.role == OfficialRole.DEPT_HEAD:
             # Department head can only create workers in their department
@@ -219,8 +428,10 @@ class OfficialInviteResource(MethodView):
             except KeyError:
                 abort(400, message="Invalid department_key")
         
-        verification_token = uuid.uuid4().hex
-        
+        code_length = Config.EMAIL_VERIFICATION_CODE_LENGTH
+        verification_code = f"{secrets.randbelow(10 ** code_length):0{code_length}d}"
+        verification_expires_at = datetime.utcnow() + timedelta(minutes=Config.EMAIL_VERIFICATION_CODE_EXPIRY_MINUTES)
+
         new_official = MunicipalityOfficial(
             email=email,
             password_hash=None,
@@ -229,20 +440,22 @@ class OfficialInviteResource(MethodView):
             home_municipality_id=None,
             role=target_role,
             department_key=DepartmentKey(payload["department_key"]) if payload.get("department_key") else None,
-            email_verification_token=verification_token,
+            email_verification_code=verification_code,
+            verification_expires_at=verification_expires_at,
             verification_sent_at=datetime.utcnow(),
+            verification_resend_count=0,
             verified=False
         )
         db.session.add(new_official)
         db.session.commit()
         db.session.refresh(new_official)
         
-        # Send verification email
+        # Send verification email with 6-digit code
         send_verification_email(
             email=new_official.email,
             full_name=new_official.full_name,
-            token=verification_token,
-            token_type="official"
+            verification_code=verification_code,
+            language=Config.DEFAULT_LANGUAGE
         )
         
         return {
@@ -286,44 +499,13 @@ class AuthenticateResource(MethodView):
             }, 200
         
         official = MunicipalityOfficial.query.filter_by(email=email).first()
-        
+
         if not official:
             abort(404, message="Official not found")
-        
-        # CASE 1: First time login - user has not set password yet
-        if not official.password_hash and official.email_verification_token:
-            # Check if token has expired (30 days)
-            if official.verification_sent_at:
-                expiry_time = official.verification_sent_at + timedelta(days=30)
-                if datetime.utcnow() > expiry_time:
-                    db.session.delete(official)
-                    db.session.commit()
-                    abort(400, message="Verification token has expired. Please request a new invitation.")
-            
-            _validate_password_strength(password)
-            
-            # Set password and mark as verified
-            password_hash = hashpw(password.encode("utf-8"), gensalt()).decode("utf-8")
-            official.password_hash = password_hash
-            official.verified = True
-            official.email_verification_token = None
-            official.verification_sent_at = None
-            db.session.commit()
-            db.session.refresh(official)
-            
-            # Return tokens
-            tokens = _create_tokens(official.id)
-            tokens["success"] = True
-            tokens["message"] = "Password set successfully. You are now logged in."
-            tokens["official_id"] = official.id
-            tokens["role"] = official.role.value
-            tokens["department_key"] = official.department_key.value if official.department_key else None
-            
-            return tokens, 200
-        
-        # CASE 2: Subsequent login - user already has password set
+
+        # First-time accounts must complete setup via verify-code -> complete-setup flow
         if not official.password_hash:
-            abort(400, message="Account not ready. Please check your email for verification link.")
+            abort(400, message="Account not ready. Please use the first-time connection flow to verify and complete setup.")
         
         if not official.verified:
             abort(403, message="Email not verified. Please check your email for verification link.")
@@ -371,6 +553,24 @@ class OfficialTokenRefreshResource(MethodView):
             return tokens, 200
         except Exception as e:
             abort(401, message="Invalid or expired refresh token")
+
+
+@blp.route('/me')
+class OfficialMeResource(MethodView):
+    @jwt_required()
+    @blp.response(200)
+    def get(self):
+        """Return current authenticated official details"""
+        official = _get_authenticated_official()
+        return {
+            "id": official.id,
+            "email": official.email,
+            "full_name": official.full_name,
+            "role": official.role.value,
+            "department_key": official.department_key.value if official.department_key else None,
+            "work_municipality_id": official.work_municipality_id,
+            "home_municipality_id": official.home_municipality_id
+        }, 200
 
 
 @blp.route("/home-municipality")

@@ -67,6 +67,32 @@ export class OfficialLoginPage {
                 ${t('auth.first_time')} Utilisez le lien d'invitation reçu par email.
               </p>
             </form>
+
+            <!-- First-time connection -->
+            <div class="mt-4 text-center">
+              <button id="first-time-btn" class="text-sm text-primary-600 hover:underline">${t('auth.first_time_button') || 'First-time connection'}</button>
+            </div>
+
+            <!-- Verify Code Modal -->
+            <div id="verifyModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+              <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                <h3 class="text-lg font-semibold mb-4">${t('auth.verify_code_title') || 'Enter verification code'}</h3>
+                <form id="verify-code-form" class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-neutral-700">${t('auth.official_email')}</label>
+                    <input type="email" id="verify-email" class="input-field" required />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-neutral-700">${t('auth.verification_code')}</label>
+                    <input type="text" id="verify-code" class="input-field" required maxlength="6" />
+                  </div>
+                  <div class="flex gap-3">
+                    <button type="button" id="verify-cancel" class="btn-secondary flex-1">${t('common.cancel') || 'Cancel'}</button>
+                    <button type="submit" id="verify-submit" class="btn-primary flex-1">${t('auth.verify') || 'Verify'}</button>
+                  </div>
+                </form>
+              </div>
+            </div>
           </div>
 
           <!-- Back to Citizen Login -->
@@ -86,6 +112,11 @@ export class OfficialLoginPage {
   attachEventListeners() {
     const form = document.getElementById('official-login-form');
     const submitBtn = document.getElementById('submit-btn');
+
+    const firstTimeBtn = document.getElementById('first-time-btn');
+    const verifyModal = document.getElementById('verifyModal');
+    const verifyForm = document.getElementById('verify-code-form');
+    const verifyCancel = document.getElementById('verify-cancel');
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -116,6 +147,35 @@ export class OfficialLoginPage {
         
         const message = error.response?.data?.message || t('auth.error_invalid_credentials');
         showToast(message, 'error');
+      }
+    });
+
+    // First-time connection flow
+    firstTimeBtn?.addEventListener('click', () => {
+      verifyModal.classList.remove('hidden');
+    });
+
+    verifyCancel?.addEventListener('click', () => {
+      verifyModal.classList.add('hidden');
+    });
+
+    verifyForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('verify-email').value.trim();
+      const code = document.getElementById('verify-code').value.trim();
+      const submit = document.getElementById('verify-submit');
+      submit.disabled = true;
+      try {
+        await apiService.officials.verifyCode({ email, code });
+        showToast(t('auth.verify_success') || 'Verification successful', 'success');
+        verifyModal.classList.add('hidden');
+        // Navigate to complete setup page with email param
+        router.navigate(`/officials/complete-setup?email=${encodeURIComponent(email)}`);
+      } catch (err) {
+        const msg = err.response?.data?.message || t('auth.verify_failed') || 'Verification failed';
+        showToast(msg, 'error');
+      } finally {
+        submit.disabled = false;
       }
     });
   }

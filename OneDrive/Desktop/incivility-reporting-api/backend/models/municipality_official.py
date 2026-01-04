@@ -2,6 +2,7 @@ from database import db
 from models.enums import DepartmentKey, OfficialRole
 import uuid
 from datetime import datetime
+from sqlalchemy import Integer, DateTime
 
 
 class MunicipalityOfficial(db.Model):
@@ -18,6 +19,9 @@ class MunicipalityOfficial(db.Model):
     
     # Email verification fields
     email_verification_token = db.Column(db.String(255), nullable=True, unique=True)
+    email_verification_code = db.Column(db.String(32), nullable=True)
+    verification_expires_at = db.Column(DateTime, nullable=True)
+    verification_resend_count = db.Column(Integer, nullable=True, default=0)
     verification_sent_at = db.Column(db.DateTime, nullable=True)
     
     # Invite fields (merged from OfficialInvite table)

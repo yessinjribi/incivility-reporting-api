@@ -9,6 +9,8 @@ import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
 import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
+import { authService } from '../../services/auth';
+import { router } from '../../router/index';
 
 export class DepartmentHeadDashboard {
   constructor() {
@@ -25,9 +27,15 @@ export class DepartmentHeadDashboard {
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-7xl mx-auto px-4">
           <!-- Header -->
-          <div class="mb-8">
-            <h1 class="text-3xl font-bold text-dark-gray">${t('deptHead.dashboard')}</h1>
-            <p class="text-neutral-gray-600 mt-2">${t('deptHead.welcome')}</p>
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+            <div>
+              <h1 class="text-3xl font-bold text-dark-gray">${t('deptHead.dashboard')}</h1>
+              <p class="text-neutral-gray-600 mt-2">${t('deptHead.welcome')}</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <button id="dept-head-add-worker" data-action="add-worker" class="btn-primary md:inline-block">➕ ${t('deptHead.addWorker') || 'Add Worker'}</button>
+              <button id="dept-head-dashboard-logout" class="btn-outline self-start md:self-center">${t('nav.logout')}</button>
+            </div>
           </div>
 
           <!-- Stats -->
@@ -115,6 +123,27 @@ export class DepartmentHeadDashboard {
             <button id="confirmAssignBtn" class="btn-primary flex-1">${t('deptHead.assign')}</button>
           </div>
         </div>
+
+          <!-- Add Worker Modal -->
+          <div id="addWorkerModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <h3 class="text-lg font-semibold mb-4">${t('deptHead.addWorker') || 'Add Worker'}</h3>
+              <form id="add-worker-form" class="space-y-4">
+                <div>
+                  <label class="block text-sm font-medium text-neutral-700">${t('auth.official_email') || 'Email'}</label>
+                  <input type="email" id="add-worker-email" class="input-field" required />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-neutral-700">${t('auth.full_name') || 'Full name'}</label>
+                  <input type="text" id="add-worker-fullname" class="input-field" required />
+                </div>
+                <div class="flex gap-3">
+                  <button type="button" id="add-worker-cancel" class="btn-secondary flex-1">${t('common.cancel') || 'Cancel'}</button>
+                  <button type="submit" id="add-worker-submit" class="btn-primary flex-1">${t('deptHead.add') || 'Add'}</button>
+                </div>
+              </form>
+            </div>
+          </div>
       </div>
     `;
   }
@@ -122,6 +151,7 @@ export class DepartmentHeadDashboard {
   async init() {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
+    const t = i18next.t.bind(i18next);
 
     // Event listeners
     document.getElementById('statusFilterSelect')?.addEventListener('change', (e) => {
@@ -143,6 +173,201 @@ export class DepartmentHeadDashboard {
       this.loadWorkers(),
       this.loadResources()
     ]);
+
+    // Logout button
+    const logoutBtn = document.getElementById('dept-head-dashboard-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        authService.logout();
+        showToast(t('nav.logout'), 'success');
+        router.navigate('/');
+      });
+    }
+
+    // Add worker button and handlers
+    const addWorkerBtn = document.getElementById('dept-head-add-worker');
+    const addWorkerModal = document.getElementById('addWorkerModal');
+    const addWorkerCancel = document.getElementById('add-worker-cancel');
+    const addWorkerForm = document.getElementById('add-worker-form');
+
+    if (addWorkerBtn && addWorkerModal) {
+      addWorkerBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        console.log('Add worker button clicked');
+        if (!addWorkerModal.classList.contains('hidden')) {
+          console.log('Modal already visible');
+          try {
+            const cs = window.getComputedStyle(addWorkerModal);
+            console.log('ComputedStyle', { display: cs.display, visibility: cs.visibility, opacity: cs.opacity, zIndex: cs.zIndex });
+            console.log('ClassList', addWorkerModal.className);
+            const inner = addWorkerModal.querySelector('div');
+            if (inner) console.log('Inner element computedStyle', window.getComputedStyle(inner));
+          } catch (err) {
+            console.error('Error reading computed style', err);
+          }
+          return;
+        }
+
+        // Move modal to document.body to avoid ancestor clipping/stacking contexts
+        try {
+          if (addWorkerModal.parentElement !== document.body) {
+            document.body.appendChild(addWorkerModal);
+          }
+          addWorkerModal.style.position = 'fixed';
+          addWorkerModal.style.top = '0';
+          addWorkerModal.style.left = '0';
+          addWorkerModal.style.right = '0';
+          addWorkerModal.style.bottom = '0';
+        } catch (err) {
+          console.error('Failed to reparent modal to body', err);
+        }
+
+        // Force show with explicit styles and high z-index
+        addWorkerModal.classList.remove('hidden');
+        addWorkerModal.style.display = 'flex';
+        addWorkerModal.style.opacity = '1';
+        addWorkerModal.style.visibility = 'visible';
+        addWorkerModal.style.zIndex = '99999';
+        addWorkerModal.setAttribute('aria-hidden', 'false');
+        // Ensure inner panel is visible
+        try {
+          const panel = addWorkerModal.querySelector('div');
+          if (panel) {
+            panel.style.background = 'white';
+            panel.style.zIndex = '100000';
+          }
+        } catch (err) {
+          console.error('Error forcing panel styles', err);
+        }
+
+        // Focus first input for UX
+        setTimeout(() => {
+          const input = document.getElementById('add-worker-email');
+          if (input) input.focus();
+        }, 50);
+      });
+    } else {
+      console.error('Add worker button or modal not found', { btn: !!addWorkerBtn, modal: !!addWorkerModal });
+    }
+
+    // Delegated handler as a fallback in case the element is replaced by hot reload
+    document.addEventListener('click', (ev) => {
+      const target = ev.target.closest && ev.target.closest('[data-action="add-worker"]');
+      if (target) {
+        const modal = document.getElementById('addWorkerModal');
+        if (modal) {
+          if (!modal.classList.contains('hidden')) {
+            console.log('Delegated: modal already visible');
+            try { console.log('Delegated computed style', window.getComputedStyle(modal)); } catch (e) {}
+            return;
+          }
+          console.log('Delegated: opening addWorkerModal');
+          try {
+            if (modal.parentElement !== document.body) {
+              document.body.appendChild(modal);
+            }
+            modal.style.position = 'fixed';
+            modal.style.top = '0';
+            modal.style.left = '0';
+            modal.style.right = '0';
+            modal.style.bottom = '0';
+          } catch (err) {
+            console.error('Failed to reparent delegated modal to body', err);
+          }
+          modal.classList.remove('hidden');
+          modal.style.display = 'flex';
+          modal.style.opacity = '1';
+          modal.style.visibility = 'visible';
+          modal.style.zIndex = '99999';
+          modal.setAttribute('aria-hidden', 'false');
+          try {
+            const panel = modal.querySelector('div');
+            if (panel) {
+              panel.style.background = 'white';
+              panel.style.zIndex = '100000';
+            }
+          } catch (err) { console.error(err); }
+          setTimeout(() => {
+            const input = document.getElementById('add-worker-email');
+            if (input) input.focus();
+          }, 50);
+        } else {
+          console.error('Delegated handler: addWorkerModal not found');
+        }
+      }
+    });
+
+    addWorkerCancel?.addEventListener('click', () => {
+      if (addWorkerModal) {
+        addWorkerModal.classList.add('hidden');
+        addWorkerModal.style.display = 'none';
+        addWorkerModal.style.visibility = 'hidden';
+        addWorkerModal.setAttribute('aria-hidden', 'true');
+      }
+    });
+
+    addWorkerForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('add-worker-email')?.value.trim();
+      const fullName = document.getElementById('add-worker-fullname')?.value.trim();
+
+      if (!email || !fullName) {
+        showToast(t('deptHead.errors.missingFields') || 'Please provide email and full name', 'error');
+        return;
+      }
+
+      showLoading();
+      try {
+        // Ensure we have the authenticated official details (municipality + department)
+        let municipalityId = authService.getUserMunicipality();
+        let departmentKey = authService.getUserDepartment();
+        if (!municipalityId || !departmentKey) {
+          try {
+            const meResp = await apiService.officialsSelf.me();
+            const me = meResp.data || meResp;
+            municipalityId = municipalityId || me.work_municipality_id;
+            departmentKey = departmentKey || me.department_key;
+          } catch (meErr) {
+            console.error('Failed to fetch current official details', meErr);
+          }
+        }
+
+        const payload = {
+          email,
+          full_name: fullName,
+          work_municipality_id: municipalityId,
+          department_key: departmentKey,
+          is_department_head: false
+        };
+
+        // Close modal immediately to avoid blocking UI
+        const previousValues = { email, fullName };
+        if (addWorkerModal) {
+          addWorkerModal.classList.add('hidden');
+          addWorkerModal.style.display = 'none';
+          addWorkerModal.style.visibility = 'hidden';
+          addWorkerModal.setAttribute('aria-hidden', 'true');
+        }
+        try { addWorkerForm.reset(); } catch (e) {}
+
+        // Perform invite request; refresh workers in background to keep UI responsive
+        await apiService.officialsAdmin.invite(payload);
+        showToast(t('deptHead.addWorkerSuccess') || 'Worker invited successfully', 'success');
+        // Refresh workers but don't await to avoid UI freeze
+        this.loadWorkers().catch(err => console.error('Background loadWorkers failed', err));
+        const workersContainer = document.getElementById('workersContainer');
+        if (workersContainer) {
+          workersContainer.scrollIntoView({ behavior: 'smooth' });
+          workersContainer.focus?.();
+        }
+      } catch (err) {
+        console.error('Failed to invite worker:', err);
+        const msg = err.response?.data?.message || t('deptHead.errors.addWorkerFailed') || 'Failed to add worker';
+        showToast(msg, 'error');
+      } finally {
+        hideLoading();
+      }
+    });
 
     // Setup global function for assignment
     window.openAssignModal = (incidentId) => this.openAssignModal(incidentId);

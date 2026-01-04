@@ -4,6 +4,7 @@ import { LoginPage } from '../pages/auth/Login.js';
 import { RegisterPage } from '../pages/auth/Register.js';
 import { VerifyEmailPage } from '../pages/auth/VerifyEmail.js';
 import { OfficialLoginPage } from '../pages/auth/OfficialLogin.js';
+import OfficialCompleteSetupPage from '../pages/auth/OfficialCompleteSetup.js';
 import { CitizenDashboard } from '../pages/citizen/Dashboard.js';
 import { ReportWizard } from '../pages/citizen/ReportWizard.js';
 import { MyReports } from '../pages/citizen/MyReports.js';
@@ -12,7 +13,7 @@ import { NearbyReports } from '../pages/citizen/NearbyReports.js';
 import { IncidentHeatmap } from '../pages/citizen/IncidentHeatmap.js';
 import { MayorDashboard } from '../pages/mayor/MayorDashboard.js';
 import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.js';
-import { WorkerDashboard } from '../pages/worker/WorkerDashboard.js';
+import WorkerDashboard from '../pages/worker/WorkerDashboard.js';
 
 class Router {
   constructor() {
@@ -31,6 +32,7 @@ class Router {
     this.register('/auth/register', RegisterPage, false);
     this.register('/auth/verify', VerifyEmailPage, false);
     this.register('/officials/login', OfficialLoginPage, false);
+    this.register('/officials/complete-setup', OfficialCompleteSetupPage, false);
     this.register('/reports/start', ReportWizard, false);
     this.register('/reports/anonymous', ReportWizard, false); // Anonymous reporting
     
@@ -49,7 +51,9 @@ class Router {
     this.register('/dept-head/dashboard', DepartmentHeadDashboard, true, 'dept_head');
     
     // Worker routes
-    this.register('/worker/dashboard', WorkerDashboard, true, 'worker');
+    // Register both legacy dashboard and new tasks route for field workers
+    this.register('/worker/dashboard', WorkerDashboard, true, 'field_worker');
+    this.register('/worker/tasks', WorkerDashboard, true, 'field_worker');
     
     // Handle initial route
     this.handleRoute(window.location.pathname);
@@ -88,13 +92,22 @@ class Router {
   }
 
   handleRoute(path) {
+    // Normalize path: strip query string and hash so routes match registered paths
+    let lookupPath = null;
+    try {
+      lookupPath = new URL(path, window.location.origin).pathname;
+    } catch (e) {
+      // If `path` is already a pathname (no origin), fallback to simple split
+      lookupPath = String(path).split('?')[0].split('#')[0];
+    }
+
     // Check for dynamic routes (e.g., /citizen/reports/:id)
-    let route = this.routes[path];
+    let route = this.routes[lookupPath];
     let params = {};
     
     if (!route) {
       // Try to match dynamic routes
-      const reportDetailMatch = path.match(/^\/citizen\/reports\/([^/]+)$/);
+      const reportDetailMatch = lookupPath.match(/^\/citizen\/reports\/([^/]+)$/);
       if (reportDetailMatch) {
         params.reportId = reportDetailMatch[1];
         route = {

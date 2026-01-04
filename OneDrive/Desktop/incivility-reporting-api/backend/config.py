@@ -58,7 +58,8 @@ class Config:
     MAX_TITLE_LENGTH = 50
     MAX_DESCRIPTION_LENGTH = 500
     MIN_PASSWORD_LENGTH = 12
-    EMAIL_VERIFICATION_CODE_EXPIRY_MINUTES = 15
+    # Verification codes valid for 48 hours by default
+    EMAIL_VERIFICATION_CODE_EXPIRY_MINUTES = 48 * 60
     
     # Report scoring
     REPORT_DEFAULT_SEVERITY = 3

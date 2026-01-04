@@ -19,7 +19,11 @@ export const translations = {
       landing: {
         officials_space: 'Responsables Municipaux',
         citizen_space: 'Citoyens',
-        anonymous_reporting: 'Signalement Anonyme',
+        createOfficial: 'Créer Official',
+        workMunicipality: 'Work municipality',
+        departmentKey: 'Department',
+        isDepartmentHead: 'Is department head',
+        create: 'Create',
         
         hero_title: 'Ensemble pour une municipalité plus propre, plus sûre, plus responsable',
         hero_subtitle: 'Signalez les incivilités. Suivez les actions. Améliorez votre ville.',
@@ -120,6 +124,17 @@ export const translations = {
         official_email: 'Email professionnel',
         official_login_btn: 'Connexion sécurisée',
         first_time: 'Première connexion?',
+        first_time_button: 'Première connexion',
+        verify_code_title: 'Saisir le code de vérification',
+        verification_code: 'Code de vérification',
+        verify: 'Vérifier',
+        verify_success: 'Vérification réussie',
+        verify_failed: 'Échec de la vérification',
+        complete_setup_title: 'Finalisez la configuration du compte',
+        home_municipality: 'Municipalité d\'origine',
+        complete_setup_btn: 'Terminer la configuration',
+        complete_setup_success: 'Configuration terminée. Veuillez vous connecter.',
+        complete_setup_failed: 'Impossible de terminer la configuration',
         
         verification_sent: 'Email de vérification envoyé',
         check_email: 'Vérifiez votre boîte mail',
@@ -426,6 +441,11 @@ export const translations = {
       mayor: {
         dashboard: 'Tableau de bord Maire',
         welcome: 'Bienvenue Monsieur/Madame le Maire',
+        createOfficial: 'Créer un responsable',
+        workMunicipality: 'Municipalité de travail',
+        departmentKey: 'Département',
+        isDepartmentHead: 'Est chef de département',
+        create: 'Créer',
         totalReports: 'Total des signalements',
         activeIncidents: 'Incidents actifs',
         resolvedThisMonth: 'Résolus ce mois-ci',
@@ -440,11 +460,20 @@ export const translations = {
         analytics: 'Analytiques',
         pendingApprovals: 'Approbations en attente'
       },
+      departments: {
+        parks_green_spaces: 'Parcs et espaces verts',
+        urban_planning: 'Urbanisme',
+        sanitation_health: 'Assainissement et santé',
+        shared_services: 'Services partagés'
+      },
       
       // Department Head
       deptHead: {
         dashboard: 'Tableau de bord Chef de département',
         welcome: 'Bienvenue Chef de département',
+        addWorker: 'Ajouter un agent',
+        add: 'Ajouter',
+        addWorkerSuccess: 'Invitation envoyée à l\'agent',
         assignedIncidents: 'Incidents assignés',
         assignedToMe: 'Assignés à moi',
         inProgress: 'En cours',
@@ -466,6 +495,8 @@ export const translations = {
         assignmentSuccess: 'Assignation réussie',
         errors: {
           loadFailed: 'Échec du chargement',
+          missingFields: 'Veuillez fournir l\'email et le nom complet',
+          addWorkerFailed: 'Échec de l\'invitation de l\'agent',
           selectWorker: 'Veuillez sélectionner un agent',
           assignFailed: 'Échec de l\'assignation'
         }
@@ -613,6 +644,17 @@ export const translations = {
         official_email: 'Professional email',
         official_login_btn: 'Secure Login',
         first_time: 'First time?',
+        first_time_button: 'First-time connection',
+        verify_code_title: 'Enter verification code',
+        verification_code: 'Verification code',
+        verify: 'Verify',
+        verify_success: 'Verification successful',
+        verify_failed: 'Verification failed',
+        complete_setup_title: 'Complete account setup',
+        home_municipality: 'Home municipality',
+        complete_setup_btn: 'Complete setup',
+        complete_setup_success: 'Setup complete. Please login.',
+        complete_setup_failed: 'Failed to complete setup',
         
         verification_sent: 'Verification email sent',
         check_email: 'Check your mailbox',
@@ -907,11 +949,20 @@ export const translations = {
         analytics: 'Analytics',
         pendingApprovals: 'Pending approvals'
       },
+      departments: {
+        parks_green_spaces: 'Parks & Green Spaces',
+        urban_planning: 'Urban Planning',
+        sanitation_health: 'Sanitation & Health',
+        shared_services: 'Shared Services'
+      },
       
       // Department Head
       deptHead: {
         dashboard: 'Department Head Dashboard',
         welcome: 'Welcome Department Head',
+        addWorker: 'Add Worker',
+        add: 'Add',
+        addWorkerSuccess: 'Worker invited successfully',
         assignedIncidents: 'Assigned incidents',
         assignedToMe: 'Assigned to me',
         inProgress: 'In progress',
@@ -933,6 +984,8 @@ export const translations = {
         assignmentSuccess: 'Assignment successful',
         errors: {
           loadFailed: 'Load failed',
+          missingFields: 'Please provide email and full name',
+          addWorkerFailed: 'Failed to invite worker',
           selectWorker: 'Please select a worker',
           assignFailed: 'Assignment failed'
         }
@@ -1080,6 +1133,17 @@ export const translations = {
         official_email: 'البريد الإلكتروني المهني',
         official_login_btn: 'تسجيل دخول آمن',
         first_time: 'المرة الأولى؟',
+        first_time_button: 'الاتصال لأول مرة',
+        verify_code_title: 'أدخل رمز التفعيل',
+        verification_code: 'رمز التفعيل',
+        verify: 'تحقق',
+        verify_success: 'تم التحقق بنجاح',
+        verify_failed: 'فشل التحقق',
+        complete_setup_title: 'أكمل إعداد الحساب',
+        home_municipality: 'البلدية الأصلية',
+        complete_setup_btn: 'إتمام الإعداد',
+        complete_setup_success: 'اكتمل الإعداد. يرجى تسجيل الدخول.',
+        complete_setup_failed: 'فشل في إتمام الإعداد',
         
         verification_sent: 'تم إرسال بريد التحقق',
         check_email: 'تحقق من صندوق بريدك',
@@ -1372,6 +1436,9 @@ export const translations = {
       deptHead: {
         dashboard: 'لوحة رئيس القسم',
         welcome: 'مرحباً بك رئيس القسم',
+        addWorker: 'إضافة عامل',
+        add: 'إضافة',
+        addWorkerSuccess: 'تمت دعوة العامل بنجاح',
         assignedIncidents: 'الحوادث المخصصة',
         assignedToMe: 'المخصصة لي',
         inProgress: 'قيد التنفيذ',
@@ -1393,6 +1460,8 @@ export const translations = {
         assignmentSuccess: 'تم التعيين بنجاح',
         errors: {
           loadFailed: 'فشل التحميل',
+          missingFields: 'يرجى توفير البريد الإلكتروني والاسم الكامل',
+          addWorkerFailed: 'فشل في دعوة العامل',
           selectWorker: 'يرجى اختيار عامل',
           assignFailed: 'فشل التعيين'
         }

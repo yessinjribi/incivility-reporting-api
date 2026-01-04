@@ -36,6 +36,16 @@ class AuthService {
     this.role = role;
   }
 
+  setUserMunicipality(municipalityId) {
+    if (municipalityId) {
+      localStorage.setItem(config.storageKeys.userMunicipality, municipalityId);
+    }
+  }
+
+  getUserMunicipality() {
+    return localStorage.getItem(config.storageKeys.userMunicipality);
+  }
+
   getUserRole() {
     return localStorage.getItem(config.storageKeys.userRole);
   }

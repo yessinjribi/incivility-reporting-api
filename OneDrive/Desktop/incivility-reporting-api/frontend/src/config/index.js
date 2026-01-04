@@ -9,6 +9,7 @@ export const config = {
     refreshToken: 'refresh_token',
     userRole: 'user_role',
     userDepartment: 'user_department',
+    userMunicipality: 'user_municipality',
     language: 'app_language'
   },
   
