@@ -11,6 +11,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime, timedelta
 from sqlalchemy import and_, func, case, desc
 from collections import defaultdict
+from sqlalchemy.orm.attributes import flag_modified
 import math
 
 from database import db
@@ -271,6 +272,118 @@ class MayorDashboard(MethodView):
         }
 
 
+@blp.route('/stats')
+class MayorStats(MethodView):
+    """Lightweight stats endpoint (alias)"""
+
+    @jwt_required()
+    def get(self):
+        official = _require_mayor()
+
+        # Parse optional date range params (ISO format: YYYY-MM-DD or full ISO)
+        start_raw = request.args.get('start_date')
+        end_raw = request.args.get('end_date')
+        now = datetime.utcnow()
+        try:
+            start_dt = datetime.fromisoformat(start_raw) if start_raw else (now - timedelta(days=30))
+        except Exception:
+            start_dt = now - timedelta(days=30)
+
+        try:
+            end_dt = datetime.fromisoformat(end_raw) if end_raw else now
+        except Exception:
+            end_dt = now
+
+        # Ensure start <= end
+        if start_dt > end_dt:
+            start_dt, end_dt = end_dt, start_dt
+
+        base = Report.query.filter_by(municipality_id=official.work_municipality_id)
+
+        # Total reports created within range
+        total_reports = base.filter(Report.created_at >= start_dt, Report.created_at <= end_dt).count()
+
+        # Active incidents: status between VALIDATED -> IN_PROGRESS (inclusive)
+        active_statuses = [ReportStatus.VALIDATED, ReportStatus.ASSIGNED, ReportStatus.IN_PROGRESS]
+        active_incidents = base.filter(Report.status.in_(active_statuses), Report.created_at >= start_dt, Report.created_at <= end_dt).count()
+
+        # Resolved within range (by resolved_at)
+        resolved_q = base.filter(Report.status == ReportStatus.RESOLVED, Report.resolved_at.isnot(None), Report.resolved_at >= start_dt, Report.resolved_at <= end_dt)
+        resolved_count = resolved_q.count()
+
+        resolved_reports = resolved_q.all()
+        if resolved_reports:
+            resolution_times = [(r.resolved_at - r.created_at).total_seconds() / 3600 for r in resolved_reports]
+            avg_resolution_hours = sum(resolution_times) / len(resolution_times)
+        else:
+            avg_resolution_hours = 0
+
+        return {
+            "stats": {
+                "total_reports": total_reports,
+                "active_incidents": active_incidents,
+                "resolved_count": resolved_count,
+                "avg_resolution_hours": round(avg_resolution_hours, 2)
+            },
+            "start_date": start_dt.isoformat(),
+            "end_date": end_dt.isoformat()
+        }
+
+
+@blp.route('/ai-suggestions')
+class MayorAISuggestions(MethodView):
+    @jwt_required()
+    def get(self):
+        official = _require_mayor()
+        suggestions = _generate_suggestions(official.work_municipality_id)
+        return {"suggestions": suggestions}
+
+
+@blp.route('/approvals/pending')
+class MayorPendingApprovals(MethodView):
+    @jwt_required()
+    def get(self):
+        official = _require_mayor()
+        # Simple mapping: pending resource requests
+        pending = ResourceRequest.query.filter_by(municipality_id=official.work_municipality_id, status=RequestStatus.PENDING).order_by(ResourceRequest.created_at.desc()).limit(20).all()
+        approvals = [
+            {
+                "id": pr.id,
+                "title": pr.title if hasattr(pr, 'title') else f"Request #{pr.id}",
+                "department": pr.department_key.value if pr.department_key else None,
+                "requested_at": pr.created_at.isoformat()
+            }
+            for pr in pending
+        ]
+        return {"approvals": approvals}
+
+
+@blp.route('/reports/recent')
+class MayorRecentReports(MethodView):
+    @jwt_required()
+    def get(self):
+        official = _require_mayor()
+        limit = int(request.args.get('limit', 5))
+        reports = Report.query.filter_by(municipality_id=official.work_municipality_id).order_by(Report.created_at.desc()).limit(limit).all()
+        return {
+            "reports": [
+                {
+                    "id": r.case_id,
+                    "title": r.title,
+                    "description": r.description,
+                    "status": r.status.value,
+                    "priority_score": r.priority_score,
+                    "municipality_name": r.municipality.name_en if r.municipality else None,
+                    "created_at": r.created_at.isoformat(),
+                    # Expose whether this report was boosted so UI can render correctly without full history
+                    "is_boosted": any((isinstance(h, dict) and h.get('action') == 'priority_boosted') for h in (r.status_history or [])),
+                    "manual_priority_boost": r.manual_priority_boost
+                }
+                for r in reports
+            ]
+        }
+
+
 @blp.route('/analytics/details')
 class MayorAnalyticsDetails(MethodView):
     """Get detailed analytics breakdown"""
@@ -507,10 +620,39 @@ class MayorReportsList(MethodView):
         category = request.args.get('category')
         if category:
             query = query.join(Category).filter(Category.key == category)
+
+        # Filter by department_key (category.department_key)
+        department_key = request.args.get('department_key')
+        if department_key:
+            try:
+                dept_enum = DepartmentKey(department_key)
+                query = query.join(Category).filter(Category.department_key == dept_enum)
+            except Exception:
+                # ignore invalid department_key values
+                pass
         
         period = request.args.get('period')
         if period:
             query = _get_period_filter(period, query)
+
+        # Optional explicit date range (ISO date strings)
+        start_raw = request.args.get('start_date')
+        end_raw = request.args.get('end_date')
+        now = datetime.utcnow()
+        try:
+            start_dt = datetime.fromisoformat(start_raw) if start_raw else None
+        except Exception:
+            start_dt = None
+        try:
+            end_dt = datetime.fromisoformat(end_raw) if end_raw else None
+        except Exception:
+            end_dt = None
+
+        if start_dt and end_dt:
+            # Ensure ordering
+            if start_dt > end_dt:
+                start_dt, end_dt = end_dt, start_dt
+            query = query.filter(Report.created_at >= start_dt, Report.created_at <= end_dt)
         
         # Pagination
         page = request.args.get('page', 1, type=int)
@@ -628,10 +770,25 @@ class MayorBoostPriority(MethodView):
         if not report:
             abort(404, message="Report not found")
         
+        # Prevent multiple manual boosts for the same report
+        try:
+            history = report.status_history or []
+        except Exception:
+            history = []
+
+        already_boosted = False
+        for h in history:
+            if isinstance(h, dict) and h.get('action') == 'priority_boosted':
+                already_boosted = True
+                break
+
+        if already_boosted:
+            abort(400, message='Priority already boosted')
+
         # Add +3 to manual priority boost
         old_priority = report.priority_score
         report.manual_priority_boost += 3.0
-        
+
         # Recalculate priority score (cap at 10.0)
         report.priority_score = min(10.0, report.priority_score + 3.0)
         
@@ -650,6 +807,12 @@ class MayorBoostPriority(MethodView):
         if not isinstance(report.status_history, list):
             report.status_history = []
         report.status_history.append(boost_entry)
+        # Ensure SQLAlchemy detects changes to the JSON column
+        try:
+            flag_modified(report, 'status_history')
+        except Exception:
+            # If flag_modified not available or fails, reassign to force dirty flag
+            report.status_history = list(report.status_history)
         
         db.session.commit()
         

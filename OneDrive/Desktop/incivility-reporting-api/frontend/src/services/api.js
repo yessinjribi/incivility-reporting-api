@@ -135,11 +135,59 @@ export const apiService = {
 
   // Mayor endpoints
   mayor: {
-    getStats: () => api.get('/mayors/stats'),
-    getRecentReports: (params) => api.get('/mayors/reports/recent', { params }),
-    getAISuggestions: () => api.get('/mayors/ai-suggestions'),
-    getBudget: () => api.get('/mayors/budget'),
-    getPendingApprovals: () => api.get('/mayors/approvals/pending'),
+    // Map frontend calls to implemented backend endpoints and return parsed data
+    getStats: async (params = {}) => {
+      const resp = await api.get('/mayors/stats', { params });
+      const data = resp.data || resp;
+      return {
+        stats: {
+          total_reports: data.stats?.total_reports || 0,
+          active_incidents: data.stats?.active_incidents || 0,
+          resolved_count: data.stats?.resolved_count || 0,
+          avg_resolution_hours: data.stats?.avg_resolution_hours || 0
+        },
+        raw: data
+      };
+    },
+    getRecentReports: async (params = { per_page: 100, page: 1 }) => {
+      // Use the lightweight recent endpoint which includes `is_boosted` and `manual_priority_boost`
+      const resp = await api.get('/mayors/reports/recent', { params });
+      const data = resp.data || resp;
+      return { reports: data.reports || [], pagination: data.pagination || {} };
+    },
+    getAISuggestions: async () => {
+      const resp = await api.get('/mayors/analytics/details', { params: { include_suggestions: true } });
+      const data = resp.data || resp;
+      return { suggestions: data.suggestions || [] };
+    },
+    getBudget: async () => {
+      const resp = await api.get('/mayors/budget');
+      const data = resp.data || resp;
+      const summary = data.summary || {};
+      return {
+        budget: {
+          total: summary.total_allocated || summary.total || 0,
+          used: summary.total_spent || summary.used || 0,
+          remaining: summary.total_remaining || summary.remaining || 0,
+          raw: summary
+        },
+        budgets: data.budgets || [],
+        summary: summary
+      };
+    },
+    getBudgetAnalytics: async () => {
+      const resp = await api.get('/mayors/budget/analytics');
+      const data = resp.data || resp;
+      return data;
+    },
+    boostPriority: (reportId, data) => api.post(`/mayors/reports/${reportId}/boost-priority`, data),
+    updateDepartmentBudget: (deptKey, data) => api.put(`/mayors/budget/departments/${deptKey}`, data),
+    getDepartmentBudgetAlerts: (deptKey) => api.get(`/mayors/budget/departments/${deptKey}/alerts`),
+    getPendingApprovals: async () => {
+      const resp = await api.get('/mayors/requests', { params: { status: 'pending' } });
+      const data = resp.data || resp;
+      return { approvals: data.requests || [], summary: data.summary || {} };
+    },
     getDashboard: (params) => api.get('/mayors/dashboard', { params }),
     getAnalytics: (params) => api.get('/mayors/analytics/details', { params }),
     getReports: (params) => api.get('/mayors/reports', { params }),

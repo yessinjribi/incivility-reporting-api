@@ -36,13 +36,16 @@ def create_app(config_class=None):
     db.init_app(app)
     migrate.init_app(app, db)
     # Enable permissive CORS for development (allow frontend dev server)
-    # Use a broad pattern so preflight OPTIONS are handled for all API routes
-    # Restrict to the local dev frontend origins so the browser receives
-    # a proper Access-Control-Allow-Origin header when using credentials.
-    CORS(app, resources={r"/api/*": {"origins": [
+    # Configure methods and headers explicitly and ensure OPTIONS preflight
+    # returns a proper 200 with Access-Control headers for API routes.
+    allowed_origins = [
         "http://127.0.0.1:5173",
         "http://localhost:5173"
-    ]}}, supports_credentials=True)
+    ]
+    CORS(app, resources={r"/api/*": {"origins": allowed_origins}},
+         supports_credentials=True,
+         methods=["GET", "HEAD", "POST", "OPTIONS", "PUT", "PATCH", "DELETE"],
+         allow_headers=["Content-Type", "Authorization", "X-Requested-With", "Accept"])
     JWTManager(app)
     
     # Register blueprints
@@ -68,6 +71,24 @@ def create_app(config_class=None):
     def serve_report_photo(filename):
         upload_dir = app.config.get('PHOTO_UPLOAD_PATH')
         return send_from_directory(upload_dir, filename)
+
+    # Ensure OPTIONS preflight for API routes always returns a proper CORS-enabled response
+    @app.before_request
+    def _ensure_options_preflight():
+        from flask import make_response, request
+        # Only handle preflight for API routes
+        if request.method == 'OPTIONS' and request.path.startswith('/api'):
+            resp = make_response('', 200)
+            origin = request.headers.get('Origin')
+            if origin and origin in allowed_origins:
+                resp.headers['Access-Control-Allow-Origin'] = origin
+            else:
+                # Fallback to the first allowed origin to ensure header exists
+                resp.headers['Access-Control-Allow-Origin'] = allowed_origins[0]
+            resp.headers['Access-Control-Allow-Credentials'] = 'true'
+            resp.headers['Access-Control-Allow-Methods'] = 'GET,POST,PUT,PATCH,DELETE,OPTIONS'
+            resp.headers['Access-Control-Allow-Headers'] = 'Authorization,Content-Type,X-Requested-With,Accept'
+            return resp
     
     return app
 

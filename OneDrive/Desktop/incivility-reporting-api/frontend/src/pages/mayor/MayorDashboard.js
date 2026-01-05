@@ -4,6 +4,9 @@
  */
 
 import i18next from 'i18next';
+import flatpickr from 'flatpickr';
+import 'flatpickr/dist/flatpickr.css';
+import 'flatpickr/dist/l10n/fr.js';
 import apiService from '../../services/api';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
@@ -28,14 +31,38 @@ export class MayorDashboard {
           <!-- Header -->
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
             <div>
-              <h1 class="text-3xl font-bold text-dark-gray">${t('mayor.dashboard')}</h1>
+              <h1 class="text-3xl font-bold text-dark-gray">Tableau de bord - Maire</h1>
               <p class="text-neutral-gray-600 mt-2">${t('mayor.welcome')}</p>
             </div>
             <div class="flex items-center gap-3">
-              <button id="create-official-in-header" class="btn-primary hidden md:inline-block">➕ ${t('mayor.createOfficial') || 'Create Official'}</button>
+              <button id="create-official-in-header" class="btn-primary inline-block">➕ ${t('mayor.createOfficial') || 'Create Official'}</button>
               <button id="mayor-dashboard-logout" class="btn-outline self-start md:self-center">
                 ${t('nav.logout')}
               </button>
+            </div>
+          </div>
+
+          <!-- Stats Controls -->
+          <div class="mb-6">
+            <div class="flex items-end gap-4 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div class="flex flex-col text-sm">
+                  <label class="text-xs text-neutral-gray-600 mb-1">Date début</label>
+                  <input type="text" id="stats-start-date" placeholder="JJ/MM/AAAA" class="input-field h-10 w-40 text-sm" />
+                </div>
+                <div class="flex flex-col text-sm">
+                  <label class="text-xs text-neutral-gray-600 mb-1">Date fin</label>
+                  <input type="text" id="stats-end-date" placeholder="JJ/MM/AAAA" class="input-field h-10 w-40 text-sm" />
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="stats-last-7" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">7j</button>
+                <button id="stats-last-30" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">30j</button>
+                <button id="stats-last-90" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">90j</button>
+                <button id="apply-stats-range" class="inline-flex items-center justify-center h-10 w-36 text-sm btn-secondary box-border leading-none py-2 px-3">Appliquer</button>
+                <button id="stats-reset" class="inline-flex items-center justify-center h-10 w-36 text-sm btn-outline box-border leading-none py-2 px-3">Réinitialiser</button>
+              </div>
             </div>
           </div>
 
@@ -44,62 +71,76 @@ export class MayorDashboard {
             ${this.renderSkeletonCards(4)}
           </div>
 
-          <!-- Main Grid -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- AI Suggestions -->
-            <div class="lg:col-span-2">
-              <div class="bg-white rounded-lg shadow-sm p-6">
-                <h2 class="text-xl font-semibold text-dark-gray mb-4">🤖 ${t('mayor.aiSuggestions')}</h2>
-                <div id="aiSuggestionsContainer"></div>
+          <!-- Centered More Analytics Button (same color as Appliquer) -->
+          <div class="mb-6 flex justify-center">
+            <button id="more-analytics-btn" onclick="window.router.navigateTo('/mayor/analytics')" class="btn-secondary h-12 w-56 inline-flex items-center justify-center text-base whitespace-nowrap">
+              ${t('mayor.moreAnalytic') || 'Plus de statistiques'}
+            </button>
+          </div>
+
+          <!-- Main Grid: Recent Reports (left) + AI Suggestions (right) + Sidebar -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Recent Reports (left) -->
+              <div>
+                <div class="bg-white rounded-lg shadow-sm p-6 h-80 flex flex-col">
+                  <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-dark-gray">${t('mayor.recentReports')}</h2>
+                    <div class="flex items-center gap-3">
+                      <select id="recent-department-filter" class="input-field text-sm w-1/2 h-10 text-center">
+                        <option value="">${t('mayor.allDepartments') || 'All departments'}</option>
+                        <option value="parks_green_spaces">${t('departments.parks_green_spaces')}</option>
+                        <option value="urban_planning">${t('departments.urban_planning')}</option>
+                        <option value="sanitation_health">${t('departments.sanitation_health')}</option>
+                        <option value="shared_services">${t('departments.shared_services')}</option>
+                      </select>
+                      <div id="recent-quick-range" class="flex items-center gap-2">
+                        <button id="recent-last-7" class="inline-flex items-center justify-center h-10 px-3 text-sm btn-outline">7j</button>
+                        <button id="recent-last-30" class="inline-flex items-center justify-center h-10 px-3 text-sm btn-outline">30j</button>
+                        <button id="recent-last-90" class="inline-flex items-center justify-center h-10 px-3 text-sm btn-outline">90j</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="recentReportsContainer" class="flex-1 overflow-auto"></div>
+                </div>
               </div>
 
-              <!-- Recent Reports -->
-              <div class="bg-white rounded-lg shadow-sm p-6 mt-6">
-                <div class="flex justify-between items-center mb-4">
-                  <h2 class="text-xl font-semibold text-dark-gray">${t('mayor.recentReports')}</h2>
-                  <button onclick="window.router.navigateTo('/mayor/reports')" class="text-primary-blue hover:underline">
-                    ${t('common.viewAll')} →
-                  </button>
+              <!-- AI Suggestions (right) -->
+              <div>
+                <div class="bg-white rounded-lg shadow-sm p-6 h-80 flex flex-col">
+                  <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('mayor.dataDrivenRecommendations') || 'Recommandations prioritaires'}</h2>
+                  <div id="aiSuggestionsContainer" class="flex-1 overflow-auto"></div>
                 </div>
-                <div id="recentReportsContainer"></div>
               </div>
             </div>
 
-            <!-- Sidebar -->
-            <div class="space-y-6">
-              <!-- Budget Overview -->
+            <!-- Sidebar widgets below -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
               <div class="bg-white rounded-lg shadow-sm p-6">
-                <h3 class="font-semibold text-dark-gray mb-4">💰 ${t('mayor.budget')}</h3>
-                <div id="budgetContainer"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <div class="text-left">
+                      <h3 class="font-semibold text-dark-gray">💰 ${t('mayor.budget')}</h3>
+                    </div>
+                    <div class="text-right">
+                      <button id="manage-budget-btn" class="btn-secondary h-10 px-4 text-sm font-semibold" style="min-width:140px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" onclick="window.router.navigateTo('/mayor/budget')">${t('mayor.manageBudgetTitle') || t('mayor.manageBudget') || 'Manage budget'}</button>
+                    </div>
+                  </div>
+                  <div id="budgetContainer"></div>
+                  <div id="budgetAlertsContainer" class="mt-3"></div>
               </div>
 
-              <!-- Quick Actions -->
               <div class="bg-white rounded-lg shadow-sm p-6">
-                <h3 class="font-semibold text-dark-gray mb-4">${t('mayor.quickActions')}</h3>
-                <div class="space-y-2">
-                  <button onclick="window.router.navigateTo('/mayor/reports')" class="w-full btn-secondary text-left">
-                    📊 ${t('mayor.viewReports')}
-                  </button>
-                  
-                  <button onclick="window.router.navigateTo('/mayor/departments')" class="w-full btn-secondary text-left">
-                    🏢 ${t('mayor.manageDepartments')}
-                  </button>
-                  <button onclick="window.router.navigateTo('/mayor/resources')" class="w-full btn-secondary text-left">
-                    🚛 ${t('mayor.manageResources')}
-                  </button>
-                  <button onclick="window.router.navigateTo('/mayor/analytics')" class="w-full btn-secondary text-left">
-                    📈 ${t('mayor.analytics')}
-                  </button>
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="font-semibold text-dark-gray">🚛 ${t('mayor.quickActions')}</h3>
+                  <button id="update-resources-btn" class="btn-secondary h-14 w-36 px-3 text-sm font-semibold leading-tight text-center flex items-center justify-center">${t('mayor.updateResources') || 'Update resources'}</button>
                 </div>
+                <div id="quickResourcesContainer" class="max-h-36 overflow-auto mt-2 space-y-2"></div>
               </div>
 
-              <!-- Pending Approvals -->
               <div class="bg-white rounded-lg shadow-sm p-6">
                 <h3 class="font-semibold text-dark-gray mb-4">⏳ ${t('mayor.pendingApprovals')}</h3>
                 <div id="approvalsContainer"></div>
               </div>
             </div>
-          </div>
         </div>
       </div>
       <!-- Create Official Modal -->
@@ -159,16 +200,84 @@ export class MayorDashboard {
     }
 
     // Load data
+    // Initialize stats controls and load initial data
+    this.initStatsControls();
     await Promise.all([
       this.loadStats(),
       this.loadRecentReports(),
       this.loadAISuggestions(),
       this.loadBudget(),
-      this.loadPendingApprovals()
+      this.loadPendingApprovals(),
+      this.loadQuickResources()
     ]);
 
     // Attach create official handlers
     this.attachCreateOfficialHandlers();
+
+    // recent 'view all' removed because dashboard lists incidents directly
+
+    // Attach handlers for recent filters (quick-range buttons + department select)
+    this.attachRecentFiltersHandlers();
+    // Attach handlers for quick resources area
+    this.attachQuickResourcesHandlers();
+  }
+
+  async loadQuickResources() {
+    try {
+      // ask for available resources; backend may accept a param like available=true
+      const resp = await apiService.mayor.getResources({ available: true, per_page: 50 });
+      const resources = resp.data?.resources || resp.resources || resp || [];
+      this.renderQuickResources(resources);
+    } catch (err) {
+      console.error('Failed to load quick resources:', err);
+      // fallback empty
+      this.renderQuickResources([]);
+    }
+  }
+
+  renderQuickResources(resources) {
+    const t = i18next.t.bind(i18next);
+    const container = document.getElementById('quickResourcesContainer');
+    if (!container) return;
+
+    if (!resources || resources.length === 0) {
+      container.innerHTML = `<p class="text-neutral-gray-500 text-sm text-center py-4">${t('common.noResources') || 'No available resources'}</p>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="space-y-2">
+        ${resources.map(r => `
+          <div class="flex items-center justify-between p-2 border rounded bg-white">
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-dark-gray truncate">${this.getLocalizedName(r)}</p>
+              <p class="text-xs text-neutral-gray-500">${r.department || ''}</p>
+            </div>
+            <div class="flex items-center gap-3 ml-3">
+              <span class="text-sm font-medium ${r.available > 0 ? 'text-green-600' : 'text-red-600'}">${r.available || 0}/${r.total || 0}</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  getLocalizedName(item) {
+    if (!item) return '';
+    const langFull = i18next.language || '';
+    const lang = (langFull || '').split('-')[0];
+    // prefer explicit lang field, then fallbacks
+    return item[`name_${lang}`] || item.name_fr || item.name_en || item.name_ar || item.name || item.title || item.key || item.id || '';
+  }
+
+  attachQuickResourcesHandlers() {
+    const container = document.getElementById('quickResourcesContainer');
+    const updateBtn = document.getElementById('update-resources-btn');
+
+    if (!container) return;
+    if (updateBtn) {
+      updateBtn.addEventListener('click', () => window.router.navigateTo('/mayor/resources'));
+    }
   }
 
   attachCreateOfficialHandlers() {
@@ -266,9 +375,99 @@ export class MayorDashboard {
     });
   }
 
-  async loadStats() {
+  initStatsControls() {
+    const startInput = document.getElementById('stats-start-date');
+    const endInput = document.getElementById('stats-end-date');
+    const applyBtn = document.getElementById('apply-stats-range');
+    const last7Btn = document.getElementById('stats-last-7');
+    const last30Btn = document.getElementById('stats-last-30');
+    const last90Btn = document.getElementById('stats-last-90');
+    const resetBtn = document.getElementById('stats-reset');
+
+    // Helpers for French DD/MM/YYYY display
+    const formatFrench = (iso) => {
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        const dd = String(d.getDate()).padStart(2,'0');
+        const mm = String(d.getMonth()+1).padStart(2,'0');
+        const yyyy = d.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      } catch (e) { return ''; }
+    };
+    const parseFrenchToIso = (s) => {
+      if (!s || typeof s !== 'string') return null;
+      const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return null;
+      const dd = m[1], mm = m[2], yyyy = m[3];
+      const iso = `${yyyy}-${mm}-${dd}`;
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return null;
+      return iso;
+    };
+
+    // Set defaults: last 7 days (display as DD/MM/YYYY)
+    const now = new Date();
+    const prior = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    startInput.value = formatFrench(prior.toISOString().slice(0,10));
+    endInput.value = formatFrench(now.toISOString().slice(0,10));
+
+    // Initialize flatpickr with French format
     try {
-      const response = await apiService.mayor.getStats();
+      const lang = (i18next.language || '').startsWith('fr') ? 'fr' : undefined;
+      if (startInput) flatpickr(startInput, { dateFormat: 'd/m/Y', defaultDate: startInput.value, locale: lang });
+      if (endInput) flatpickr(endInput, { dateFormat: 'd/m/Y', defaultDate: endInput.value, locale: lang });
+    } catch (e) {
+      console.warn('flatpickr init failed for mayor dashboard', e);
+    }
+
+    applyBtn?.addEventListener('click', async () => {
+      const s = parseFrenchToIso(startInput.value);
+      const e = parseFrenchToIso(endInput.value);
+      if (!s || !e) {
+        showToast('Veuillez sélectionner une plage de dates au format JJ/MM/AAAA', 'error');
+        return;
+      }
+      await this.loadStats({ start_date: s, end_date: e });
+    });
+
+    last7Btn?.addEventListener('click', async () => {
+      const now = new Date();
+      const prior = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      startInput.value = formatFrench(prior.toISOString().slice(0,10));
+      endInput.value = formatFrench(now.toISOString().slice(0,10));
+      await this.loadStats({ start_date: parseFrenchToIso(startInput.value), end_date: parseFrenchToIso(endInput.value) });
+    });
+
+    last30Btn?.addEventListener('click', async () => {
+      const now = new Date();
+      const prior = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      startInput.value = toISODate(prior);
+      endInput.value = toISODate(now);
+      await this.loadStats({ start_date: startInput.value, end_date: endInput.value });
+    });
+
+    last90Btn?.addEventListener('click', async () => {
+      const now = new Date();
+      const prior = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      startInput.value = toISODate(prior);
+      endInput.value = toISODate(now);
+      await this.loadStats({ start_date: startInput.value, end_date: endInput.value });
+    });
+
+    resetBtn?.addEventListener('click', async () => {
+      // Reset to default last 7 days
+      const now = new Date();
+      const prior = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      startInput.value = toISODate(prior);
+      endInput.value = toISODate(now);
+      await this.loadStats({ start_date: startInput.value, end_date: endInput.value });
+    });
+  }
+
+  async loadStats(params = {}) {
+    try {
+      const response = await apiService.mayor.getStats(params);
       this.stats = response.stats;
       this.renderStats();
     } catch (error) {
@@ -284,7 +483,7 @@ export class MayorDashboard {
     const stats = [
       { label: t('mayor.totalReports'), value: this.stats.total_reports || 0, icon: '📋', color: 'blue' },
       { label: t('mayor.activeIncidents'), value: this.stats.active_incidents || 0, icon: '🚨', color: 'orange' },
-      { label: t('mayor.resolvedThisMonth'), value: this.stats.resolved_this_month || 0, icon: '✓', color: 'green' },
+      { label: t('mayor.resolvedThisMonth') || 'Résolus', value: this.stats.resolved_count || 0, icon: '✓', color: 'green' },
       { label: t('mayor.avgResolutionTime'), value: `${this.stats.avg_resolution_hours || 0}h`, icon: '⏱', color: 'purple' }
     ];
 
@@ -299,43 +498,162 @@ export class MayorDashboard {
     `).join('');
   }
 
-  async loadRecentReports() {
+  async loadRecentReports(params = {}) {
     try {
-      const response = await apiService.mayor.getRecentReports({ limit: 5 });
+      const defaultParams = { per_page: 100, page: 1 };
+      const merged = Object.assign({}, defaultParams, params);
+      console.log('MayorDashboard: loading recent reports with', merged);
+      const response = await apiService.mayor.getRecentReports(merged);
       this.recentReports = response.reports || [];
+      console.log('MayorDashboard: received', (response.reports || []).length, 'reports');
       this.renderRecentReports();
+      // Re-attach handlers in case DOM was updated elsewhere
+      this.attachRecentFiltersHandlers();
+      if (this._recentTriggeredByQuickRange) {
+        try {
+          const n = (response.reports || []).length;
+          showToast(n === 0 ? 'Aucun rapport' : `${n} rapports chargés`, 'info');
+        } catch (e) {}
+        this._recentTriggeredByQuickRange = false;
+      }
     } catch (error) {
       console.error('Failed to load recent reports:', error);
     }
   }
 
+  attachRecentFiltersHandlers() {
+    console.log('MayorDashboard: attachRecentFiltersHandlers invoked');
+    const tryAttach = () => {
+      try {
+        const quickRangeContainer = document.getElementById('recent-quick-range');
+        const recentDept = document.getElementById('recent-department-filter');
+
+        if (quickRangeContainer && !quickRangeContainer.__mayorAttached) {
+          quickRangeContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const id = btn.id;
+            console.log('MayorDashboard: quick-range clicked', id);
+            if (id === 'recent-last-7') return this.applyRecentRange(7);
+            if (id === 'recent-last-30') return this.applyRecentRange(30);
+            if (id === 'recent-last-90') return this.applyRecentRange(90);
+          });
+          quickRangeContainer.__mayorAttached = true;
+          console.log('MayorDashboard: attached quick-range handler');
+        }
+
+        if (recentDept && !recentDept.__mayorDeptAttached) {
+          recentDept.addEventListener('change', (e) => {
+            console.debug('MayorDashboard: department select changed', recentDept.value);
+            return this.applyRecentRange(7);
+          });
+          recentDept.__mayorDeptAttached = true;
+          console.log('MayorDashboard: attached department select handler');
+        }
+
+        // Return true if either element was found/attached
+        return !!(quickRangeContainer || recentDept);
+      } catch (err) {
+        console.error('Failed to attach recent filters handlers', err);
+        return false;
+      }
+    };
+
+    // Try immediately, otherwise poll briefly for DOM elements
+    if (tryAttach()) return;
+
+    let attempts = 0;
+    const interval = setInterval(() => {
+      attempts += 1;
+      const attached = tryAttach();
+      if (attached || attempts >= 20) {
+        clearInterval(interval);
+        if (!attached) {
+          // Final fallback: document-level listener (property-guarded)
+          if (!document.__mayorQuickRangeAttached) {
+            document.addEventListener('click', (e) => {
+              const btn = e.target.closest('button');
+              if (!btn) return;
+              const id = btn.id;
+              if (id === 'recent-last-7' || id === 'recent-last-30' || id === 'recent-last-90') {
+                      console.log('MayorDashboard: fallback quick-range clicked', id);
+                if (id === 'recent-last-7') return this.applyRecentRange(7);
+                if (id === 'recent-last-30') return this.applyRecentRange(30);
+                if (id === 'recent-last-90') return this.applyRecentRange(90);
+              }
+            });
+            document.__mayorQuickRangeAttached = true;
+            console.log('MayorDashboard: attached fallback quick-range handler');
+          }
+        }
+      }
+    }, 250);
+  }
+
+  async applyRecentRange(days) {
+    try {
+      const recentDept = document.getElementById('recent-department-filter');
+      const toISODate = (d) => d.toISOString().slice(0, 10);
+      const now = new Date();
+      const prior = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+      const params = { start_date: toISODate(prior), end_date: toISODate(now), per_page: 100 };
+      const deptVal = recentDept?.value;
+      if (deptVal) params.department_key = deptVal;
+      console.log('MayorDashboard: applyRecentRange', days, params);
+      this._recentTriggeredByQuickRange = true;
+      await this.loadRecentReports(params);
+    } catch (err) {
+      console.error('applyRecentRange failed', err);
+    }
+  }
+
   renderRecentReports() {
+    const t = i18next.t.bind(i18next);
     const container = document.getElementById('recentReportsContainer');
     if (!container) return;
 
     if (this.recentReports.length === 0) {
-      container.innerHTML = '<p class="text-neutral-gray-500 text-center py-4">Aucun rapport récent</p>';
+      container.innerHTML = '<p class="text-neutral-gray-500 text-center py-4">Aucun rapport</p>';
       return;
+    }
+
+    // Ensure most-recent first
+    try {
+      this.recentReports.sort((a, b) => {
+        const da = new Date(a.created_at || a.updated_at || a.id || 0).getTime();
+        const db = new Date(b.created_at || b.updated_at || b.id || 0).getTime();
+        return db - da;
+      });
+    } catch (e) {
+      // ignore sort errors
     }
 
     const items = this.recentReports.map(report => {
       const badge = StatusBadge(report.status) || '';
       const title = report.title || '';
       const desc = report.description || '';
-      const muni = report.municipality_name || 'N/A';
+      const muni = report.municipality_name;
       const date = formatDate(report.created_at);
       const colorClass = this.getSeverityColorClass(report.severity);
+      const caseId = report.case_id || report.id;
+      const boostedExists = Boolean(
+        report.is_boosted ||
+        (Array.isArray(report.status_history) && report.status_history.some(s => s.action === 'priority_boosted')) ||
+        (report.manual_priority_boost && Number(report.manual_priority_boost) > 0)
+      );
 
       return (
-        '<div class="border-l-4 border-' + colorClass + ' pl-4 py-2 hover:bg-gray-50 cursor-pointer" ' +
-        'onclick="window.router.navigateTo(\'/mayor/reports/' + report.id + '\')">' +
-          '<div class="flex justify-between items-start mb-1">' +
+        '<div class="border-l-4 border-' + colorClass + ' pl-4 py-2 hover:bg-gray-50 cursor-pointer rounded" data-report-card data-case-id="' + caseId + '">' +
+            '<div class="flex justify-between items-start mb-1">' +
             '<h4 class="font-medium text-dark-gray break-words">' + title + '</h4>' +
-            badge +
+            '<div class="flex items-center gap-2">' +
+              badge +
+              (boostedExists ? ('<span class="text-xs px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">' + (t('mayor.boostedByMayor') || 'Boosted by mayor') + '</span>') : ('<button data-case-id="' + caseId + '" class="boost-priority-btn text-xs btn-outline px-2 py-1">' + (t('mayor.boostPriority') || 'Boost') + '</button>')) +
+            '</div>' +
           '</div>' +
           '<p class="text-sm text-neutral-gray-600 mb-1 whitespace-normal break-words">' + desc + '</p>' +
-          '<div class="flex gap-3 text-xs text-neutral-gray-500">' +
-            '<span class="text-neutral-gray-500">' + muni + '</span>' +
+            '<div class="flex gap-3 text-xs text-neutral-gray-500">' +
+            (muni ? ('<span class="text-neutral-gray-500">' + muni + '</span>') : '') +
             '<span class="text-neutral-gray-500">' + date + '</span>' +
           '</div>' +
         '</div>'
@@ -343,6 +661,69 @@ export class MayorDashboard {
     }).join('');
 
     container.innerHTML = '<div class="space-y-3">' + items + '</div>';
+
+    container.querySelectorAll('[data-report-card]').forEach(card => {
+      const caseId = card.getAttribute('data-case-id');
+      card.addEventListener('click', () => {
+        if (caseId) {
+          router.navigate(`/mayor/reports/${caseId}`);
+        }
+      });
+    });
+
+    // Attach boost priority handlers (prevent bubbling to card click)
+    container.querySelectorAll('.boost-priority-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-case-id');
+        if (!id) return;
+        try {
+          btn.disabled = true;
+          showLoading();
+          await apiService.mayor.boostPriority(id, {});
+          showToast(t('mayor.boostPrioritySuccess') || 'Priority boosted', 'success');
+          // Replace the button with a persistent 'Boosted by mayor' label
+          const card = btn.closest('[data-report-card]');
+          if (card) {
+            const wrapper = btn.parentElement;
+            if (wrapper) {
+              wrapper.removeChild(btn);
+              const label = document.createElement('span');
+              label.className = 'text-xs px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800';
+              label.textContent = t('mayor.boostedByMayor') || 'Boosted by mayor';
+              wrapper.appendChild(label);
+            }
+          }
+        } catch (err) {
+          console.error('Failed to boost priority', err);
+          // If backend signals already-boosted, show localized message
+          const status = err?.response?.status;
+          if (status === 400) {
+            showToast(t('mayor.boostAlready') || 'Priority has already been boosted', 'error');
+            // If backend signals already-boosted, show localized message and replace button with label
+            try {
+              const card = btn.closest('[data-report-card]');
+              if (card) {
+                const wrapper = btn.parentElement;
+                if (wrapper) {
+                  wrapper.removeChild(btn);
+                  const label = document.createElement('span');
+                  label.className = 'text-xs px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800';
+                  label.textContent = t('mayor.boostedByMayor') || 'Boosted by mayor';
+                  wrapper.appendChild(label);
+                }
+              }
+            } catch (e) {}
+          } else {
+            const msg = err?.response?.data?.message || err.message || t('common.error') || 'Failed to boost priority';
+            showToast(msg, 'error');
+          }
+        } finally {
+          hideLoading();
+          btn.disabled = false;
+        }
+      });
+    });
   }
 
   async loadAISuggestions() {
@@ -412,6 +793,13 @@ export class MayorDashboard {
       const response = await apiService.mayor.getBudget();
       const budget = response.budget;
       this.renderBudget(budget);
+      // fetch analytics alerts
+      try {
+        const analytics = await apiService.mayor.getBudgetAnalytics();
+        this.renderBudgetAlerts(analytics);
+      } catch (e) {
+        console.warn('Failed to load budget analytics:', e);
+      }
     } catch (error) {
       console.error('Failed to load budget:', error);
       // Mock data
@@ -420,36 +808,90 @@ export class MayorDashboard {
         used: 320000,
         remaining: 180000
       });
+      // clear alerts area
+      const alertsEl = document.getElementById('budgetAlertsContainer');
+      if (alertsEl) alertsEl.innerHTML = '';
     }
   }
 
   renderBudget(budget) {
     const container = document.getElementById('budgetContainer');
+    const t = i18next.t.bind(i18next);
     if (!container || !budget) return;
+    const total = Number(budget.total || 0);
+    const used = Number(budget.used || 0);
+    const remaining = Number(budget.remaining || (total - used));
+    const percentage = total > 0 ? Math.round((used / total) * 100) : 0;
 
-    const percentage = Math.round((budget.used / budget.total) * 100);
+    // SVG donut params
+    const radius = 36;
+    const circumference = 2 * Math.PI * radius;
+    const filled = Math.min(Math.max(percentage, 0), 100);
+    const offset = Math.round(circumference * (1 - filled / 100));
 
     container.innerHTML = `
-      <div class="space-y-3">
-        <div>
-          <div class="flex justify-between text-sm mb-1">
-            <span class="text-neutral-gray-600">Budget utilisé</span>
-            <span class="font-medium">${percentage}%</span>
+      <div class="flex items-center gap-4">
+        <div style="width:96px;height:96px;display:flex;align-items:center;justify-content:center;">
+          <svg width="96" height="96" viewBox="0 0 96 96">
+            <defs>
+              <linearGradient id="budgetGrad" x1="0%" x2="100%">
+                <stop offset="0%" stop-color="#3b82f6" />
+                <stop offset="100%" stop-color="#06b6d4" />
+              </linearGradient>
+            </defs>
+            <g transform="translate(48,48)">
+              <circle r="${radius}" fill="none" stroke="#eef2f7" stroke-width="12" />
+              <circle r="${radius}" fill="none" stroke="url(#budgetGrad)" stroke-width="12" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke-linecap="round" transform="rotate(-90)" />
+              <text x="0" y="4" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">${filled}%</text>
+            </g>
+          </svg>
+        </div>
+        <div class="flex-1">
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p class="text-neutral-gray-500">Total</p>
+              <p class="font-semibold text-dark-gray">${this.formatCurrency(total)}</p>
+            </div>
+            <div>
+              <p class="text-neutral-gray-500">Restant</p>
+              <p class="font-semibold text-green-600">${this.formatCurrency(remaining)}</p>
+            </div>
           </div>
-          <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
-            <div class="h-full bg-primary-blue" style="width: ${percentage}%"></div>
+          <div class="mt-3">
+            <h4 class="text-sm font-medium text-dark-gray">${t('mayor.alerts') || 'Alerts'}</h4>
+            <div id="budgetAlertsList" class="mt-2"></div>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <p class="text-neutral-gray-500">Total</p>
-            <p class="font-semibold text-dark-gray">${this.formatCurrency(budget.total)}</p>
+      </div>
+    `;
+  }
+
+  renderBudgetAlerts(analytics) {
+    // Prefer rendering into the inline alerts list if present, otherwise fallback to the sidebar container
+    const inline = document.getElementById('budgetAlertsList');
+    const container = inline || document.getElementById('budgetAlertsContainer');
+    if (!container) return;
+
+    const t = i18next.t.bind(i18next);
+    const alerts = (analytics && analytics.alerts) || [];
+    if (!alerts || alerts.length === 0) {
+      container.innerHTML = `<p class="text-sm text-neutral-gray-500">${t('common.noAlerts') || 'No alerts'}</p>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="space-y-2">
+        ${alerts.map(a => `
+          <div class="p-2 border-l-4 ${a.alert_level === 'critical' || a.level === 'critical' ? 'border-red-500' : a.alert_level === 'warning' || a.level === 'warning' ? 'border-yellow-400' : 'border-gray-300'} bg-white rounded">
+            <div class="flex justify-between items-start">
+              <div>
+                <p class="text-sm font-medium text-dark-gray">${a.department ? a.department : ''}</p>
+                <p class="text-xs text-neutral-gray-600">${a.message || a.type || ''}</p>
+              </div>
+              ${a.projected_date ? `<p class="text-xs text-red-600">${new Date(a.projected_date).toLocaleDateString()}</p>` : ''}
+            </div>
           </div>
-          <div>
-            <p class="text-neutral-gray-500">Restant</p>
-            <p class="font-semibold text-green-600">${this.formatCurrency(budget.remaining)}</p>
-          </div>
-        </div>
+        `).join('')}
       </div>
     `;
   }

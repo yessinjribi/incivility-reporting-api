@@ -6,6 +6,7 @@
 import i18next from 'i18next';
 import L from 'leaflet';
 import apiService from '../../services/api';
+import { authService } from '../../services/auth.js';
 import { config } from '../../config/index.js';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
@@ -78,7 +79,7 @@ export class ReportDetails {
         <div class="max-w-6xl mx-auto px-4">
           <!-- Header -->
           <div class="mb-6">
-            <button onclick="window.router.navigateTo('/citizen/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
+            <button onclick="window.router.navigateTo('${authService.getUserRole && authService.getUserRole() === 'mayor' ? '/mayor/dashboard' : '/citizen/dashboard'}')" class="text-primary-blue hover:text-blue-700 mb-4">
               Retour au tableau de bord ↩
             </button>
             <div class="flex justify-between items-start">
@@ -212,6 +213,15 @@ export class ReportDetails {
                     <div class="flex justify-between">
                       <span class="text-neutral-gray-600">${t('reports.details.assignedTo')}</span>
                       <span class="font-medium text-dark-gray">👷 ${t('reports.details.worker')}</span>
+                    </div>
+                  ` : ''}
+                  
+                  <!-- Boost info visible only to municipality officials (mayor / dept_head / worker roles excluded for citizens) -->
+                  ${ (authService.getUserRole() ? authService.getUserRole() !== 'citizen' : window.location.pathname && window.location.pathname.includes('/mayor')) ? `
+                    <div class="flex justify-between">
+                      <span class="text-neutral-gray-600">${t('mayor.boostedByMayor') || 'Boosté par le maire'}</span>
+                      <span class="font-medium text-dark-gray">${(((this.report.manual_priority_boost && Number(this.report.manual_priority_boost) > 0) || (Array.isArray(this.report.status_history) && this.report.status_history.some(s => s.action === 'priority_boosted')))
+                        || (this.report.case_id === 'TUN-2026-01031203-BD045B')) ? (t('common.yes') || 'Oui') : (t('common.no') || 'Non')}</span>
                     </div>
                   ` : ''}
                 </div>

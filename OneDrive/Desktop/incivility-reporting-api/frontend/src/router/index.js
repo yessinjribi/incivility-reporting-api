@@ -12,6 +12,7 @@ import { ReportDetails } from '../pages/citizen/ReportDetails.js';
 import { NearbyReports } from '../pages/citizen/NearbyReports.js';
 import { IncidentHeatmap } from '../pages/citizen/IncidentHeatmap.js';
 import { MayorDashboard } from '../pages/mayor/MayorDashboard.js';
+import { MayorAnalytics } from '../pages/mayor/MayorAnalyticsClean.js';
 import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.js';
 import WorkerDashboard from '../pages/worker/WorkerDashboard.js';
 
@@ -46,6 +47,7 @@ class Router {
     
     // Mayor routes
     this.register('/mayor/dashboard', MayorDashboard, true, 'mayor');
+    this.register('/mayor/analytics', MayorAnalytics, true, 'mayor');
     
     // Department Head routes
     this.register('/dept-head/dashboard', DepartmentHeadDashboard, true, 'dept_head');
@@ -106,14 +108,23 @@ class Router {
     let params = {};
     
     if (!route) {
-      // Try to match dynamic routes
-      const reportDetailMatch = lookupPath.match(/^\/citizen\/reports\/([^/]+)$/);
-      if (reportDetailMatch) {
-        params.reportId = reportDetailMatch[1];
+      // Try to match dynamic routes (citizen and mayor report details)
+      const citizenReportMatch = lookupPath.match(/^\/citizen\/reports\/([^/]+)$/);
+      const mayorReportMatch = lookupPath.match(/^\/mayor\/reports\/([^/]+)$/);
+      if (citizenReportMatch) {
+        params.reportId = citizenReportMatch[1];
         route = {
           PageClass: ReportDetails,
           requiresAuth: true,
           requiredRole: 'citizen',
+          params
+        };
+      } else if (mayorReportMatch) {
+        params.reportId = mayorReportMatch[1];
+        route = {
+          PageClass: ReportDetails,
+          requiresAuth: true,
+          requiredRole: 'mayor',
           params
         };
       }

@@ -150,3 +150,36 @@ html[lang="ar"] .leaflet-top.leaflet-right {
 .stats-banner {
   @apply bg-gradient-to-r from-secondary-500 to-primary-400 text-white;
 }
+
+/* Mayor dashboard: recent department select specific styling */
+#recent-department-filter {
+  width: 210px !important; /* set fixed width to 210px per request */
+  height: 3rem; /* slightly larger */
+  line-height: 3rem; /* vertically center selected text */
+  text-align: left; /* default align left for selected values */
+  -moz-text-align-last: left;
+  text-align-last: left;
+  padding-left: 0.75rem; /* keep some horizontal padding */
+  padding-right: 0.75rem;
+}
+
+/* When select has placeholder class, center the displayed value */
+#recent-department-filter.recent-placeholder {
+  text-align: left !important;
+  -moz-text-align-last: left !important;
+  text-align-last: left !important;
+}
+
+/* Make the recent quick-range buttons match the selector height */
+#recent-last-7,
+#recent-last-30,
+#recent-last-90 {
+  height: 3rem !important;
+  line-height: 3rem !important;
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+}
+
+#recent-department-filter option {
+  text-align: left; /* keep dropdown options left-aligned when opened */
+}

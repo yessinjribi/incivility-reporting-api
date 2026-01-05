@@ -14,6 +14,18 @@ export const translations = {
         newReport: 'Nouveau signalement',
         logout: 'Déconnexion'
       },
+      // Common labels
+      common: {
+        start: 'Début',
+        end: 'Fin',
+        refresh: 'Actualiser',
+        time: {
+          year: 'Année',
+          quarter: 'Trimestre',
+          month: 'Mois',
+          week: 'Semaine'
+        }
+      },
       
       // Landing page
       landing: {
@@ -164,6 +176,10 @@ export const translations = {
       // Common
       common: {
         loading: 'Chargement...',
+        start: 'Début',
+        end: 'Fin',
+        refresh: 'Actualiser',
+        viewAll: 'Voir tout',
         submit: 'Soumettre',
         cancel: 'Annuler',
         save: 'Enregistrer',
@@ -194,10 +210,29 @@ export const translations = {
           daysAgo: '{{count}} jour',
           daysAgo_plural: '{{count}} jours'
         }
+        ,
+        noAlerts: 'Aucune alerte'
+      },
+      
+      // Analytics / Mayor
+      mayor: {
+        analytics: 'Analytique'
       },
       
       // Reports
       reports: {
+        // department filter labels
+        department: {
+          parks_green_spaces: 'Parcs & Espaces Verts',
+          urban_planning: 'Urbanisme',
+          sanitation_health: 'Assainissement & Santé',
+          shared_services: 'Services partagés'
+        },
+        filters: {
+          status: 'État',
+          department: 'Département',
+          all: 'Tous'
+        },
         photos: 'Photos',
         photos: 'Photos',
         status: {
@@ -205,6 +240,8 @@ export const translations = {
           in_progress: 'En cours',
           received: 'Reçu',
           resolved: 'Résolu',
+          assigned: 'Assigné',
+          archived: 'Archivé',
           rejected: 'Rejeté',
           validated: 'Validé'
         },
@@ -384,8 +421,7 @@ export const translations = {
         distance: 'Distance',
         detectLocation: 'Détecter ma position',
         detectingLocation: 'Détection en cours...',
-        noReports: 'Aucun signalement à proximité',
-        noReportsHint: 'Parfait ! Aucun signalement non validé dans votre zone',
+          noReportsHint: 'Parfait ! Aucun signalement non validé dans votre zone',
         validate: 'Commenter pour confirmer l\'incident',
         popupConfirm: 'Commenter validation',
         errors: {
@@ -451,9 +487,20 @@ export const translations = {
         resolvedThisMonth: 'Résolus ce mois-ci',
         avgResolutionTime: 'Temps moyen de résolution',
         aiSuggestions: 'Suggestions IA',
+        moreAnalytic: 'Plus de statistiques',
+        dataDrivenRecommendations: 'Recommandations prioritaires',
+        allDepartments: 'Tous les départements',
         recentReports: 'Signalements récents',
         budget: 'Budget',
-        quickActions: 'Actions rapides',
+        manageBudget: 'Gérer le budget',
+        manageBudgetTitle: 'Gérer le budget',
+        alerts: 'Alertes',
+        quickActions: 'Ressources disponibles',
+        updateResources: 'Mettre à jour les ressources',
+        boostPriority: 'Booster priorité',
+        boostedByMayor: 'Boosté par le maire',
+        boostPrioritySuccess: 'Priorité augmentée',
+        boostAlready: 'La priorité a déjà été augmentée pour ce signalement',
         viewReports: 'Voir les signalements',
         manageDepartments: 'Gérer les départements',
         manageResources: 'Gérer les ressources',
@@ -461,6 +508,13 @@ export const translations = {
         pendingApprovals: 'Approbations en attente'
       },
       departments: {
+        parks_green_spaces: 'Parcs et espaces verts',
+        urban_planning: 'Urbanisme',
+        sanitation_health: 'Assainissement et santé',
+        shared_services: 'Services partagés'
+      },
+      // singular department keys for pages expecting `department.*`
+      department: {
         parks_green_spaces: 'Parcs et espaces verts',
         urban_planning: 'Urbanisme',
         sanitation_health: 'Assainissement et santé',
@@ -549,9 +603,10 @@ export const translations = {
         hero_title: 'Together for a cleaner, safer, more responsible municipality',
         hero_subtitle: 'Report civic issues. Track actions. Improve your city.',
         hero_description: 'Reporty allows Tunisian citizens to easily report urban issues (waste, roads, lighting, disturbances…) and enables municipalities to act efficiently.',
-        btn_report: 'Report an incident now',
-        btn_signup: 'Create an account',
-        btn_guest: 'Continue as guest',
+           btn_report: 'Report an incident now',
+           noAlerts: 'No alerts',
+           refresh: 'Refresh',
+           btn_guest: 'Continue as guest',
         viewMap: 'View Map',
         
         how_it_works: 'How it works',
@@ -683,6 +738,7 @@ export const translations = {
       
       common: {
         loading: 'Loading...',
+        viewAll: 'View all',
         submit: 'Submit',
         cancel: 'Cancel',
         save: 'Save',
@@ -698,6 +754,7 @@ export const translations = {
         previous: 'Previous',
         yes: 'Yes',
         no: 'No',
+        noAlerts: 'No alerts',
         confirm: 'Confirm',
         error: 'Error',
         success: 'Success',
@@ -722,6 +779,8 @@ export const translations = {
           in_progress: 'In Progress',
           received: 'Received',
           resolved: 'Resolved',
+          assigned: 'Assigned',
+          archived: 'Archived',
           rejected: 'Rejected',
           validated: 'Validated'
         },
@@ -940,9 +999,20 @@ export const translations = {
         resolvedThisMonth: 'Resolved this month',
         avgResolutionTime: 'Avg resolution time',
         aiSuggestions: 'AI Suggestions',
+        dataDrivenRecommendations: 'Priority recommendations',
+        allDepartments: 'All departments',
+        moreAnalytic: 'More analytics',
         recentReports: 'Recent reports',
         budget: 'Budget',
-        quickActions: 'Quick actions',
+        manageBudget: 'Manage budget',
+        manageBudgetTitle: 'Manage Budget',
+        alerts: 'Alerts',
+        quickActions: 'Available resources',
+        updateResources: 'Update resources',
+        boostPriority: 'Boost priority',
+        boostedByMayor: 'Boosted by mayor',
+        boostPrioritySuccess: 'Priority boosted',
+        boostAlready: 'Priority has already been boosted for this report',
         viewReports: 'View reports',
         manageDepartments: 'Manage departments',
         manageResources: 'Manage resources',
@@ -950,6 +1020,13 @@ export const translations = {
         pendingApprovals: 'Pending approvals'
       },
       departments: {
+        parks_green_spaces: 'Parks & Green Spaces',
+        urban_planning: 'Urban Planning',
+        sanitation_health: 'Sanitation & Health',
+        shared_services: 'Shared Services'
+      },
+      // singular department keys for pages expecting `department.*`
+      department: {
         parks_green_spaces: 'Parks & Green Spaces',
         urban_planning: 'Urban Planning',
         sanitation_health: 'Sanitation & Health',
@@ -1172,6 +1249,7 @@ export const translations = {
       
       common: {
         loading: 'جارٍ التحميل...',
+        viewAll: 'عرض الكل',
         submit: 'إرسال',
         cancel: 'إلغاء',
         save: 'حفظ',
@@ -1188,6 +1266,7 @@ export const translations = {
         yes: 'نعم',
         no: 'لا',
         confirm: 'تأكيد',
+        noAlerts: 'لا توجد تنبيهات',
         error: 'خطأ',
         success: 'نجاح',
         warning: 'تحذير',
@@ -1422,9 +1501,20 @@ export const translations = {
         resolvedThisMonth: 'تم الحل هذا الشهر',
         avgResolutionTime: 'متوسط وقت الحل',
         aiSuggestions: 'اقتراحات الذكاء الاصطناعي',
+        moreAnalytic: 'المزيد من التحليلات',
+        dataDrivenRecommendations: 'توصيات ذات أولوية',
+        allDepartments: 'جميع الأقسام',
         recentReports: 'البلاغات الأخيرة',
         budget: 'الميزانية',
-        quickActions: 'إجراءات سريعة',
+        manageBudget: 'إدارة الميزانية',
+        manageBudgetTitle: 'إدارة الميزانية',
+        alerts: 'تنبيهات',
+        quickActions: 'الموارد المتاحة',
+        updateResources: 'تحديث الموارد',
+        boostPriority: 'رفع الأولوية',
+        boostedByMayor: 'تم رفع أولوية البلاغ بواسطة العمدة',
+        boostPrioritySuccess: 'تم رفع مستوى الأولوية',
+        boostAlready: 'تم رفع أولوية هذا البلاغ سابقًا',
         viewReports: 'عرض البلاغات',
         manageDepartments: 'إدارة الأقسام',
         manageResources: 'إدارة الموارد',
