@@ -20,6 +20,7 @@ from models import (
     ResourceRequest, DepartmentBudget, Resource, MunicipalityResourceInventory,
     Category
 )
+from models import DepartmentBudgetTransaction, MunicipalityBudgetTransaction
 from models.enums import ReportStatus, OfficialRole, RequestStatus, DepartmentKey, ResourceRequestType
 
 
@@ -303,18 +304,25 @@ class MayorStats(MethodView):
         # Total reports created within range
         total_reports = base.filter(Report.created_at >= start_dt, Report.created_at <= end_dt).count()
 
-        # Active incidents: status between VALIDATED -> IN_PROGRESS (inclusive)
+        # Active incidents: status is VALIDATED, ASSIGNED, or IN_PROGRESS (current status, not filtered by date)
         active_statuses = [ReportStatus.VALIDATED, ReportStatus.ASSIGNED, ReportStatus.IN_PROGRESS]
-        active_incidents = base.filter(Report.status.in_(active_statuses), Report.created_at >= start_dt, Report.created_at <= end_dt).count()
+        active_incidents = base.filter(Report.status.in_(active_statuses)).count()
 
-        # Resolved within range (by resolved_at)
-        resolved_q = base.filter(Report.status == ReportStatus.RESOLVED, Report.resolved_at.isnot(None), Report.resolved_at >= start_dt, Report.resolved_at <= end_dt)
+        # Resolved incidents: status is RESOLVED or ARCHIVED (resolved_at within range)
+        resolved_statuses = [ReportStatus.RESOLVED, ReportStatus.ARCHIVED]
+        resolved_q = base.filter(
+            Report.status.in_(resolved_statuses),
+            Report.resolved_at.isnot(None),
+            Report.resolved_at >= start_dt,
+            Report.resolved_at <= end_dt
+        )
         resolved_count = resolved_q.count()
 
+        # Average resolution time from created_at to resolved_at for resolved/archived reports
         resolved_reports = resolved_q.all()
         if resolved_reports:
-            resolution_times = [(r.resolved_at - r.created_at).total_seconds() / 3600 for r in resolved_reports]
-            avg_resolution_hours = sum(resolution_times) / len(resolution_times)
+            resolution_times = [(r.resolved_at - r.created_at).total_seconds() / 3600 for r in resolved_reports if r.created_at]
+            avg_resolution_hours = sum(resolution_times) / len(resolution_times) if resolution_times else 0
         else:
             avg_resolution_hours = 0
 
@@ -836,38 +844,166 @@ class MayorBudgetList(MethodView):
         """Get all department budgets for the municipality"""
         official = _require_mayor()
         
-        budgets = DepartmentBudget.query.filter_by(
-            municipality_id=official.work_municipality_id,
-            is_active=True
-        ).all()
+        # Get municipality and overall budget
+        municipality = Municipality.query.get(official.work_municipality_id)
+        if not municipality:
+            abort(404, message="Municipality not found")
+            
+        overall_budget_val = getattr(municipality, 'overall_budget', 0.0) or 0.0
+        print(f"DEBUG: Municipality {municipality.id} has overall_budget: {overall_budget_val}")
         
-        return {
-            "budgets": [
-                {
-                    "id": b.id,
-                    "department": b.department_head.department_key.value if b.department_head else "unknown",
-                    "department_head": b.department_head.full_name if b.department_head else "Unknown",
-                    "fiscal_year": b.fiscal_year,
-                    "allocated": b.allocated_budget,
-                    "spent": b.spent_budget,
-                    "remaining": b.remaining_budget,
-                    "usage_percentage": round(b.budget_usage_percentage, 2),
-                    "alert_status": "critical" if b.budget_usage_percentage > 90 else "warning" if b.budget_usage_percentage > 75 else "normal",
-                    "quarterly": {
-                        "q1": {"allocated": b.q1_allocated, "spent": b.q1_spent},
-                        "q2": {"allocated": b.q2_allocated, "spent": b.q2_spent},
-                        "q3": {"allocated": b.q3_allocated, "spent": b.q3_spent},
-                        "q4": {"allocated": b.q4_allocated, "spent": b.q4_spent}
-                    }
-                }
-                for b in budgets
-            ],
-            "summary": {
-                "total_allocated": sum(b.allocated_budget for b in budgets),
-                "total_spent": sum(b.spent_budget for b in budgets),
-                "total_remaining": sum(b.remaining_budget for b in budgets)
-            }
+        # Get department budgets
+        budgets = []
+        budgets_out = []
+        total_spent = 0.0
+        total_allocated = 0.0
+        
+        try:
+            # Query department budgets by municipality_id
+            budgets = DepartmentBudget.query.filter_by(
+                municipality_id=official.work_municipality_id,
+                fiscal_year=datetime.utcnow().year,
+                is_active=True
+            ).join(DepartmentBudget.department_head).all()
+            
+            print(f"DEBUG GET: Querying department budgets for municipality {official.work_municipality_id}, year {datetime.utcnow().year}")
+            print(f"DEBUG GET: Raw query result count: {len(budgets)}")
+            
+            for budget in budgets:
+                print(f"DEBUG GET: Budget ID {budget.id} - dept_head_id: {budget.department_head_id}, allocated: {budget.allocated_budget}, spent: {budget.spent_budget}")
+                
+                # Get department info from the department head relationship
+                if budget.department_head and budget.department_head.department_key:
+                    dept_key = budget.department_head.department_key.value
+                    dept_head_name = budget.department_head.full_name
+                    
+                    print(f"DEBUG GET: Processing budget for department {dept_key} with head {dept_head_name}")
+                    
+                    budgets_out.append({
+                        "key": dept_key,
+                        "department": dept_key,
+                        "department_head": dept_head_name,
+                        "allocated": budget.allocated_budget or 0,
+                        "spent": budget.spent_budget or 0,
+                        "remaining": (budget.allocated_budget or 0) - (budget.spent_budget or 0),
+                        "usage_percentage": round((budget.spent_budget or 0) / (budget.allocated_budget or 1) * 100, 2) if budget.allocated_budget else 0,
+                        "alert_status": "normal"
+                    })
+                    total_allocated += (budget.allocated_budget or 0)
+                    total_spent += (budget.spent_budget or 0)
+                else:
+                    print(f"DEBUG GET: Budget {budget.id} has no valid department head - skipping")
+                
+            print(f"DEBUG GET: Processed {len(budgets_out)} valid budgets, total_allocated: {total_allocated}, total_spent: {total_spent}")
+        except Exception as e:
+            print(f"Error getting department budgets: {e}")
+            import traceback
+            traceback.print_exc()
+            # Fallback to empty budgets
+            budgets = []
+            budgets_out = []
+            total_spent = 0.0
+            total_allocated = 0.0
+        
+        # total_remaining should be how much budget is left to allocate to departments
+        total_remaining = overall_budget_val - total_allocated
+
+        try:
+            last_tx = MunicipalityBudgetTransaction.query.filter_by(municipality_id=official.work_municipality_id).order_by(MunicipalityBudgetTransaction.created_at.desc()).first()
+            last_updated_ts = last_tx.created_at.isoformat() if last_tx else None
+        except Exception as e:
+            print(f"Error getting last transaction: {e}")
+            last_updated_ts = None
+        
+        result = {
+            "budgets": budgets_out,
+            "total_budget": overall_budget_val,
+            "total_allocated": total_allocated,
+            "total_budget_last_updated": last_updated_ts
         }
+        
+        print(f"DEBUG: Returning result with overall_budget: {overall_budget_val}, total_allocated: {total_allocated}")
+        return result
+
+
+@blp.route('/budget/overall')
+class MayorBudgetOverall(MethodView):
+    """Increment or set municipality overall budget"""
+
+    @jwt_required()
+    def post(self):
+        """Increment the municipality overall budget.
+
+        Request body: { "amount": 5000 }
+        """
+        official = _require_mayor()
+        data = request.get_json() or {}
+        try:
+            amount = float(data.get('amount', 0))
+        except Exception:
+            abort(400, message="Invalid amount")
+
+        if amount == 0:
+            abort(400, message="amount must be non-zero")
+
+        municipality = Municipality.query.get(official.work_municipality_id)
+        if not municipality:
+            abort(404, message="Municipality not found")
+
+        # initialize if attribute absent
+        current = getattr(municipality, 'overall_budget', 0.0) or 0.0
+        municipality.overall_budget = current + amount
+        municipality.updated_at = datetime.utcnow() if hasattr(municipality, 'updated_at') else None
+        
+        try:
+            db.session.add(municipality)
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            abort(500, message=f"Failed to update municipality budget: {str(e)}")
+
+        # record overall budget transaction
+        try:
+            mtx = MunicipalityBudgetTransaction(
+                municipality_id=municipality.id,
+                amount=amount,
+                created_by_id=official.id,
+                note='Increment via mayor overall endpoint'
+            )
+            db.session.add(mtx)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+
+        # Recompute summary - use fresh session
+        try:
+            budgets = DepartmentBudget.query.filter_by(
+                municipality_id=official.work_municipality_id,
+                is_active=True
+            ).all()
+            total_spent = sum(b.spent_budget for b in budgets)
+            total_allocated = sum(b.allocated_budget for b in budgets)
+        except Exception as e:
+            # Handle case where DepartmentBudget table doesn't exist or has schema issues
+            print(f"Warning: Unable to query department budgets: {e}")
+            db.session.rollback()  # Ensure clean session state
+            budgets = []
+            total_spent = 0.0
+            total_allocated = 0.0
+
+        # include last transaction timestamp for UI
+        try:
+            last_tx = MunicipalityBudgetTransaction.query.filter_by(municipality_id=municipality.id).order_by(MunicipalityBudgetTransaction.created_at.desc()).first()
+            last_updated_ts = last_tx.created_at.isoformat() if last_tx else None
+        except Exception:
+            db.session.rollback()
+            last_updated_ts = None
+
+        return {
+            "total_budget": municipality.overall_budget,
+            "total_allocated": total_allocated,
+            "total_budget_last_updated": last_updated_ts
+        }, 200
 
 
 @blp.route('/budget/analytics')
@@ -926,6 +1062,149 @@ class MayorBudgetAnalytics(MethodView):
         }
 
 
+@blp.route('/budget/history')
+class MayorBudgetHistory(MethodView):
+    """Get budget operation history"""
+    
+    @jwt_required()
+    def get(self):
+        """Get history of all budget operations"""
+        official = _require_mayor()
+        
+        history = []
+        
+        # Get municipality budget transactions
+        try:
+            muni_txs = MunicipalityBudgetTransaction.query.filter_by(
+                municipality_id=official.work_municipality_id
+            ).order_by(MunicipalityBudgetTransaction.created_at.desc()).limit(50).all()
+            
+            for tx in muni_txs:
+                history.append({
+                    'id': tx.id,
+                    'type': 'municipality_budget',
+                    'amount': tx.amount,
+                    'created_at': tx.created_at.isoformat(),
+                    'note': tx.note,
+                    'created_by': tx.created_by.full_name if tx.created_by else None
+                })
+        except Exception as e:
+            print(f"Error getting municipality transactions: {e}")
+        
+        # Get department budget transactions
+        try:
+            dept_txs = DepartmentBudgetTransaction.query.filter_by(
+                municipality_id=official.work_municipality_id
+            ).order_by(DepartmentBudgetTransaction.created_at.desc()).limit(50).all()
+            
+            for tx in dept_txs:
+                dept_name = 'Unknown Department'
+                if tx.department_budget and tx.department_budget.department_head:
+                    dept_name = tx.department_budget.department_head.department_key.value
+
+                # Classify the transaction: positive amounts are allocations, negative may be incident spend or manual spend
+                tx_type = 'department_allocation' if (tx.amount or 0) > 0 else 'department_spent'
+                if tx.note and 'Incident' in tx.note:
+                    tx_type = 'incident_spent'
+
+                history.append({
+                    'id': f"dept_{tx.id}",
+                    'type': tx_type,
+                    'amount': tx.amount,
+                    'department': dept_name,
+                    'department_name': dept_name,
+                    'created_at': tx.created_at.isoformat(),
+                    'note': tx.note,
+                    'created_by': tx.created_by.full_name if tx.created_by else None
+                })
+        except Exception as e:
+            print(f"Error getting department transactions: {e}")
+        
+        # Sort all history by date descending
+        history.sort(key=lambda x: x['created_at'], reverse=True)
+        
+        return history[:50]  # Return latest 50 operations
+
+
+@blp.route('/budget/analytics/timeseries')
+class MayorBudgetTimeseries(MethodView):
+    """Return monthly timeseries for remaining budget (approximation using quarterly spent splits)"""
+
+    @jwt_required()
+    def get(self):
+        """Query params: start=YYYY-MM-DD, end=YYYY-MM-DD, department=dept_key
+
+        Returns: { labels: [...], data: [...] } where data is remaining budget for each month
+        """
+        official = _require_mayor()
+        start_str = request.args.get('start')
+        end_str = request.args.get('end')
+        dept = request.args.get('department')
+
+        now = datetime.utcnow()
+        try:
+            if start_str:
+                start_dt = datetime.fromisoformat(start_str)
+            else:
+                start_dt = now - timedelta(days=365)
+            if end_str:
+                end_dt = datetime.fromisoformat(end_str)
+            else:
+                end_dt = now
+        except Exception:
+            abort(400, message="Invalid date format; use YYYY-MM-DD")
+
+        # normalize to first of month
+        start_dt = start_dt.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        end_dt = end_dt.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+        # Build month list
+        months = []
+        cur = start_dt
+        while cur <= end_dt:
+            months.append(cur)
+            # next month
+            year = cur.year + (cur.month // 12)
+            month = (cur.month % 12) + 1
+            cur = cur.replace(year=year, month=month)
+
+        # Load budgets for the current fiscal year(s) available
+        budgets = DepartmentBudget.query.filter_by(
+            municipality_id=official.work_municipality_id,
+            is_active=True
+        ).all()
+
+        # Optionally filter by department
+        if dept:
+            budgets = [b for b in budgets if (b.department_head and getattr(b.department_head, 'department_key', None) and getattr(b.department_head.department_key, 'value', None) == dept) or str(getattr(b, 'department', '')) == dept]
+
+        # For each month approximate spent by splitting quarterly spent across 3 months
+        monthly_spent = []
+        for m in months:
+            mon = m.month
+            # determine quarter index
+            q = (mon - 1) // 3 + 1
+            q_field = f"q{q}_spent"
+            month_spent_total = 0.0
+            for b in budgets:
+                q_spent = getattr(b, q_field, 0) or 0
+                month_spent_total += (q_spent / 3.0)
+            monthly_spent.append(month_spent_total)
+
+        # cumulative spent and remaining
+        cumulative = 0.0
+        municipality = Municipality.query.get(official.work_municipality_id)
+        overall = getattr(municipality, 'overall_budget', None) or 0.0
+        labels = [m.strftime('%b %Y') for m in months]
+        data = []
+        for ms in monthly_spent:
+            cumulative += ms
+            remaining = (overall or 0.0) - cumulative
+            data.append(round(remaining, 2))
+
+        return { 'labels': labels, 'data': data }
+
+
 @blp.route('/budget/departments/<string:dept_key>')
 class MayorBudgetUpdate(MethodView):
     """Update budget for a department"""
@@ -950,36 +1229,45 @@ class MayorBudgetUpdate(MethodView):
         if not data or 'allocated_budget' not in data:
             abort(400, message="allocated_budget is required")
         
+        # Try to interpret dept_key as enum, but allow plain strings so we can allocate even if no head exists
         try:
             dept_enum = DepartmentKey(dept_key)
-        except ValueError:
-            abort(400, message=f"Invalid department key: {dept_key}")
-        
-        # Find department head for this department
-        dept_head = MunicipalityOfficial.query.filter_by(
-            work_municipality_id=official.work_municipality_id,
-            department_key=dept_enum,
-            role=OfficialRole.DEPT_HEAD
-        ).first()
-        
-        if not dept_head:
-            abort(404, message=f"No department head found for {dept_key}")
-        
+        except Exception:
+            dept_enum = None
+
+        # Find department head for this department (may be None)
+        dept_head = None
+        if dept_enum is not None:
+            dept_head = MunicipalityOfficial.query.filter_by(
+                work_municipality_id=official.work_municipality_id,
+                department_key=dept_enum,
+                role=OfficialRole.DEPT_HEAD
+            ).first()
+
         # Get or create budget for current fiscal year
         current_year = datetime.utcnow().year
-        budget = DepartmentBudget.query.filter_by(
-            municipality_id=official.work_municipality_id,
-            department_head_id=dept_head.id,
-            fiscal_year=current_year
-        ).first()
-        
+        if dept_head:
+            budget = DepartmentBudget.query.filter_by(
+                municipality_id=official.work_municipality_id,
+                department_head_id=dept_head.id,
+                fiscal_year=current_year
+            ).first()
+        else:
+            # try to find by department_key column if present, fallback to no-head lookup
+            budget = DepartmentBudget.query.filter_by(
+                municipality_id=official.work_municipality_id,
+                fiscal_year=current_year,
+                department_key=dept_key
+            ).first()
+
         if not budget:
             budget = DepartmentBudget(
                 municipality_id=official.work_municipality_id,
-                department_head_id=dept_head.id,
+                department_head_id=(dept_head.id if dept_head else None),
                 fiscal_year=current_year,
                 allocated_budget=0,
-                spent_budget=0
+                spent_budget=0,
+                department_key=dept_key
             )
             db.session.add(budget)
         
@@ -999,6 +1287,147 @@ class MayorBudgetUpdate(MethodView):
             "department": dept_key,
             "allocated_budget": budget.allocated_budget,
             "remaining_budget": budget.remaining_budget
+        }, 200
+
+
+
+@blp.route('/budget/departments/<string:dept_key>/increment')
+class MayorBudgetIncrement(MethodView):
+    """Increment (add/subtract) allocated budget for a department"""
+
+    @jwt_required()
+    def post(self, dept_key):
+        """Increment the department allocated budget.
+
+        Request body: { "amount": 5000 }
+        """
+        official = _require_mayor()
+        data = request.get_json() or {}
+        try:
+            amount = float(data.get('amount', 0))
+        except Exception:
+            abort(400, message="Invalid amount")
+
+        if amount == 0:
+            abort(400, message="amount must be non-zero")
+
+        try:
+            dept_enum = DepartmentKey(dept_key)
+        except ValueError:
+            abort(400, message=f"Invalid department key: {dept_key}")
+
+        # Find department head for this department (optional)
+        dept_head = MunicipalityOfficial.query.filter_by(
+            work_municipality_id=official.work_municipality_id,
+            department_key=dept_enum,
+            role=OfficialRole.DEPT_HEAD
+        ).first()
+
+        # Allow department budget creation even without a department head
+        # if not dept_head:
+        #     abort(404, message=f"No department head found for {dept_key}")
+
+        # Get or create budget for current fiscal year - use department_head_id for existing schema
+        current_year = datetime.utcnow().year
+        budget = DepartmentBudget.query.filter_by(
+            municipality_id=official.work_municipality_id,
+            department_head_id=(dept_head.id if dept_head else None),
+            fiscal_year=current_year,
+            is_active=True
+        ).first()
+        
+        print(f"DEBUG: Looking for department budget - municipality: {official.work_municipality_id}, dept_head_id: {dept_head.id if dept_head else None}, dept_key: {dept_key}, year: {current_year}")
+
+        if not budget:
+            if not dept_head:
+                abort(400, message=f"No department head found for {dept_key} - cannot create budget")
+            print(f"DEBUG: Creating new department budget for {dept_key} with department_head_id: {dept_head.id}")
+            budget = DepartmentBudget(
+                municipality_id=official.work_municipality_id,
+                department_head_id=dept_head.id,
+                fiscal_year=current_year,
+                allocated_budget=0,
+                spent_budget=0,
+                is_active=True
+            )
+            db.session.add(budget)
+            print(f"DEBUG: Added new department budget to session for {dept_key}")
+        else:
+            print(f"DEBUG: Found existing department budget: {budget.id} with allocated: {budget.allocated_budget}")
+
+        # compute total allocated and spent by all departments
+        all_budgets = DepartmentBudget.query.filter_by(municipality_id=official.work_municipality_id, is_active=True).all()
+        total_allocated = sum((b.allocated_budget or 0) for b in all_budgets) 
+        total_spent = sum((b.spent_budget or 0) for b in all_budgets)
+
+        # Get municipality overall budget for validation
+        municipality = Municipality.query.get(official.work_municipality_id)
+        overall_budget = getattr(municipality, 'overall_budget', None) or 0.0
+
+        # if increasing, ensure we don't exceed available budget (overall_budget - total_allocated)
+        if amount > 0:
+            available = overall_budget - total_allocated
+            if amount > available:
+                abort(400, message=f"Insufficient budget. Available: {available}, Requested: {amount}")
+
+        # Apply increment, ensure not allowing allocated < spent
+        new_allocated = (budget.allocated_budget or 0) + amount
+        if new_allocated < (budget.spent_budget or 0):
+            abort(400, message="Resulting allocated budget cannot be less than already spent amount")
+
+        budget.allocated_budget = new_allocated
+        budget.updated_at = datetime.utcnow()
+        print(f"DEBUG: Set budget.allocated_budget to {new_allocated} for department {dept_key}")
+        
+        # Commit the budget changes first
+        try:
+            db.session.commit()
+            print(f"DEBUG: Successfully committed department budget - ID: {budget.id}, allocated: {budget.allocated_budget}")
+        except Exception as e:
+            db.session.rollback()
+            print(f"ERROR: Failed to commit department budget: {e}")
+            abort(500, message="Failed to save department budget")
+        
+        # Verify the record exists after commit
+        verify_budget = DepartmentBudget.query.filter_by(
+            municipality_id=official.work_municipality_id,
+            department_head_id=dept_head.id if dept_head else None,
+            fiscal_year=current_year,
+            is_active=True
+        ).first()
+        print(f"DEBUG: Verification - Found budget ID: {verify_budget.id if verify_budget else 'NOT FOUND'} with allocated: {verify_budget.allocated_budget if verify_budget else 'N/A'}")
+
+        # record transaction for history
+        try:
+            tx = DepartmentBudgetTransaction(
+                department_budget_id=budget.id,
+                municipality_id=official.work_municipality_id,
+                amount=amount,
+                created_by_id=official.id,
+                note=f"Increment via mayor endpoint"
+            )
+            db.session.add(tx)
+            db.session.commit()
+        except Exception:
+            # do not block success for history logging; log silently
+            db.session.rollback()
+
+        # Recompute municipality summary
+        budgets = DepartmentBudget.query.filter_by(
+            municipality_id=official.work_municipality_id,
+            is_active=True
+        ).all()
+        total_allocated = sum(b.allocated_budget for b in budgets)
+        total_spent = sum(b.spent_budget for b in budgets)
+
+        return {
+            "department": dept_key,
+            "allocated_budget": budget.allocated_budget,
+            "remaining_budget": (budget.allocated_budget or 0) - (budget.spent_budget or 0),
+            "summary": {
+                "total_budget": overall_budget,
+                "total_allocated": total_allocated
+            }
         }, 200
 
 
@@ -1138,24 +1567,45 @@ class MayorResourcesList(MethodView):
         
         all_resources = query.all()
         
-        # Get municipality inventories
-        inventories = {inv.resource_id: inv for inv in MunicipalityResourceInventory.query.filter_by(
+        # Get municipality inventories (map by resource_id)
+        inventories_query = MunicipalityResourceInventory.query.filter_by(
             municipality_id=official.work_municipality_id
-        ).all()}
+        ).all()
+        inventories = {inv.resource_id: inv for inv in inventories_query}
+
+        # Ensure every resource has an inventory record for this municipality (defaults to 0)
+        new_invs = []
+        for resource in all_resources:
+            if resource.id not in inventories:
+                inv = MunicipalityResourceInventory(
+                    municipality_id=official.work_municipality_id,
+                    resource_id=resource.id,
+                    quantity_on_hand=0,
+                    quantity_allocated=0,
+                    quantity_available=0,
+                    is_available=True
+                )
+                db.session.add(inv)
+                new_invs.append(inv)
+                inventories[resource.id] = inv
+
+        if new_invs:
+            # Persist newly-created zeroed inventory records
+            db.session.commit()
         
         # Build response with all resources
         resource_list = []
         for resource in all_resources:
             inv = inventories.get(resource.id)
-            
-            # Default to 0 if no inventory record exists
-            qty_on_hand = inv.quantity_on_hand if inv else 0
-            qty_allocated = inv.quantity_allocated if inv else 0
-            qty_available = inv.quantity_available if inv else 0
-            is_available = inv.is_available if inv else True
-            
+
+            # Inventory should now exist (we create missing rows above)
+            qty_on_hand = inv.quantity_on_hand
+            qty_allocated = inv.quantity_allocated
+            qty_available = inv.quantity_available
+            is_available = inv.is_available
+
             resource_list.append({
-                "id": inv.id if inv else None,
+                "id": inv.id,
                 "resource_id": resource.id,
                 "name": resource.name,
                 "name_fr": resource.name_fr,
@@ -1265,18 +1715,31 @@ class MayorResourceDetails(MethodView):
             municipality_id=official.work_municipality_id,
             resource_id=resource_id
         ).first()
-        
+
+        # If no inventory exists yet for this municipality/resource, create a zeroed record
         if not inventory:
-            abort(404, message="Resource not found in municipality inventory")
-        
+            inventory = MunicipalityResourceInventory(
+                municipality_id=official.work_municipality_id,
+                resource_id=resource_id,
+                quantity_on_hand=0,
+                quantity_allocated=0,
+                quantity_available=0,
+                is_available=True,
+                last_updated_by=official.id
+            )
+            db.session.add(inventory)
+            # ensure inventory has an id/created row for subsequent updates
+            db.session.flush()
+
         # Update quantities
-        new_quantity = data['quantity_on_hand']
+        new_quantity = int(data['quantity_on_hand'])
         inventory.quantity_on_hand = new_quantity
-        inventory.quantity_available = new_quantity - inventory.quantity_allocated
+        # Recompute available (never negative)
+        inventory.quantity_available = max(0, new_quantity - (inventory.quantity_allocated or 0))
         inventory.notes = data.get('notes', inventory.notes)
         inventory.last_updated_by = official.id
         inventory.updated_at = datetime.utcnow()
-        
+
         db.session.commit()
         
         return {
@@ -1528,16 +1991,26 @@ class MayorApproveRequest(MethodView):
                 budget.updated_at = datetime.utcnow()
         
         elif req.request_type == ResourceRequestType.RESOURCE:
-            # Add resources to inventory (if approved)
+            # Consume resources from inventory when approving resource requests
             if req.resource_id and req.requested_quantity:
                 inventory = MunicipalityResourceInventory.query.filter_by(
                     municipality_id=official.work_municipality_id,
                     resource_id=req.resource_id
                 ).first()
-                
+
                 if inventory:
-                    inventory.quantity_on_hand += req.requested_quantity
-                    inventory.quantity_available += req.requested_quantity
+                    # Ensure numeric values
+                    if inventory.quantity_on_hand is None:
+                        inventory.quantity_on_hand = 0
+                    if inventory.quantity_available is None:
+                        inventory.quantity_available = 0
+
+                    # Reject approval if not enough on-hand inventory
+                    if inventory.quantity_on_hand < req.requested_quantity:
+                        abort(400, message="Insufficient inventory to approve request")
+
+                    inventory.quantity_on_hand = max(0, inventory.quantity_on_hand - req.requested_quantity)
+                    inventory.quantity_available = max(0, inventory.quantity_available - req.requested_quantity)
                     inventory.updated_at = datetime.utcnow()
         
         db.session.commit()

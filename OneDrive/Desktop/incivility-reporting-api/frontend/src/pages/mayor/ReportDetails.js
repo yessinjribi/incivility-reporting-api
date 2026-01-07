@@ -1,0 +1,495 @@
+import i18next from 'i18next';
+import L from 'leaflet';
+import apiService from '../../services/api';
+import { authService } from '../../services/auth.js';
+import { config } from '../../config/index.js';
+import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
+import { formatDate, getRelativeTime, getDaysHours } from '../../utils/dateFormatter';
+import { showToast } from '../../utils/toast';
+import { showLoading, hideLoading } from '../../utils/loading';
+
+const t = i18next.t.bind(i18next);
+
+function isBoosted(report) {
+  if (!report) return false;
+  if (report.is_boosted) return true;
+  if (report.manual_priority_boost && Number(report.manual_priority_boost) > 0) return true;
+  if (report.boosted_by_mayor) return true;
+  if (report.manual_boost) return true;
+  // check various history/timeline/status arrays for boost actions
+  const hist = report.status_history || report.history || report.timeline || [];
+  if (Array.isArray(hist) && hist.some(h => {
+    const ty = (h.type || h.event || h.action || h.name || '').toString().toLowerCase();
+    return ty.includes('boost') || ty.includes('priority_boost') || ty.includes('priorityboost');
+  })) return true;
+  return false;
+}
+
+export class MayorReportDetails {
+  constructor(caseId) {
+    this.caseId = caseId;
+    this.report = null;
+    this.map = null;
+    this.categoriesMap = {};
+  }
+
+  async render() {
+    const t = i18next.t.bind(i18next);
+    if (!this.report) {
+      return `
+        <div class="min-h-screen bg-light-gray flex items-center justify-center">
+          <div class="spinner"></div>
+        </div>
+      `;
+    }
+
+    const categoryName = this.report.category?.name || this.report.category_name || this.report.category || '';
+    const priorityDisplay = this.report.priority_score != null ? Number(this.report.priority_score).toFixed(1) : (this.report.priority != null ? String(this.report.priority) : 'N/A');
+
+    let statusLabel = '';
+    try {
+      if (i18next.exists && i18next.exists(`reports.status.${this.report.status}`)) {
+        statusLabel = i18next.t(`reports.status.${this.report.status}`);
+      } else if (this.report.status === 'received') {
+        statusLabel = 'Reçu';
+      } else {
+        statusLabel = this.report.status || '';
+      }
+    } catch (e) { statusLabel = this.report.status || ''; }
+
+    const municipalityName = this.report.municipality?.name || this.report.municipality_name || this.report.municipality || this.report.municipality_display || '';
+    const governorateName = this.report.municipality?.governorate || this.report.governorate_name || this.report.governorate || this.report.municipality_governorate || '';
+
+    return `
+      <div class="min-h-screen bg-light-gray py-8">
+        <div class="max-w-6xl mx-auto px-4">
+          <!-- Header -->
+          <div class="mb-6">
+            <button onclick="window.router.navigateTo('/mayor/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
+              ← Retour au tableau de bord
+            </button>
+            <div class="flex justify-between items-start">
+              <div>
+                <h1 class="text-3xl font-bold text-dark-gray">Informations du signalement</h1>
+                <p class="text-neutral-gray-600 mt-2">
+                  ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Main Content -->
+            <div class="lg:col-span-2 space-y-6">
+              <!-- Description Card -->
+              <div class="card">
+                <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.description')}</h2>
+                <div class="text-neutral-gray-700 whitespace-pre-wrap max-h-60 overflow-auto break-words py-1">${this.report.description || ''}</div>
+              </div>
+
+              <!-- Photos Card -->
+              ${this.report.photos && this.report.photos.length > 0 ? `
+                <div class="card">
+                  <h2 class="text-xl font-semibold text-dark-gray mb-4">
+                    ${t('reports.details.photos')} (${this.report.photos.length})
+                  </h2>
+                  <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    ${this.report.photos.map((photo, index) => {
+                      const photoSrc = (this.photoSrcs && this.photoSrcs[index]) || (typeof photo === 'string' ? (photo.startsWith('http') ? photo : `${config.apiBaseUrl.replace(/\/api\/v1$/, '')}${photo}`) : (photo.url || ''));
+                      return `
+                      <div class="cursor-pointer" onclick="window.openPhotoLightbox(${index})">
+                        <div class="rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
+                          <img src="${photoSrc}" alt="Photo ${index + 1}" class="w-full h-40 md:h-48 object-cover" />
+                        </div>
+                        <p class="text-center text-sm text-neutral-gray-600 mt-2">Photo ${index + 1}</p>
+                      </div>
+                    `}).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Location Card -->
+              <div class="card">
+                <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.location')}</h2>
+                <div id="reportMap" class="w-full h-80 rounded-lg"></div>
+                <p class="text-sm text-neutral-gray-600 mt-2">📍 ${this.report.location?.latitude ? this.report.location.latitude.toFixed(6) : ''}, ${this.report.location?.longitude ? this.report.location.longitude.toFixed(6) : ''}</p>
+              </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="space-y-6">
+              <!-- Report Info Card -->
+              <div class="card">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="font-semibold text-dark-gray">Informations du signalement</h3>
+                </div>
+                <div class="space-y-3 text-sm">
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">N° de signalement</span>
+                    <span class="font-medium text-dark-gray">${this.report.case_id}</span>
+                  </div>
+                  ${governorateName ? `
+                    <div class="flex justify-between">
+                      <span class="text-neutral-gray-600">Gouvernorat</span>
+                      <span class="font-medium text-dark-gray">${governorateName}</span>
+                    </div>
+                  ` : ''}
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">Municipalité</span>
+                    <span class="font-medium text-dark-gray">${municipalityName}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">Catégorie</span>
+                    <span class="font-medium text-dark-gray">${categoryName}</span>
+                  </div>
+                  ${(() => {
+                    const deptKey = this.report.department_key || this.report.department || '';
+                    const deptName = deptKey ? (t(`departments.${deptKey}`) || deptKey) : 'N/A';
+                    return `
+                      <div class="flex justify-between">
+                        <span class="text-neutral-gray-600">Département</span>
+                        <span class="font-medium text-dark-gray">${deptName}</span>
+                      </div>
+                    `;
+                  })()}
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">Priorité</span>
+                    <span class="font-medium text-dark-gray">${priorityDisplay}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">État</span>
+                    <span class="font-medium text-dark-gray">${statusLabel}</span>
+                  </div>
+                  ${(() => {
+                    const at = this.report.assigned_to;
+                    const assignedName = (at && (at.full_name || at.name || at.display_name || at.first_name && at.last_name && `${at.first_name} ${at.last_name}`)) || this.report.assigned_to_name || (typeof at === 'string' ? at : '');
+                    const showAssigned = (at || this.report.assigned_to_name) && ['assigned','in_progress'].includes((this.report.status || '').toString());
+                    return `
+                      <div class="flex justify-between">
+                        <span class="text-neutral-gray-600">${t('reports.details.assignedTo') || 'Agent assigné'}</span>
+                        <span class="font-medium text-dark-gray">${showAssigned ? (assignedName || (t('deptHead.assignedToWorker') || 'Assigné')) : (t('deptHead.na') || 'N/A')}</span>
+                      </div>
+                    `;
+                  })()}
+
+                  <div class="flex justify-between">
+                    <span class="text-neutral-gray-600">${t('mayor.boostedByMayor') || 'Boosté par le maire'}</span>
+                    ${(() => {
+                      const boosted = isBoosted(this.report);
+                      return `<span class="font-medium text-dark-gray">${boosted ? (t('common.yes') || 'Oui') : (t('common.no') || 'Non')}</span>`;
+                    })()}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Actions Card (Mayor can boost priority and allocate resources) -->
+              ${(() => {
+                const canBoost = !isBoosted(this.report) && ['pending','validated','assigned','in_progress'].includes(this.report.status);
+                const canAllocate = ['validated','assigned','in_progress'].includes((this.report.status || '').toString());
+                const hasAllocated = Boolean(this.report.resources_allocated || this.report.allocated || (this.report.resources && this.report.resources.length) || (this.report.allocations && this.report.allocations.length));
+                
+                if (!canBoost && !canAllocate) return '';
+                
+                return `
+                  <div class="card">
+                    <div class="flex items-center justify-between mb-4">
+                      <h3 class="font-semibold text-dark-gray">${t('common.actions') || 'Actions'}</h3>
+                    </div>
+                    <div class="space-y-2">
+                      ${canBoost ? `
+                        <button id="mayor-boost-priority-btn" type="button" class="btn-secondary h-10 text-sm inline-flex items-center justify-center w-full">
+                          ${t('mayor.boostPriority') || 'Augmenter la priorité'}
+                        </button>
+                      ` : ''}
+                      ${canAllocate && !hasAllocated ? `
+                        <button id="mayor-allocate-resources-btn" type="button" class="btn-primary h-10 text-sm inline-flex items-center justify-center w-full">
+                          ${t('mayor.allocateResources') || 'Allouer ressources'}
+                        </button>
+                      ` : ''}
+                      ${hasAllocated ? `
+                        <div class="inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium bg-green-100 text-green-800 w-full justify-center">
+                          ${t('mayor.resourcesAllocated') || 'Ressources allouées'}
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              })()}
+
+              <!-- Timeline Card -->
+              <div class="card">
+                <h3 class="font-semibold text-dark-gray mb-4">${t('reports.details.timeline')}</h3>
+                <div class="space-y-4">
+                  ${this.renderTimeline()}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderTimeline() {
+    const t = i18next.t.bind(i18next);
+    const events = [];
+    
+    // Always build base timeline from report timestamps
+    if (this.report.created_at) {
+      events.push({ icon: '📝', label: t('reports.timeline.created'), time: this.report.created_at, order: 1 });
+    }
+    
+    if (this.report.validated_count > 0 && this.report.created_at) {
+      events.push({ icon: '✓', label: t('reports.timeline.validated'), time: this.report.created_at, order: 2 });
+    }
+    
+    if (this.report.assigned_at) {
+      const workerNames = (this.report.assigned_workers && this.report.assigned_workers.map(w => w.name).join(', ')) || this.report.assigned_to_name || '';
+      events.push({ icon: '👷', label: t('reports.timeline.assigned') + (workerNames ? ` · ${workerNames}` : ''), time: this.report.assigned_at, order: 3 });
+    }
+    
+    if (this.report.status === 'in_progress' && this.report.updated_at) {
+      events.push({ icon: '🔄', label: t('reports.timeline.inProgress'), time: this.report.updated_at, order: 4 });
+    }
+    
+    if (this.report.resolved_at) {
+      events.push({ icon: '✅', label: t('reports.timeline.resolved'), time: this.report.resolved_at, order: 5 });
+    }
+    
+    if (this.report.archived_at) {
+      events.push({ icon: '🗄️', label: t('reports.timeline.archived') || 'Archivé', time: this.report.archived_at, order: 6 });
+    }
+    
+    // Add additional events from status_history (like boosts, manual changes)
+    const candidates = [];
+    if (Array.isArray(this.report.timeline)) candidates.push(...this.report.timeline);
+    if (Array.isArray(this.report.history)) candidates.push(...this.report.history);
+    if (Array.isArray(this.report.status_history)) candidates.push(...this.report.status_history);
+    if (Array.isArray(this.report.statusHistory)) candidates.push(...this.report.statusHistory);
+    if (Array.isArray(this.report.events)) candidates.push(...this.report.events);
+    if (Array.isArray(this.report.updates)) candidates.push(...this.report.updates);
+    
+    if (candidates.length > 0) {
+      // Add special events from status_history (like boosts)
+      candidates.forEach(item => {
+        const time = item.timestamp || item.time || item.created_at || item.at || item.date || item.ts || item.createdAt || item.created;
+        if (!time) return;
+        
+        const type = (item.type || item.event || item.name || item.action || '').toString().toLowerCase();
+        const actor = item.actor || item.user || item.by || item.actor_name || item.requested_by_name || item.official_name || '';
+        let actorText = actor ? ` · ${actor}` : '';
+        
+        // Only add special events that aren't already in the base timeline
+        if (type === 'priority_boosted' || type === 'boosted') {
+          events.push({ 
+            icon: '⬆️', 
+            label: (t('mayor.boostedByMayor') || 'Boosté par le maire') + actorText, 
+            time: time, 
+            order: 3.5 // Between assigned and in_progress
+          });
+        }
+      });
+    }
+    
+    // Sort by time and remove duplicates
+    const sortedEvents = events
+      .filter(e => e.time)
+      .sort((a, b) => {
+        const timeCompare = new Date(a.time) - new Date(b.time);
+        return timeCompare !== 0 ? timeCompare : (a.order || 0) - (b.order || 0);
+      });
+
+    return sortedEvents.map(event => {
+      const abs = formatDate(event.time, 'short');
+      const dh = getDaysHours(event.time);
+      const composite = dh ? `${abs} · ${dh}` : abs;
+      return `
+        <div class="flex gap-3">
+          <div class="text-2xl">${event.icon}</div>
+          <div class="flex-1">
+            <p class="font-medium text-dark-gray">${event.label}</p>
+            <p class="text-xs text-neutral-gray-600">${composite}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async init() {
+    showLoading();
+    try {
+      // Debug: check if token exists before request
+      const token = authService.getAccessToken();
+      if (!token) {
+        console.warn('No authorization token found; request will likely fail with 401');
+      } else {
+        console.log('Token present, making request to mayor report detail endpoint');
+      }
+      
+      const response = await apiService.mayor.getReportDetails(this.caseId);
+      const data = response?.data ?? response;
+      this.report = data.original_report ?? data.report ?? data;
+
+      // Normalize photos
+      const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '');
+      this.photoSrcs = (this.report.photos || []).map(p => {
+        let src = (typeof p === 'string') ? p : (p.url || '');
+        if (src && !src.startsWith('http')) src = `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
+        return src;
+      });
+
+      // categories mapping (best-effort)
+      try {
+        const catRes = await apiService.categories.getAll();
+        const catPayload = catRes?.data ?? catRes;
+        const categories = Array.isArray(catPayload) ? catPayload : (catPayload?.categories || []);
+        const locale = (i18next.language || 'fr').split('-')[0];
+        categories.forEach(c => {
+          const nameKey = `name_${locale}`;
+          const displayName = c[nameKey] || c.name_fr || c.name_en || c.name_ar || c.title || c.key || c.id;
+          if (c.key) this.categoriesMap[c.key] = displayName;
+          if (c.id) this.categoriesMap[c.id] = displayName;
+        });
+      } catch (e) { console.warn('Failed to load categories for mapping', e); }
+
+      const app = document.getElementById('app');
+      app.innerHTML = await this.render();
+
+      // Add event listeners
+      const boostBtn = document.getElementById('mayor-boost-priority-btn');
+      if (boostBtn) {
+        boostBtn.addEventListener('click', () => this.handleBoostPriority());
+      }
+      
+      const allocateBtn = document.getElementById('mayor-allocate-resources-btn');
+      if (allocateBtn) {
+        allocateBtn.addEventListener('click', () => this.handleAllocateResources());
+      }
+
+      // init map
+      this.initMap();
+      
+      // listen for updates from other tabs/components and reload details
+      window.addEventListener('storage', (e) => {
+        if (!e || !e.key) return;
+        if (e.key === 'reports_updated' || e.key === 'incidents_updated') {
+          console.log('Detected reports/incidents update, reloading report details');
+          try { this.loadReportDetails(); } catch (err) { console.warn('reload failed', err); }
+        }
+      });
+    } catch (err) {
+      console.error('Failed to load mayor report details', err);
+      const errMsg = err?.response?.status === 401 ? 'Session expired, please log in again' : (err?.response?.data?.message || i18next.t('reports.details.errors.loadFailed'));
+      showToast(errMsg, 'error');
+      if (err?.response?.status === 401) {
+        setTimeout(() => window.location.href = '/auth/login', 2000);
+      } else {
+        setTimeout(() => history.back(), 1500);
+      }
+    } finally { hideLoading(); }
+  }
+
+  initMap() {
+    setTimeout(() => {
+      const mapContainer = document.getElementById('reportMap');
+      if (!mapContainer || !this.report || !this.report.location) return;
+      
+      const lat = this.report.location.latitude;
+      const lng = this.report.location.longitude;
+      
+      // Check if coordinates are valid
+      if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
+        console.warn('Invalid coordinates, hiding map');
+        mapContainer.style.display = 'none';
+        return;
+      }
+      
+      this.map = L.map('reportMap').setView([lat, lng], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(this.map);
+      L.marker([lat, lng]).addTo(this.map);
+    }, 50);
+  }
+
+  async loadReportDetails() {
+    try {
+      const response = await apiService.mayor.getReportDetails(this.caseId);
+      const data = response?.data ?? response;
+      this.report = data.original_report ?? data.report ?? data;
+
+      // Re-render the page with updated data
+      const app = document.getElementById('app');
+      app.innerHTML = await this.render();
+
+      // Re-add event listeners
+      const boostBtn = document.getElementById('mayor-boost-priority-btn');
+      if (boostBtn) {
+        boostBtn.addEventListener('click', () => this.handleBoostPriority());
+      }
+      
+      const allocateBtn = document.getElementById('mayor-allocate-resources-btn');
+      if (allocateBtn) {
+        allocateBtn.addEventListener('click', () => this.handleAllocateResources());
+      }
+
+      // Re-init map
+      this.initMap();
+    } catch (error) {
+      console.error('Failed to reload report details:', error);
+      showToast('Erreur lors du rechargement des détails', 'error');
+    }
+  }
+
+  async handleBoostPriority() {
+    try {
+      showLoading();
+      await apiService.mayor.boostPriority(this.caseId, {});
+      showToast(t('mayor.boostPrioritySuccess') || 'Priorité augmentée avec succès', 'success');
+      
+      // Reload report details to show updated status
+      await this.loadReportDetails();
+      
+    } catch (error) {
+      console.error('Failed to boost priority:', error);
+      const status = error?.response?.status;
+      if (status === 400) {
+        showToast(t('mayor.boostAlready') || 'La priorité a déjà été augmentée', 'error');
+      } else {
+        const msg = error?.response?.data?.message || error.message || t('common.error') || 'Échec de l\'augmentation de la priorité';
+        showToast(msg, 'error');
+      }
+    } finally {
+      hideLoading();
+    }
+  }
+  
+  async handleAllocateResources() {
+    try {
+      showLoading();
+      const payload = { case_id: this.caseId, use_defaults: true };
+      const resp = await apiService.mayor.allocateResources(payload);
+      const errors = resp.data?.errors || resp.errors || [];
+      
+      if (errors && errors.length > 0) {
+        // Show allocation errors
+        let errorMsg = 'Erreurs d\'allocation:\n';
+        errors.forEach(e => {
+          const name = e.resource_name || e.resource_id || 'Ressource';
+          errorMsg += `${name}: ${e.error || 'Erreur'}\n`;
+        });
+        showToast(errorMsg, 'error');
+      } else {
+        showToast(t('mayor.allocateSuccess') || 'Ressources allouées avec succès', 'success');
+        // Reload report details to show updated status
+        await this.loadReportDetails();
+      }
+    } catch (error) {
+      console.error('Failed to allocate resources:', error);
+      const msg = error?.response?.data?.message || error.message || t('common.error') || 'Échec de l\'allocation des ressources';
+      showToast(msg, 'error');
+    } finally {
+      hideLoading();
+    }
+  }
+}
+
+export default MayorReportDetails;

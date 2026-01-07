@@ -163,25 +163,33 @@ export const apiService = {
     getBudget: async () => {
       const resp = await api.get('/mayors/budget');
       const data = resp.data || resp;
-      const summary = data.summary || {};
+      // Return clean structure directly from backend
       return {
-        budget: {
-          total: summary.total_allocated || summary.total || 0,
-          used: summary.total_spent || summary.used || 0,
-          remaining: summary.total_remaining || summary.remaining || 0,
-          raw: summary
-        },
-        budgets: data.budgets || [],
-        summary: summary
+        total_budget: data.total_budget || 0,
+        total_allocated: data.total_allocated || 0,
+        total_budget_last_updated: data.total_budget_last_updated,
+        budgets: data.budgets || []
       };
     },
+    incrementOverallBudget: (amount) => api.post('/mayors/budget/overall', { amount }),
     getBudgetAnalytics: async () => {
       const resp = await api.get('/mayors/budget/analytics');
       const data = resp.data || resp;
       return data;
     },
+    getBudgetHistory: async () => {
+      const resp = await api.get('/mayors/budget/history');
+      const data = resp.data || resp;
+      return data;
+    },
+    getBudgetTimeseries: async (params = {}) => {
+      const resp = await api.get('/mayors/budget/analytics/timeseries', { params });
+      const data = resp.data || resp;
+      return data;
+    },
     boostPriority: (reportId, data) => api.post(`/mayors/reports/${reportId}/boost-priority`, data),
     updateDepartmentBudget: (deptKey, data) => api.put(`/mayors/budget/departments/${deptKey}`, data),
+    incrementDepartmentBudget: (deptKey, amount) => api.post(`/mayors/budget/departments/${deptKey}/increment`, { amount }),
     getDepartmentBudgetAlerts: (deptKey) => api.get(`/mayors/budget/departments/${deptKey}/alerts`),
     getPendingApprovals: async () => {
       const resp = await api.get('/mayors/requests', { params: { status: 'pending' } });
@@ -193,6 +201,8 @@ export const apiService = {
     getReports: (params) => api.get('/mayors/reports', { params }),
     getReportDetails: (reportId) => api.get(`/mayors/reports/${reportId}`),
     getResources: (params) => api.get('/mayors/resources', { params }),
+    updateResource: (resourceId, data) => api.put(`/mayors/resources/${resourceId}`, data),
+    allocateResources: (data) => api.post('/mayors/resources/allocate', data),
     getRequests: (params) => api.get('/mayors/requests', { params }),
     approveRequest: (requestId, data) => api.post(`/mayors/requests/${requestId}/approve`, data),
     denyRequest: (requestId, data) => api.post(`/mayors/requests/${requestId}/deny`, data)
@@ -200,14 +210,54 @@ export const apiService = {
 
   // Department Head endpoints
   deptHead: {
-    getStats: () => api.get('/dept-heads/stats'),
-    getIncidents: (params) => api.get('/dept-heads/incidents', { params }),
+    getStats: async (params = {}) => {
+      const resp = await api.get('/dept-heads/stats', { params });
+      const data = resp.data || resp;
+      return {
+        stats: {
+          total_reports: data.stats?.total_reports || 0,
+          active_incidents: data.stats?.active_incidents || 0,
+          resolved_count: data.stats?.resolved_count || 0,
+          avg_resolution_hours: data.stats?.avg_resolution_hours || 0
+        },
+        raw: data
+      };
+    },
+    getIncidents: async (params = {}) => {
+      const resp = await api.get('/dept-heads/incidents', { params });
+      const data = resp.data || resp;
+      return { incidents: data.incidents || [], count: data.count || 0 };
+    },
     getIncidentDetails: (caseId) => api.get(`/dept-heads/incidents/${caseId}`),
     assignIncident: (caseId, data) => api.post(`/dept-heads/incidents/${caseId}/assign`, data),
-    getWorkers: () => api.get('/dept-heads/workers'),
-    getResources: () => api.get('/dept-heads/resources'),
+    updateIncidentStatus: (caseId, data) => api.patch(`/dept-heads/incidents/${caseId}/status`, data),
+    getAvailableWorkers: () => api.get('/dept-heads/workers'),
+    assignWorkerToIncident: (caseId, data) => api.post(`/dept-heads/incidents/${caseId}/assign`, data),
+    getWorkers: async () => {
+      const resp = await api.get('/dept-heads/workers');
+      const data = resp.data || resp;
+      return { workers: data.workers || [], count: data.count || 0 };
+    },
+    getResources: async () => {
+      const resp = await api.get('/dept-heads/resources');
+      const data = resp.data || resp;
+      return { resources: data.resources || [], count: data.count || 0 };
+    },
+    getResourceAllocations: async () => {
+      const resp = await api.get('/dept-heads/resource-allocations');
+      const data = resp.data || resp;
+      return { resources: data.resources || [], count: data.count || 0 };
+    },
     getAnalytics: (params) => api.get('/dept-heads/analytics/department', { params }),
-    getResourceRequests: (params) => api.get('/dept-heads/resource-requests', { params })
+    getResourceRequests: async (params = {}) => {
+      const resp = await api.get('/dept-heads/resource-requests', { params });
+      const data = resp.data || resp;
+      return { requests: data.requests || [], count: data.count || 0 };
+    }
+  },
+  // Create resource requests
+  deptHeadCreate: {
+    createResourceRequest: (data) => api.post('/dept-heads/resource-requests', data)
   },
 
   // Worker endpoints

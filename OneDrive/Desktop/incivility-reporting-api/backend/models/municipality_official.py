@@ -73,5 +73,13 @@ class MunicipalityOfficial(db.Model):
         lazy="dynamic"
     )
     
+    # Many-to-many relationship with reports through report_workers
+    assigned_reports = db.relationship(
+        "ReportWorker",
+        foreign_keys="ReportWorker.worker_id",
+        back_populates="worker",
+        cascade="all, delete-orphan"
+    )
+    
     def __repr__(self):
         return f"<MunicipalityOfficial {self.email} - {self.role.value}>"

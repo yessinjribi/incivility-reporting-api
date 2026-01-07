@@ -16,6 +16,10 @@ class Municipality(db.Model):
     governorate_fr = db.Column(db.String(100), nullable=False)
     governorate_en = db.Column(db.String(100), nullable=False)
 
+    # Overall municipality budget (separate from department allocations)
+    # Allow NULL to represent "unset" so code can fall back to summing department allocations
+    overall_budget = db.Column(db.Float, nullable=True)
+    
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     # ✅ Unique per governorate (so Ezzouhour can exist in multiple governorates)

@@ -13,7 +13,10 @@ import { NearbyReports } from '../pages/citizen/NearbyReports.js';
 import { IncidentHeatmap } from '../pages/citizen/IncidentHeatmap.js';
 import { MayorDashboard } from '../pages/mayor/MayorDashboard.js';
 import { MayorAnalytics } from '../pages/mayor/MayorAnalyticsClean.js';
+import { MayorBudget } from '../pages/mayor/Budget.js';
+import MayorReportDetails from '../pages/mayor/ReportDetails.js';
 import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.js';
+import DeptHeadIncidentDetails from '../pages/deptHead/IncidentDetails.js';
 import WorkerDashboard from '../pages/worker/WorkerDashboard.js';
 
 class Router {
@@ -48,6 +51,7 @@ class Router {
     // Mayor routes
     this.register('/mayor/dashboard', MayorDashboard, true, 'mayor');
     this.register('/mayor/analytics', MayorAnalytics, true, 'mayor');
+    this.register('/mayor/budget', MayorBudget, true, 'mayor');
     
     // Department Head routes
     this.register('/dept-head/dashboard', DepartmentHeadDashboard, true, 'dept_head');
@@ -111,6 +115,7 @@ class Router {
       // Try to match dynamic routes (citizen and mayor report details)
       const citizenReportMatch = lookupPath.match(/^\/citizen\/reports\/([^/]+)$/);
       const mayorReportMatch = lookupPath.match(/^\/mayor\/reports\/([^/]+)$/);
+      const deptHeadIncidentMatch = lookupPath.match(/^\/dept-head\/incidents\/([^/]+)$/);
       if (citizenReportMatch) {
         params.reportId = citizenReportMatch[1];
         route = {
@@ -122,9 +127,17 @@ class Router {
       } else if (mayorReportMatch) {
         params.reportId = mayorReportMatch[1];
         route = {
-          PageClass: ReportDetails,
+          PageClass: MayorReportDetails,
           requiresAuth: true,
           requiredRole: 'mayor',
+          params
+        };
+      } else if (deptHeadIncidentMatch) {
+        params.reportId = deptHeadIncidentMatch[1];
+        route = {
+          PageClass: DeptHeadIncidentDetails,
+          requiresAuth: true,
+          requiredRole: ['dept_head', 'mayor'], // Allow both dept heads and mayors
           params
         };
       }
@@ -142,10 +155,14 @@ class Router {
       return;
     }
 
-    // Check role
-    if (route.requiredRole && authService.getUserRole() !== route.requiredRole) {
-      this.navigate('/');
-      return;
+    // Check role (support both single role and array of roles)
+    if (route.requiredRole) {
+      const userRole = authService.getUserRole();
+      const allowedRoles = Array.isArray(route.requiredRole) ? route.requiredRole : [route.requiredRole];
+      if (!allowedRoles.includes(userRole)) {
+        this.navigate('/');
+        return;
+      }
     }
 
     this.renderPage(route);
@@ -154,6 +171,11 @@ class Router {
   renderPage(route) {
     if (this.currentPage && typeof this.currentPage.destroy === 'function') {
       this.currentPage.destroy();
+    }
+
+    // Defensive: ensure we have a valid route object
+    if (!route) {
+      route = this.routes['/'] || { PageClass: LandingPage };
     }
 
     // Handle pages with parameters (like ReportDetails)

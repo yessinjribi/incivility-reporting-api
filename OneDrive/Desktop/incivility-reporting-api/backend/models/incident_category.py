@@ -19,6 +19,9 @@ class IncidentCategoryModel(db.Model):
     # Priority calculation
     base_priority_score = db.Column(db.Integer, default=5)  # 1-10 scale
     
+    # Budget - standard cost to resolve this type of incident
+    standard_resolution_cost = db.Column(db.Float, nullable=True, default=150.0)
+    
     created_at = db.Column(db.DateTime, default=lambda: __import__('datetime').datetime.utcnow())
     
     def __repr__(self):
@@ -34,5 +37,6 @@ class IncidentCategoryModel(db.Model):
             "required_trucks": self.required_trucks,
             "required_equipment": self.required_equipment,
             "required_consumables": self.required_consumables,
-            "base_priority_score": self.base_priority_score
+            "base_priority_score": self.base_priority_score,
+            "standard_resolution_cost": self.standard_resolution_cost
         }

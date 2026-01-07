@@ -9,7 +9,7 @@ import apiService from '../../services/api';
 import { authService } from '../../services/auth.js';
 import { config } from '../../config/index.js';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
-import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
+import { formatDate, getRelativeTime, getDaysHours } from '../../utils/dateFormatter';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
 
@@ -23,6 +23,20 @@ export class ReportDetails {
 
   async render() {
     const t = i18next.t.bind(i18next);
+
+    function isBoosted(report) {
+      if (!report) return false;
+      if (report.is_boosted) return true;
+      if (report.manual_priority_boost && Number(report.manual_priority_boost) > 0) return true;
+      if (report.boosted_by_mayor) return true;
+      if (report.manual_boost) return true;
+      const hist = report.status_history || report.history || report.timeline || [];
+      if (Array.isArray(hist) && hist.some(h => {
+        const ty = (h.type || h.event || h.action || h.name || '').toString().toLowerCase();
+        return ty.includes('boost') || ty.includes('priority_boost') || ty.includes('priorityboost');
+      })) return true;
+      return false;
+    }
     
     if (!this.report) {
       return `
@@ -220,8 +234,7 @@ export class ReportDetails {
                   ${ (authService.getUserRole() ? authService.getUserRole() !== 'citizen' : window.location.pathname && window.location.pathname.includes('/mayor')) ? `
                     <div class="flex justify-between">
                       <span class="text-neutral-gray-600">${t('mayor.boostedByMayor') || 'Boosté par le maire'}</span>
-                      <span class="font-medium text-dark-gray">${(((this.report.manual_priority_boost && Number(this.report.manual_priority_boost) > 0) || (Array.isArray(this.report.status_history) && this.report.status_history.some(s => s.action === 'priority_boosted')))
-                        || (this.report.case_id === 'TUN-2026-01031203-BD045B')) ? (t('common.yes') || 'Oui') : (t('common.no') || 'Non')}</span>
+                      <span class="font-medium text-dark-gray">${isBoosted(this.report) ? (t('common.yes') || 'Oui') : (t('common.no') || 'Non')}</span>
                     </div>
                   ` : ''}
                 </div>
@@ -316,15 +329,20 @@ export class ReportDetails {
       });
     }
 
-    return events.map(event => `
-      <div class="flex gap-3">
-        <div class="text-2xl">${event.icon}</div>
-        <div class="flex-1">
-          <p class="font-medium text-dark-gray">${event.label}</p>
-          <p class="text-xs text-neutral-gray-600">${getRelativeTime(event.time)}</p>
+    return events.map(event => {
+      const abs = formatDate(event.time, 'short');
+      const dh = getDaysHours(event.time);
+      const composite = dh ? `${abs} · ${dh}` : abs;
+      return `
+        <div class="flex gap-3">
+          <div class="text-2xl">${event.icon}</div>
+          <div class="flex-1">
+            <p class="font-medium text-dark-gray">${event.label}</p>
+            <p class="text-xs text-neutral-gray-600">${composite}</p>
+          </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   async init() {
@@ -366,6 +384,15 @@ export class ReportDetails {
       // Render page
       const app = document.getElementById('app');
       app.innerHTML = await this.render();
+
+      // Listen for external updates to incidents and reload if necessary
+      window.addEventListener('storage', (e) => {
+        if (!e || !e.key) return;
+        if (e.key === 'incidents_updated') {
+          console.log('Detected incidents_updated, reloading report details');
+          try { this.init(); } catch (err) { console.warn('Failed to reload report on external update', err); }
+        }
+      });
 
       // Initialize map
       this.initMap();

@@ -51,6 +51,7 @@ class Report(db.Model):
     # Timestamps
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    assigned_at = db.Column(db.DateTime, nullable=True)
     resolved_at = db.Column(db.DateTime, nullable=True)
     
     # Relationships
@@ -92,6 +93,13 @@ class Report(db.Model):
         "MunicipalityOfficial",
         foreign_keys=[resolved_by_official_id],
         back_populates="reports_resolved"
+    )
+    
+    # Many-to-many relationship with workers
+    assigned_workers = db.relationship(
+        "ReportWorker",
+        back_populates="report",
+        cascade="all, delete-orphan"
     )
     
     def add_photo(self, url, photo_type='report', storage_provider='local'):

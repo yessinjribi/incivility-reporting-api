@@ -13,7 +13,7 @@ class DepartmentBudget(db.Model):
     fiscal_year = db.Column(db.Integer, nullable=False)  # e.g., 2025
     
     # Budget allocation
-    allocated_budget = db.Column(db.Float, nullable=False)  # Total allocated by mayor
+    allocated_budget = db.Column(db.Float, nullable=False, default=0.0)  # Total allocated by mayor
     spent_budget = db.Column(db.Float, default=0.0)  # Cumulative spending
     
     # Quarterly breakdown (for tracking)

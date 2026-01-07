@@ -16,6 +16,8 @@ export const translations = {
       },
       // Common labels
       common: {
+        accept: 'Accepter',
+        reject: 'Rejeter',
         start: 'Début',
         end: 'Fin',
         refresh: 'Actualiser',
@@ -176,6 +178,7 @@ export const translations = {
       // Common
       common: {
         loading: 'Chargement...',
+        select: 'Sélectionner',
         start: 'Début',
         end: 'Fin',
         refresh: 'Actualiser',
@@ -208,15 +211,14 @@ export const translations = {
           hoursAgo: '{{count}} heure',
           hoursAgo_plural: '{{count}} heures',
           daysAgo: '{{count}} jour',
-          daysAgo_plural: '{{count}} jours'
+          daysAgo_plural: '{{count}} jours',
+          unit_day: 'jour',
+          unit_day_plural: 'jours',
+          unit_hour: 'heure',
+          unit_hour_plural: 'heures'
         }
         ,
         noAlerts: 'Aucune alerte'
-      },
-      
-      // Analytics / Mayor
-      mayor: {
-        analytics: 'Analytique'
       },
       
       // Reports
@@ -257,6 +259,7 @@ export const translations = {
         morePhotos: 'photos',
         assigned: 'Assigné',
         resolutionNotes: 'Notes de résolution',
+        noDescription: 'Sans description',
         
         create: {
           title: 'Créer un signalement',
@@ -473,8 +476,17 @@ export const translations = {
         }
       },
       
-      // Mayor
+      // Mayor - merged from duplicate sections
       mayor: {
+        setLevel: 'Définir le niveau',
+        assignToIncident: 'Affecter à un incident',
+        quantity: 'Quantité',
+        selectIncident: 'Sélectionner un incident',
+        noValidatedIncidents: 'Aucun incident validé',
+        selectIncidentRequired: 'Veuillez sélectionner un incident validé',
+        setLevelSuccess: 'Niveau de ressource mis à jour',
+        partialAllocate: 'Allocation partielle : certains éléments ont échoué',
+        allocateSuccess: 'Ressources allouées avec succès',
         dashboard: 'Tableau de bord Maire',
         welcome: 'Bienvenue Monsieur/Madame le Maire',
         createOfficial: 'Créer un responsable',
@@ -499,13 +511,54 @@ export const translations = {
         updateResources: 'Mettre à jour les ressources',
         boostPriority: 'Booster priorité',
         boostedByMayor: 'Boosté par le maire',
+        resourcesAllocated: 'Ressources allouées',
+        allocateResources: 'Allouer ressources',
+        resourcesAllocated: 'Ressources allouées',
+        allocateResources: 'Allouer ressources',
         boostPrioritySuccess: 'Priorité augmentée',
         boostAlready: 'La priorité a déjà été augmentée pour ce signalement',
         viewReports: 'Voir les signalements',
         manageDepartments: 'Gérer les départements',
         manageResources: 'Gérer les ressources',
         analytics: 'Analytiques',
-        pendingApprovals: 'Approbations en attente'
+        pendingApprovals: 'Approbations en attente',
+        // Budget section keys
+        budgetSummary: 'Résumé du budget',
+        overallBudget: 'Budget Global',
+        totalAllocated: 'Total alloué',
+        totalSpent: 'Dépensé',
+        totalRemaining: 'Restant',
+        budgetEvolution: 'Évolution du budget',
+        departments: 'Départements',
+        editAllocation: 'Modifier l\'allocation',
+        allocated: 'Alloué',
+        setOverallBudget: 'Définir le budget disponible',
+        distribute: 'Distribuer',
+        allocate: 'Allouer',
+        amountToAdd: 'Montant à ajouter',
+        amountToAddPlaceholder: '0',
+        update: 'Mettre à jour',
+        addToBudget: 'Ajouter au budget',
+        addBudget: 'Ajouter',
+        currentBudget: 'Budget actuel',
+        budgetAllocated: 'Budget Alloué',
+        spent: 'Dépensé',
+        remaining: 'Restant',
+        transactionHistory: 'Historique des transactions',
+        spendingHistory: 'Historique des opérations',
+        allocationByMayor: 'Allocation par le maire',
+        incidentConsumption: 'Consommation d\'incident',
+        reportedSpend: 'Dépense signalée',
+        by: 'par',
+        more: 'autres',
+        noOperations: 'Aucune opération',
+        incrementViaMayor: 'Ajout par le maire',
+        lastUpdated: 'Dernière mise à jour',
+        notes: 'Notes',
+        budgetInstructions: 'Définissez le budget global puis allouez-le aux départements. La consommation est basée sur les incidents traités.',
+        errorAllocationBelowSpent: 'Impossible d\'allouer moins que ce qui a déjà été dépensé',
+        errorExceedsOverall: 'Le total des allocations dépasse le budget global',
+        insufficientBudget: 'Budget insuffisant'
       },
       departments: {
         parks_green_spaces: 'Parcs et espaces verts',
@@ -523,6 +576,7 @@ export const translations = {
       
       // Department Head
       deptHead: {
+        requestedBy: 'Demandé par',
         dashboard: 'Tableau de bord Chef de département',
         welcome: 'Bienvenue Chef de département',
         addWorker: 'Ajouter un agent',
@@ -542,11 +596,24 @@ export const translations = {
         noIncidents: 'Aucun incident',
         assign: 'Assigner',
         assignWorker: 'Assigner un agent',
+        assignModalTitle: 'Assigner des Agents',
         selectWorker: 'Sélectionner un agent',
+        selectWorkers: 'Sélectionner un ou plusieurs agent(s)',
+        assignedAt: 'Assigné le',
         priority: 'Priorité',
         notes: 'Notes',
         notesPlaceholder: 'Ajouter des notes pour l\'agent...',
         assignmentSuccess: 'Assignation réussie',
+        requested: 'Demandé',
+        requestMoreForCase: 'Demander + pour l\'incident',
+        requestSubmitted: 'Demande soumise avec succès',
+        resource: 'Ressource',
+        requestStatus: {
+          pending: 'En attente',
+          approved: 'Accepté',
+          rejected: 'Rejeté',
+          denied: 'Rejeté'
+        },
         errors: {
           loadFailed: 'Échec du chargement',
           missingFields: 'Veuillez fournir l\'email et le nom complet',
@@ -554,6 +621,14 @@ export const translations = {
           selectWorker: 'Veuillez sélectionner un agent',
           assignFailed: 'Échec de l\'assignation'
         }
+        ,
+        na: 'N/A'
+        ,
+        noAgentsAvailable: 'Aucun agent disponible',
+        available: 'Disponible',
+        busy: 'Occupé'
+        ,
+        assignRequired: 'Vous devez affecter un agent lors du passage à "Assigné"'
       },
       
       // Worker
@@ -577,10 +652,20 @@ export const translations = {
         errors: {
           loadFailed: 'Échec du chargement des tâches',
           updateFailed: 'Échec de la mise à jour'
-        }      }
+        }      },
+      units: {
+        unit: 'unité',
+        unit_plural: 'unités',
+        kg: 'kg',
+        kg_plural: 'kg',
+        litre: 'litre',
+        litre_plural: 'litres',
+        piece: 'pièce',
+        piece_plural: 'pièces'
+      }
     }
   },
-  
+
   en: {
     translation: {
       nav: {
@@ -737,7 +822,10 @@ export const translations = {
       },
       
       common: {
+        accept: 'Accept',
+        reject: 'Reject',
         loading: 'Loading...',
+        select: 'Select',
         viewAll: 'View all',
         submit: 'Submit',
         cancel: 'Cancel',
@@ -768,7 +856,11 @@ export const translations = {
           hoursAgo: '{{count}} hour ago',
           hoursAgo_plural: '{{count}} hours ago',
           daysAgo: '{{count}} day ago',
-          daysAgo_plural: '{{count}} days ago'
+          daysAgo_plural: '{{count}} days ago',
+          unit_day: 'day',
+          unit_day_plural: 'days',
+          unit_hour: 'hour',
+          unit_hour_plural: 'hours'
         }
       },
       
@@ -992,6 +1084,16 @@ export const translations = {
       
       // Mayor
       mayor: {
+        requestItem: '{{resource}} · {{count}}',
+        setLevel: 'Set Level',
+        assignToIncident: 'Assign to Incident',
+        quantity: 'Quantity',
+        selectIncident: 'Select incident',
+        noValidatedIncidents: 'No validated incidents',
+        selectIncidentRequired: 'Please select a validated incident',
+        setLevelSuccess: 'Resource level updated',
+        partialAllocate: 'Partial allocation: some items failed',
+        allocateSuccess: 'Resources allocated successfully',
         dashboard: 'Mayor Dashboard',
         welcome: 'Welcome Mr./Mrs. Mayor',
         totalReports: 'Total reports',
@@ -1014,8 +1116,51 @@ export const translations = {
         boostPrioritySuccess: 'Priority boosted',
         boostAlready: 'Priority has already been boosted for this report',
         viewReports: 'View reports',
+        budgetSummary: 'Budget Summary',
+        overallBudget: 'Overall Budget',
+        totalAllocated: 'Total Allocated',
+        totalSpent: 'Spent',
+        totalRemaining: 'Remaining',
+        budgetEvolution: 'Budget evolution',
+        departments: 'Departments',
+        editAllocation: 'Edit allocation',
+        allocated: 'Allocated',
+        alerts: {
+          normal: 'Normal',
+          warning: 'Warning',
+          critical: 'Critical'
+        },
+        setOverallBudget: 'Set available budget',
+        distribute: 'Distribute',
+        allocate: 'Allocate',
+        amountToAdd: 'Amount to add',
+        amountToAddPlaceholder: '0',
+        update: 'Update',
+        addToBudget: 'Add to budget',
+        addBudget: 'Add',
+        currentBudget: 'Current budget',
+        budgetAllocated: 'Budget Allocated',
+        spent: 'Spent',
+        remaining: 'Remaining',
+        transactionHistory: 'Transaction History',
+        spendingHistory: 'Spending history',
+        allocationByMayor: 'Allocation (mayor)',
+        incidentConsumption: 'Incident consumption',
+        reportedSpend: 'Reported spend',
+        by: 'by',
+        more: 'more',
+        noOperations: 'No operations',
+        incrementViaMayor: 'Increment via mayor',
+        lastUpdated: 'Last updated',
+        notes: 'Notes',
+        budgetInstructions: 'Set the global budget then allocate to departments. Consumption is based on incidents.',
+        errorAllocationBelowSpent: 'Cannot allocate less than already spent',
+        errorExceedsOverall: 'Total allocations exceed overall budget',
+        insufficientBudget: 'Insufficient budget',
         manageDepartments: 'Manage departments',
         manageResources: 'Manage resources',
+        resourcesAllocated: 'Resources allocated',
+        allocateResources: 'Allocate resources',
         analytics: 'Analytics',
         pendingApprovals: 'Pending approvals'
       },
@@ -1035,6 +1180,7 @@ export const translations = {
       
       // Department Head
       deptHead: {
+        requestedBy: 'Requested by',
         dashboard: 'Department Head Dashboard',
         welcome: 'Welcome Department Head',
         addWorker: 'Add Worker',
@@ -1054,11 +1200,23 @@ export const translations = {
         noIncidents: 'No incidents',
         assign: 'Assign',
         assignWorker: 'Assign worker',
+        assignModalTitle: 'Assign Workers',
         selectWorker: 'Select worker',
+        selectWorkers: 'Select worker(s)',
+        assignedAt: 'Assigned on',
         priority: 'Priority',
         notes: 'Notes',
         notesPlaceholder: 'Add notes for worker...',
         assignmentSuccess: 'Assignment successful',
+        requested: 'Requested',
+        requestMoreForCase: 'Request more for case',
+        requestSubmitted: 'Request submitted',
+        resource: 'Resource',
+        requestStatus: {
+          pending: 'Pending',
+          approved: 'Approved',
+          rejected: 'Rejected'
+        },
         errors: {
           loadFailed: 'Load failed',
           missingFields: 'Please provide email and full name',
@@ -1090,10 +1248,20 @@ export const translations = {
           loadFailed: 'Failed to load tasks',
           updateFailed: 'Update failed'
         }
+      },
+      units: {
+        unit: 'unit',
+        unit_plural: 'units',
+        kg: 'kg',
+        kg_plural: 'kg',
+        litre: 'litre',
+        litre_plural: 'litres',
+        piece: 'piece',
+        piece_plural: 'pieces'
       }
     }
   },
-  
+
   ar: {
     translation: {
       nav: {
@@ -1248,6 +1416,8 @@ export const translations = {
       },
       
       common: {
+        accept: 'قبول',
+        reject: 'رفض',
         loading: 'جارٍ التحميل...',
         viewAll: 'عرض الكل',
         submit: 'إرسال',
@@ -1494,6 +1664,16 @@ export const translations = {
       
       // Mayor
       mayor: {
+        requestItem: '{{resource}} · {{count}}',
+        setLevel: 'تعيين المستوى',
+        assignToIncident: 'تعيين للحادث',
+        quantity: 'الكمية',
+        selectIncident: 'اختر الحادث',
+        noValidatedIncidents: 'لا توجد حوادث مصدقة',
+        selectIncidentRequired: 'يرجى اختيار حادث مصدق',
+        setLevelSuccess: 'تم تحديث مستوى المورد',
+        partialAllocate: 'تخصيص جزئي: بعض العناصر فشلت',
+        allocateSuccess: 'تم تخصيص الموارد بنجاح',
         dashboard: 'لوحة تحكم العمدة',
         welcome: 'مرحباً بك يا سيادة العمدة',
         totalReports: 'إجمالي البلاغات',
@@ -1510,6 +1690,47 @@ export const translations = {
         manageBudgetTitle: 'إدارة الميزانية',
         alerts: 'تنبيهات',
         quickActions: 'الموارد المتاحة',
+        budgetSummary: 'ملخص الميزانية',
+        overallBudget: 'الميزانية الإجمالية',
+        totalAllocated: 'الإجمالي المخصص',
+        totalSpent: 'المصروف',
+        totalRemaining: 'المتبقي',
+        budgetEvolution: 'تطور الميزانية',
+        spendingHistory: 'تاريخ العمليات',
+        allocationByMayor: 'تخصيص (العمدة)',
+        incidentConsumption: 'استهلاك الحادث',
+        reportedSpend: 'نفقات مُبلغ عنها',
+        by: 'بواسطة',
+        more: 'المزيد',
+        noOperations: 'لا توجد عمليات',
+        incrementViaMayor: 'زيادة بواسطة العمدة',
+        departments: 'الأقسام',
+        editAllocation: 'تعديل التخصيص',
+        allocated: 'المخصص',
+        alerts: {
+          normal: 'طبيعي',
+          warning: 'تحذير',
+          critical: 'حرج'
+        },
+        setOverallBudget: 'تعيين الميزانية المتاحة',
+        distribute: 'توزيع',
+        allocate: 'تخصيص',
+        amountToAdd: 'المبلغ الذي سيضاف',
+        amountToAddPlaceholder: '0',
+        update: 'تحديث',
+        addToBudget: 'إضافة إلى الميزانية',
+        addBudget: 'إضافة',
+        currentBudget: 'الميزانية الحالية',
+        budgetAllocated: 'الميزانية المخصصة',
+        spent: 'المصروف',
+        remaining: 'المتبقي',
+        transactionHistory: 'تاريخ المعاملات',
+        lastUpdated: 'آخر تحديث',
+        notes: 'ملاحظات',
+        budgetInstructions: 'حدد الميزانية العامة ثم وزعها على الأقسام. يتم الاستهلاك بناءً على البلاغات.',
+        errorAllocationBelowSpent: 'لا يمكن تخصيص مبلغ أقل من المصروف بالفعل',
+        errorExceedsOverall: 'إجمالي التخصيصات يتجاوز الميزانية العامة',
+        insufficientBudget: 'ميزانية غير كافية',
         updateResources: 'تحديث الموارد',
         boostPriority: 'رفع الأولوية',
         boostedByMayor: 'تم رفع أولوية البلاغ بواسطة العمدة',
@@ -1524,6 +1745,7 @@ export const translations = {
       
       // Department Head
       deptHead: {
+        requestedBy: 'تم الطلب بواسطة',
         dashboard: 'لوحة رئيس القسم',
         welcome: 'مرحباً بك رئيس القسم',
         addWorker: 'إضافة عامل',
@@ -1543,7 +1765,10 @@ export const translations = {
         noIncidents: 'لا توجد حوادث',
         assign: 'تعيين',
         assignWorker: 'تعيين عامل',
+        assignModalTitle: 'تعيين العمال',
         selectWorker: 'اختر عامل',
+        selectWorkers: 'اختر عامل أو أكثر',
+        assignedAt: 'تم التعيين في',
         priority: 'الأولوية',
         notes: 'ملاحظات',
         notesPlaceholder: 'أضف ملاحظات للعامل...',
@@ -1578,7 +1803,8 @@ export const translations = {
         errors: {
           loadFailed: 'فشل تحميل المهام',
           updateFailed: 'فشل التحديث'
-        }          }
+        }
+      }
     }
   }
 };

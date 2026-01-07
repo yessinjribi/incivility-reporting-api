@@ -9,6 +9,7 @@ from flask.views import MethodView
 from flask_smorest import Blueprint, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import and_
+from sqlalchemy.orm.attributes import flag_modified
 
 from database import db
 from models import Report, MunicipalityOfficial, IncidentResourceUsage
@@ -192,6 +193,7 @@ class WorkerResolution(MethodView):
             report.photos.extend(data['photos'])
         
         # Record resource usage
+        total_actual_resource_cost = 0.0
         if 'resources_used' in data:
             for resource_use in data['resources_used']:
                 resource_id = resource_use.get('resource_id')
@@ -216,10 +218,17 @@ class WorkerResolution(MethodView):
                 
                 # Calculate cost
                 cost = quantity * resource.unit_cost if resource.unit_cost else 0
+                total_actual_resource_cost += cost
                 
-                # Update inventory (return allocated quantity since work is done)
-                # Only reduce quantity_allocated, NOT quantity_on_hand (it was already reduced at allocation)
-                inventory.quantity_allocated -= quantity
+                # Update inventory: return depreciable resources to available stock
+                # Reduce quantity_allocated (resources no longer reserved)
+                inventory.quantity_allocated = max(0, inventory.quantity_allocated - quantity)
+                
+                # For depreciable resources, add back to quantity_on_hand (they're returned)
+                # For consumables, they're consumed so don't add back
+                if resource.is_depreciable:
+                    inventory.quantity_on_hand += quantity
+                
                 inventory.quantity_available = inventory.quantity_on_hand - inventory.quantity_allocated
                 
                 # Update usage record
@@ -229,36 +238,65 @@ class WorkerResolution(MethodView):
                 ).first()
                 
                 if usage:
-                    # Update existing allocation with actual usage
                     usage.quantity_used = quantity
+                    usage.cost = cost
                     usage.notes = resource_use.get('notes', '')
                 else:
-                    # Create new usage record
                     usage = IncidentResourceUsage(
                         report_id=case_id,
                         resource_id=resource_id,
                         quantity_used=quantity,
+                        cost=cost,
                         allocated_by_official_id=official.id,
                         notes=resource_use.get('notes', '')
                     )
                     db.session.add(usage)
-                
-                # Deduct cost from department budget
-                from models.department_budget import DepartmentBudget
-                budget = DepartmentBudget.query.filter_by(
+        
+        # Deduct predefined incident category budget from department budget
+        from models.department_budget import DepartmentBudget
+        from models.incident_category import IncidentCategoryModel
+        
+        budget = DepartmentBudget.query.filter_by(
+            municipality_id=report.municipality_id,
+            fiscal_year=datetime.utcnow().year
+        ).join(MunicipalityOfficial).filter(
+            MunicipalityOfficial.department_key == official.department_key
+        ).first()
+        
+        # Get incident category standard cost
+        incident_category = IncidentCategoryModel.query.filter_by(id=report.category_id).first()
+        standard_cost = incident_category.standard_resolution_cost if incident_category and incident_category.standard_resolution_cost else 0.0
+        
+        if budget and standard_cost > 0:
+            budget.spent_budget += standard_cost
+            # Record department budget transaction
+            try:
+                from models.department_budget_transaction import DepartmentBudgetTransaction
+                tx = DepartmentBudgetTransaction(
+                    department_budget_id=budget.id,
                     municipality_id=report.municipality_id,
-                    fiscal_year=datetime.utcnow().year
-                ).join(MunicipalityOfficial).filter(
-                    MunicipalityOfficial.department_key == official.department_key
-                ).first()
-                
-                if budget and cost:
-                    budget.spent_budget += cost
+                    amount=-abs(standard_cost),
+                    created_by_id=official.id,
+                    note=f"Incident {case_id} resolution - standard cost"
+                )
+                db.session.add(tx)
+            except Exception as e:
+                print(f"Warning: failed to log budget transaction: {e}")
         
         # Mark as resolved
         report.status = ReportStatus.RESOLVED
         report.resolved_by_official_id = official.id
         report.resolved_at = db.func.now()
+        
+        # Add status change to history
+        report.add_status_change(
+            from_status='in_progress',
+            to_status='resolved',
+            changed_by_official_id=str(official.id),
+            role=official.role.value,
+            notes=f"Resolved with standard cost: {standard_cost} TND"
+        )
+        flag_modified(report, 'status_history')
         
         db.session.commit()
         

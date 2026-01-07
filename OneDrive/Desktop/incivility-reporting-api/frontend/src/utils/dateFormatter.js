@@ -54,6 +54,35 @@ export const getRelativeTime = (dateString) => {
 };
 
 /**
+ * Return a localized string of days and remaining hours since date (e.g., "3 jours 5 heures").
+ */
+export const getDaysHours = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = Math.max(0, now - date);
+  const diffHoursTotal = Math.floor(diffMs / (1000 * 60 * 60));
+  const days = Math.floor(diffHoursTotal / 24);
+  const hours = diffHoursTotal % 24;
+  const t = i18next.t.bind(i18next);
+
+  if (days <= 0) {
+    if (diffHoursTotal === 0) return t('common.time.justNow');
+    const hourUnit = diffHoursTotal > 1 ? t('common.time.unit_hour_plural') : t('common.time.unit_hour');
+    return `${diffHoursTotal} ${hourUnit}`;
+  }
+
+  // Build composite like "3 jours 5 heures" but omit hours when zero
+  if (hours > 0) {
+    const dayUnit = days > 1 ? t('common.time.unit_day_plural') : t('common.time.unit_day');
+    const hourUnit = hours > 1 ? t('common.time.unit_hour_plural') : t('common.time.unit_hour');
+    return `${days} ${dayUnit} ${hours} ${hourUnit}`;
+  }
+  const dayUnit = days > 1 ? t('common.time.unit_day_plural') : t('common.time.unit_day');
+  return `${days} ${dayUnit}`;
+};
+
+/**
  * Format date range
  */
 export const formatDateRange = (startDate, endDate) => {

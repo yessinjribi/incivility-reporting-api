@@ -57,6 +57,10 @@ html[lang="ar"] .leaflet-top.leaflet-right {
   .btn-outline {
     @apply border-2 border-primary-400 text-primary-400 hover:bg-primary-400 hover:text-white font-semibold py-3 px-6 rounded-lg transition duration-200;
   }
+
+  .approval-btn {
+    @apply w-28 h-10 flex items-center justify-center text-sm px-3 py-0 rounded-lg;
+  }
   
   .input-field {
     @apply w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent transition duration-200;
@@ -178,6 +182,17 @@ html[lang="ar"] .leaflet-top.leaflet-right {
   line-height: 3rem !important;
   padding-left: 0.75rem !important;
   padding-right: 0.75rem !important;
+}
+
+/* DeptHead: force status selects to match quick-range / button sizing */
+#statusFilterSelect,
+.incident-status-select {
+  height: 3rem !important; /* match 3rem used by recent buttons */
+  line-height: 3rem !important;
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+  box-sizing: border-box !important;
+  font-size: .875rem; /* match text-sm */
 }
 
 #recent-department-filter option {
