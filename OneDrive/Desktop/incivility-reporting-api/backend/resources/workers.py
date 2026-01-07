@@ -10,6 +10,7 @@ from flask_smorest import Blueprint, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import and_
 from sqlalchemy.orm.attributes import flag_modified
+from datetime import datetime
 
 from database import db
 from models import Report, MunicipalityOfficial, IncidentResourceUsage
@@ -56,6 +57,7 @@ class WorkerTaskList(MethodView):
     def _report_to_task(report):
         """Convert report to task format for workers"""
         return {
+            "id": report.case_id,
             "case_id": report.case_id,
             "title": report.title,
             "description": report.description,
@@ -68,12 +70,9 @@ class WorkerTaskList(MethodView):
                 "id": report.category.id if report.category else None,
                 "name": report.category.key if report.category else None
             },
-            "location": {
-                "lat": report.latitude,
-                "lng": report.longitude
-            },
             "created_at": report.created_at.isoformat() if report.created_at else None,
-            "assigned_at": report.updated_at.isoformat() if report.updated_at else None
+            "reported_at": report.created_at.isoformat() if report.created_at else None,
+            "assigned_at": report.assigned_at.isoformat() if report.assigned_at else None
         }
 
 
@@ -94,6 +93,7 @@ class WorkerTaskDetail(MethodView):
             abort(403, message="This task is not assigned to you")
         
         return {
+            "id": report.case_id,
             "case_id": report.case_id,
             "title": report.title,
             "description": report.description,
@@ -106,7 +106,8 @@ class WorkerTaskDetail(MethodView):
             "photos": report.photos or [],
             "resource_usage": self._get_resources_used(case_id),
             "created_at": report.created_at.isoformat() if report.created_at else None,
-            "assigned_at": report.updated_at.isoformat() if report.updated_at else None
+            "reported_at": report.created_at.isoformat() if report.created_at else None,
+            "assigned_at": report.assigned_at.isoformat() if report.assigned_at else None
         }
     
     @staticmethod

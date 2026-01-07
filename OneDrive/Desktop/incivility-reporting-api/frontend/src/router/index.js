@@ -18,6 +18,7 @@ import MayorReportDetails from '../pages/mayor/ReportDetails.js';
 import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.js';
 import DeptHeadIncidentDetails from '../pages/deptHead/IncidentDetails.js';
 import WorkerDashboard from '../pages/worker/WorkerDashboard.js';
+import WorkerIncidentDetails from '../pages/worker/IncidentDetails.js';
 
 class Router {
   constructor() {
@@ -116,6 +117,7 @@ class Router {
       const citizenReportMatch = lookupPath.match(/^\/citizen\/reports\/([^/]+)$/);
       const mayorReportMatch = lookupPath.match(/^\/mayor\/reports\/([^/]+)$/);
       const deptHeadIncidentMatch = lookupPath.match(/^\/dept-head\/incidents\/([^/]+)$/);
+      const workerTaskMatch = lookupPath.match(/^\/worker\/tasks\/([^/]+)$/);
       if (citizenReportMatch) {
         params.reportId = citizenReportMatch[1];
         route = {
@@ -138,6 +140,14 @@ class Router {
           PageClass: DeptHeadIncidentDetails,
           requiresAuth: true,
           requiredRole: ['dept_head', 'mayor'], // Allow both dept heads and mayors
+          params
+        };
+      } else if (workerTaskMatch) {
+        params.reportId = workerTaskMatch[1];
+        route = {
+          PageClass: WorkerIncidentDetails,
+          requiresAuth: true,
+          requiredRole: 'field_worker',
           params
         };
       }

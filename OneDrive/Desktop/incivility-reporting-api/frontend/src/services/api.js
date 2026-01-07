@@ -264,8 +264,20 @@ export const apiService = {
   worker: {
     getTasks: () => api.get('/workers/tasks'),
     getTaskDetails: (caseId) => api.get(`/workers/tasks/${caseId}`),
-    updateTask: (caseId, data) => api.put(`/workers/tasks/${caseId}`, data),
-    updateTaskStatus: (caseId, data) => api.put(`/workers/tasks/${caseId}/status`, data),
+    updateTask: (caseId, data) => {
+      // Route updates to the correct worker endpoints
+      // If marking completed or providing completion photos -> submit resolution
+      if (data && (data.status === 'completed' || data.completion_photos || data.completionPhotos)) {
+        return api.post(`/workers/tasks/${caseId}/resolution`, data);
+      }
+      // If updating status -> use PATCH on the status endpoint
+      if (data && data.status) {
+        return api.patch(`/workers/tasks/${caseId}/status`, data);
+      }
+      // Fallback: attempt PATCH on task detail
+      return api.patch(`/workers/tasks/${caseId}`, data);
+    },
+    updateTaskStatus: (caseId, data) => api.patch(`/workers/tasks/${caseId}/status`, data),
     submitResolution: (caseId, data) => api.post(`/workers/tasks/${caseId}/resolution`, data)
   },
 

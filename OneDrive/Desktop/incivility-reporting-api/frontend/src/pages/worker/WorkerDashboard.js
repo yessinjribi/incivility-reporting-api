@@ -11,6 +11,8 @@ import { showLoading, hideLoading } from '../../utils/loading';
 import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { PhotoUploader } from '../../components/PhotoUploader';
+import { authService } from '../../services/auth';
+import { router } from '../../router/index';
 
 export class WorkerDashboard {
   constructor() {
@@ -27,9 +29,14 @@ export class WorkerDashboard {
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-7xl mx-auto px-4">
           <!-- Header -->
-          <div class="mb-8">
-            <h1 class="text-3xl font-bold text-dark-gray">${t('worker.dashboard')}</h1>
-            <p class="text-neutral-gray-600 mt-2">${t('worker.welcome')}</p>
+          <div class="mb-8 flex items-center justify-between">
+            <div>
+              <h1 class="text-3xl font-bold text-dark-gray">${t('worker.dashboard')}</h1>
+              <p class="text-neutral-gray-600 mt-2">${t('worker.welcome')}</p>
+            </div>
+            <div>
+              <button id="worker-dashboard-logout" class="btn-outline h-10 inline-flex items-center justify-center text-sm font-semibold">${t('nav.logout')}</button>
+            </div>
           </div>
 
           <!-- Stats -->
@@ -53,9 +60,9 @@ export class WorkerDashboard {
             <div class="bg-white rounded-lg shadow-sm p-6">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-2xl">✓</span>
-                <span class="text-3xl font-bold text-green-600" id="completedCount">0</span>
+                <span class="text-3xl font-bold text-green-600" id="resolvedCount">0</span>
               </div>
-              <p class="text-neutral-gray-600 text-sm">${t('worker.completedToday')}</p>
+              <p class="text-neutral-gray-600 text-sm">${t('worker.totalResolved') || 'Resolved (total)'}</p>
             </div>
           </div>
 
@@ -65,8 +72,8 @@ export class WorkerDashboard {
               <h2 class="text-xl font-semibold text-dark-gray">${t('worker.myTasks')}</h2>
               <select id="taskStatusFilter" class="input-field w-48">
                 <option value="all">${t('common.all')}</option>
-                <option value="assigned">${t('worker.assigned')}</option>
-                <option value="in_progress" selected>${t('worker.inProgress')}</option>
+                <option value="assigned" selected>${t('worker.assigned')}</option>
+                <option value="in_progress">${t('worker.inProgress')}</option>
                 <option value="completed">${t('worker.completed')}</option>
               </select>
             </div>
@@ -77,7 +84,7 @@ export class WorkerDashboard {
 
       <!-- Task Details Modal -->
       <div id="taskModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
-        <div class="bg-white rounded-lg p-6 max-w-3xl w-full mx-4 my-8">
+        <div class="bg-white rounded-lg p-6 max-w-3xl w-full mx-4 my-8 max-h-[80vh] overflow-y-auto">
           <div class="flex justify-between items-start mb-4">
             <h3 class="text-2xl font-semibold text-dark-gray" id="modalTitle"></h3>
             <button id="closeModalBtn" class="text-neutral-gray-500 hover:text-dark-gray text-2xl">×</button>
@@ -88,7 +95,7 @@ export class WorkerDashboard {
           <!-- Map -->
           <div class="mb-6">
             <h4 class="font-semibold text-dark-gray mb-2">${t('worker.location')}</h4>
-            <div id="taskMap" class="w-full h-64 rounded-lg"></div>
+            <div id="taskMap" class="w-full h-48 rounded-lg"></div>
           </div>
 
           <!-- Status Update -->
@@ -127,6 +134,15 @@ export class WorkerDashboard {
       this.filterTasks(e.target.value);
     });
 
+    const logoutBtn = document.getElementById('worker-dashboard-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        authService.logout();
+        showToast(i18next.t('nav.logout'), 'success');
+        router.navigate('/');
+      });
+    }
+
     document.getElementById('closeModalBtn')?.addEventListener('click', () => {
       this.closeTaskModal();
     });
@@ -148,6 +164,14 @@ export class WorkerDashboard {
     });
 
     // Load tasks
+    // Load current user profile so we can highlight tasks assigned to me
+    try {
+      const meResp = await apiService.officialsSelf.me();
+      this.currentUser = meResp.data || meResp;
+    } catch (e) {
+      this.currentUser = null;
+    }
+
     await this.loadTasks();
 
     // Setup global function
@@ -159,7 +183,8 @@ export class WorkerDashboard {
 
     try {
       const response = await apiService.worker.getTasks();
-      this.tasks = response.tasks || [];
+      const data = (response && response.data) ? response.data : response;
+      this.tasks = data.tasks || [];
       this.updateStats();
       this.renderTasks();
     } catch (error) {
@@ -170,31 +195,35 @@ export class WorkerDashboard {
     }
   }
 
-  updateStats() {
-    const assigned = this.tasks.filter(t => t.status === 'assigned').length;
-    const inProgress = this.tasks.filter(t => t.status === 'in_progress').length;
-    const completedToday = this.tasks.filter(t => {
-      if (t.status !== 'completed') return false;
-      const today = new Date().toDateString();
-      return new Date(t.completed_at).toDateString() === today;
-    }).length;
+  
 
-    document.getElementById('assignedCount').textContent = assigned;
+  updateStats() {
+    // Total assigned should reflect the total number of tasks assigned to this worker
+    const totalAssigned = Array.isArray(this.tasks) ? this.tasks.length : 0;
+    const inProgress = this.tasks.filter(t => t.status === 'in_progress').length;
+    const resolvedTotal = this.tasks.filter(t => t.status === 'completed' || t.status === 'resolved').length;
+
+    document.getElementById('assignedCount').textContent = totalAssigned;
     document.getElementById('inProgressCount').textContent = inProgress;
-    document.getElementById('completedCount').textContent = completedToday;
+    const resolvedEl = document.getElementById('resolvedCount') || document.getElementById('completedCount');
+    if (resolvedEl) resolvedEl.textContent = resolvedTotal;
   }
 
   filterTasks(status) {
     this.renderTasks(status);
   }
 
-  renderTasks(statusFilter = 'in_progress') {
+  renderTasks(statusFilter = 'assigned') {
     const container = document.getElementById('tasksContainer');
     if (!container) return;
 
     let filtered = this.tasks;
     if (statusFilter !== 'all') {
-      filtered = this.tasks.filter(t => t.status === statusFilter);
+      if (statusFilter === 'completed') {
+        filtered = this.tasks.filter(t => t.status === 'completed' || t.status === 'resolved');
+      } else {
+        filtered = this.tasks.filter(t => t.status === statusFilter);
+      }
     }
 
     if (filtered.length === 0) {
@@ -218,8 +247,8 @@ export class WorkerDashboard {
     const t = i18next.t.bind(i18next);
     
     return `
-      <div class="border border-neutral-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-           onclick="openTaskDetails(${task.id})">
+       <div class="border border-neutral-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
+         onclick="openTaskDetails('${task.id}')">
         <div class="flex justify-between items-start mb-3">
           <div class="flex-1">
             <div class="flex items-center gap-2 mb-2">
@@ -234,10 +263,10 @@ export class WorkerDashboard {
           ` : ''}
         </div>
 
-        <div class="flex gap-4 text-xs text-neutral-gray-500">
-          <span class="text-neutral-gray-500">${task.location || 'N/A'}</span>
-          <span class="text-neutral-gray-500">${t('worker.assigned')} ${getRelativeTime(task.assigned_at)}</span>
-        </div>
+          <div class="flex flex-col gap-1 text-xs text-neutral-gray-500">
+              ${task.reported_at ? `<span class="text-neutral-gray-500">${t('worker.reported')} ${formatDate(task.reported_at, 'long')}</span>` : ''}
+              ${task.assigned_at ? `<span class="text-neutral-gray-500">${t('worker.assigned')} ${formatDate(task.assigned_at, 'long')}</span>` : ''}
+            </div>
       </div>
     `;
   }
@@ -331,10 +360,14 @@ export class WorkerDashboard {
     const container = document.getElementById('photoUploaderContainer');
     if (!container) return;
 
-    this.photoUploader = new PhotoUploader(container, {
-      maxFiles: 5,
-      maxSize: 5 * 1024 * 1024
+    // PhotoUploader expects an element id string; pass the id and render
+    this.photoUploader = new PhotoUploader('photoUploaderContainer', {
+      maxPhotos: 5,
+      onChange: (photos) => {}
     });
+    // Expose globally for inline remove buttons
+    window.photoUploader = this.photoUploader;
+    this.photoUploader.render();
   }
 
   async saveTaskUpdate() {
@@ -353,7 +386,7 @@ export class WorkerDashboard {
 
       // If completed, include photos
       if (newStatus === 'completed' && this.photoUploader) {
-        const photos = await this.photoUploader.getFiles();
+        const photos = await this.photoUploader.getPhotos();
         updateData.completion_photos = photos;
       }
 
@@ -368,6 +401,21 @@ export class WorkerDashboard {
     } finally {
       hideLoading();
     }
+  }
+
+  getLocationText(task) {
+    if (!task) return 'N/A';
+    if (task.location && typeof task.location === 'string') return task.location;
+    if (task.location && typeof task.location === 'object') {
+      return task.location.address || task.location.label || JSON.stringify(task.location);
+    }
+    if (task.latitude && task.longitude) return `${task.latitude.toFixed(5)}, ${task.longitude.toFixed(5)}`;
+    return 'N/A';
+  }
+
+  getReportedTimestamp(task) {
+    const reported = task.reported_at || task.created_at || task.created || task.reported_on || task.reportedAt;
+    return reported ? formatDate(reported, 'long') : '';
   }
 
   destroy() {
