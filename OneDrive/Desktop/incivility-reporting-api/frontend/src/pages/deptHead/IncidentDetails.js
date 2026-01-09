@@ -33,6 +33,27 @@ export class DeptHeadIncidentDetails {
     this.categoriesMap = {};
   }
 
+  // Normalize text into a slug suitable for translation namespace lookups
+  slugify(text) {
+    if (!text) return '';
+    try {
+      return text.toString().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, '_').replace(/^_|_$/g,'');
+    } catch (e) {
+      return text.toString().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+    }
+  }
+
+  // Remove common label prefixes (e.g., 'Gouvernorat de') to extract core name
+  stripCommonLabelPrefixes(txt) {
+    if (!txt) return '';
+    try {
+      const cleaned = txt.replace(/^(gouvernorat\s+de\s+|governorate\s+of\s+|wilaya\s+|ولاية\s+|municipalit\w*\s+de\s+|municipality\s+of\s+|commune\s+de\s+)/i, '');
+      return cleaned.trim();
+    } catch (e) {
+      return txt;
+    }
+  }
+
   async render() {
     const t = i18next.t.bind(i18next);
     if (!this.report) {
@@ -43,7 +64,82 @@ export class DeptHeadIncidentDetails {
       `;
     }
 
-    const categoryName = this.report.category?.name || this.report.category_name || this.report.category || '';
+    // helper to pick a localized name from an entity object or string
+    const loc = (entity, key = 'name', ns = null) => {
+      if (!entity) return '';
+      const lang = (i18next.language || 'fr').split('-')[0];
+
+      // if it's already a string, try to lookup a translation by slug in the provided namespace,
+      // also try a cleaned label (strip common prefixes) and try maps (municipalities/governorates)
+      if (typeof entity === 'string') {
+        const raw = entity;
+        const tryKeys = [this.slugify(raw), this.slugify(this.stripCommonLabelPrefixes(raw))];
+
+        // check maps first
+        if (ns === 'municipalities' && this.municipalitiesMap) {
+          for (const k of tryKeys) {
+            if (this.municipalitiesMap[k]) {
+              const m = this.municipalitiesMap[k];
+              return m[`name_${lang}`] || m.name || m.label || m.title || raw;
+            }
+          }
+        }
+        if (ns === 'governorates' && this.governoratesMap) {
+          for (const k of tryKeys) {
+            if (this.governoratesMap[k]) {
+              const g = this.governoratesMap[k];
+              return g[`name_${lang}`] || g.name || g.label || g.title || raw;
+            }
+          }
+        }
+
+        if (ns && i18next.exists) {
+          for (const k of tryKeys) {
+            try { if (i18next.exists(`${ns}.${k}`)) return i18next.t(`${ns}.${k}`); } catch (e) {}
+          }
+        }
+        return entity;
+      }
+
+      // If the backend provides label-like fields, prefer them (but avoid returning raw keys before localized names)
+      const labelCandidates = [
+        entity.label, entity.label_en, entity.label_fr, entity.label_ar,
+        entity.display_name, entity.displayName, entity.title
+      ];
+      for (const c of labelCandidates) { if (c) return c; }
+
+      // check common translation containers
+      if (entity.translations && typeof entity.translations === 'object' && entity.translations[lang]) return entity.translations[lang];
+
+      // 2) direct keyed names: name_en, name_fr, name_ar
+      const keyed = `${key}_${lang}`;
+      if (entity[keyed]) return entity[keyed];
+      // 3) nested object: name: { en: '', fr: '' }
+      if (entity[key] && typeof entity[key] === 'object' && entity[key][lang]) return entity[key][lang];
+      // 4) plural/names map: names: { en: '', fr: '' }
+      if (entity.names && entity.names[lang]) return entity.names[lang];
+      // 5) fallback fields with language code as key
+      if (entity[lang]) return entity[lang];
+      // 6) fall back to plain key or common fields
+      if (entity[key]) return entity[key];
+      if (entity.display_name) return entity.display_name;
+      if (entity.name) return entity.name;
+
+      // If entity.key exists, try namespace translation before returning raw key
+      if (entity.key) {
+        try {
+          if (ns && i18next.exists && i18next.exists(`${ns}.${entity.key}`)) return i18next.t(`${ns}.${entity.key}`);
+        } catch (e) {}
+        return entity.key;
+      }
+
+      // final fallback to JSON string
+      try { return String(entity); } catch (e) { return '';}
+    };
+
+    
+
+    const categoryName = loc(this.report.category, 'name', 'categories') || loc(this.report.category, 'name') || this.report.category_name || this.report.category_label || this.report.categoryLabel || this.report.category || '';
     const priorityDisplay = this.report.priority_score != null ? Number(this.report.priority_score).toFixed(1) : (this.report.priority != null ? String(this.report.priority) : 'N/A');
 
     let statusLabel = '';
@@ -57,20 +153,33 @@ export class DeptHeadIncidentDetails {
       }
     } catch (e) { statusLabel = this.report.status || ''; }
 
-    const municipalityName = this.report.municipality?.name || this.report.municipality_name || this.report.municipality || this.report.municipality_display || '';
-    const governorateName = this.report.municipality?.governorate || this.report.governorate_name || this.report.governorate || this.report.municipality_governorate || '';
+    const municipalityName = loc(this.report.municipality, 'name', 'municipalities') || loc(this.report.municipality, 'name') || this.report.municipality_name || this.report.municipality_label || this.report.municipalityLabel || this.report.municipality || this.report.municipality_display || '';
+
+    // governorate: prefer municipality-level localized governorate fields returned by backend
+    const lang = (i18next.language || 'fr').split('-')[0];
+    let governorateName = '';
+    try {
+      if (this.report.municipality) {
+        const govField = this.report.municipality[`governorate_${lang}`] || this.report.municipality.governorate || this.report.municipality.governorate_fr || this.report.municipality.governorate_en || this.report.municipality.governorate_ar;
+        if (govField) governorateName = govField;
+      }
+    } catch (e) { governorateName = ''; }
+
+    if (!governorateName) {
+      governorateName = loc(this.report.municipality && this.report.municipality.governorate ? { name: this.report.municipality.governorate } : (this.report.governorate || this.report.governorate_name || this.report.municipality_governorate || this.report.governorate_label || this.report.governorateLabel), 'name', 'governorates') || loc(this.report.governorate, 'name') || this.report.governorate_name || this.report.governorate_label || this.report.municipality_governorate || this.report.governorateLabel || '';
+    }
 
     return `
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-6xl mx-auto px-4">
           <!-- Header -->
           <div class="mb-6">
-            <button onclick="window.router.navigateTo('/dept-head/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
-              Retour au tableau de bord ↩
+            <button onclick="window.router.navigateTo(authService.getUserRole() === 'mayor' ? '/mayor/dashboard' : '/dept-head/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
+              ${t('reports.details.backToDashboard') || 'Retour au tableau de bord'} ↩
             </button>
             <div class="flex justify-between items-start">
               <div>
-                <h1 class="text-3xl font-bold text-dark-gray">Informations du signalement</h1>
+                <h1 class="text-3xl font-bold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h1>
                 <p class="text-neutral-gray-600 mt-2">
                   ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
                 </p>
@@ -116,42 +225,42 @@ export class DeptHeadIncidentDetails {
             <div class="space-y-6">
               <div class="card">
                 <div class="flex items-center justify-between mb-4">
-                  <h3 class="font-semibold text-dark-gray">Informations du signalement</h3>
+                  <h3 class="font-semibold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h3>
                 </div>
                 <div class="space-y-3 text-sm">
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">N° de signalement</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.reportId') || 'N° de signalement'}</span>
                     <span class="font-medium text-dark-gray">${this.report.case_id}</span>
                   </div>
                   ${governorateName ? `
                     <div class="flex justify-between">
-                      <span class="text-neutral-gray-600">Gouvernorat</span>
+                      <span class="text-neutral-gray-600">${t('reports.create.governorateLabel') || t('mayor.governorateLabel') || 'Gouvernorat'}</span>
                       <span class="font-medium text-dark-gray">${governorateName}</span>
                     </div>
                   ` : ''}
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">Municipalité</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.municipality') || 'Municipalité'}</span>
                     <span class="font-medium text-dark-gray">${municipalityName}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">Catégorie</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.category') || 'Catégorie'}</span>
                     <span class="font-medium text-dark-gray">${categoryName}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">Priorité</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.priority') || 'Priorité'}</span>
                     <span class="font-medium text-dark-gray">${priorityDisplay}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">État</span>
+                    <span class="text-neutral-gray-600">${t('reports.statusLabel') || 'État'}</span>
                     <span class="font-medium text-dark-gray">${statusLabel}</span>
                   </div>
                   ${(() => {
                     const at = this.report.assigned_to;
                     const assignedName = (at && (at.full_name || at.name || at.display_name || at.first_name && at.last_name && `${at.first_name} ${at.last_name}`)) || this.report.assigned_to_name || (typeof at === 'string' ? at : '');
-                    const showAssigned = (at || this.report.assigned_to_name) && ['assigned','in_progress'].includes((this.report.status || '').toString());
+                    const showAssigned = (at || this.report.assigned_to_name) && ['assigned','in_progress','resolved','archived'].includes((this.report.status || '').toString());
                     return `
                       <div class="flex justify-between">
-                        <span class="text-neutral-gray-600">${t('reports.details.assignedTo') || 'Agent assigné'}</span>
+                        <span class="text-neutral-gray-600">${t('reports.details.assignedTo') || 'Assigné à'}</span>
                         <span class="font-medium text-dark-gray">${showAssigned ? (assignedName || (t('deptHead.assignedToWorker') || 'Assigné')) : (t('deptHead.na') || 'N/A')}</span>
                       </div>
                     `;
@@ -311,6 +420,35 @@ export class DeptHeadIncidentDetails {
           if (c.id) this.categoriesMap[c.id] = displayName;
         });
       } catch (e) { console.warn('Failed to load categories for mapping', e); }
+
+      // municipalities / governorates mapping (best-effort)
+      try {
+        const munRes = await apiService.municipalities.getAll();
+        const munPayload = munRes?.data ?? munRes;
+        const municipalities = Array.isArray(munPayload) ? munPayload : (munPayload?.municipalities || munPayload?.items || []);
+        this.municipalitiesMap = this.municipalitiesMap || {};
+        this.governoratesMap = this.governoratesMap || {};
+        const locale = (i18next.language || 'fr').split('-')[0];
+        municipalities.forEach(m => {
+          const nameKey = `name_${locale}`;
+          const displayName = m[nameKey] || m.name_fr || m.name_en || m.name_ar || m.title || m.label || m.name || m.key || m.id;
+          if (m.key) this.municipalitiesMap[m.key] = m;
+          if (m.id) this.municipalitiesMap[m.id] = m;
+          // also store by slug of name/label for fuzzy lookup
+          const slug = this.slugify(m.name || m.label || displayName || m.key || m.id);
+          if (slug) this.municipalitiesMap[slug] = m;
+
+          // governorate link (if provided)
+          const gov = m.governorate || m.governorate_id || m.governorate_key || m.region || null;
+          if (gov) {
+            const govObj = typeof gov === 'object' ? gov : { name: gov, key: gov, id: gov };
+            const govSlug = this.slugify(govObj.name || govObj.key || govObj.id);
+            this.governoratesMap[govSlug] = govObj;
+            if (govObj.key) this.governoratesMap[govObj.key] = govObj;
+            if (govObj.id) this.governoratesMap[govObj.id] = govObj;
+          }
+        });
+      } catch (e) { console.warn('Failed to load municipalities for mapping', e); }
 
       const app = document.getElementById('app');
       app.innerHTML = await this.render();

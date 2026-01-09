@@ -4,7 +4,7 @@ import { router } from '../../router/index.js';
 import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.css';
 import 'flatpickr/dist/l10n/fr.js';
-import { t as i18nT, getCurrentLanguage } from '../../i18n/index.js';
+import i18next from 'i18next';
 
 export class MayorAnalytics {
   constructor() {
@@ -73,50 +73,65 @@ export class MayorAnalytics {
 
     await this.loadAnalytics();
     this.render();
+
+    // Listen for language changes to re-render controls and charts
+    i18next.on('languageChanged', () => {
+      document.getElementById('analytics-controls').innerHTML = this.renderControls();
+      // Update pie chart titles
+      const titles = document.querySelectorAll('#mayor-analytics-root h3');
+      if (titles.length >= 4) {
+        titles[0].textContent = i18next.t('mayor.departments.parks_green_spaces') || 'Parks';
+        titles[1].textContent = i18next.t('mayor.departments.urban_planning') || 'Urban Planning';
+        titles[2].textContent = i18next.t('mayor.departments.sanitation_health') || 'Sanitation';
+        titles[3].textContent = i18next.t('mayor.departments.shared_services') || 'Shared Services';
+      }
+      this.renderChart();
+      this.renderPieCharts();
+    });
   }
 
   renderControls() {
     return `
       <div class="flex flex-wrap items-center gap-3 mb-4">
         <label class="flex items-center gap-2">
-          <span class="text-sm">${i18nT('common.start') || 'Start'}</span>
-          <input id="analytics-start" type="text" placeholder="DD/MM/YYYY" class="border rounded px-2 h-10" />
+          <span class="text-sm">${i18next.t('common.start') || 'Start'}</span>
+          <input id="analytics-start" type="text" placeholder="${i18next.t('mayor.datePlaceholder') || 'DD/MM/YYYY'}" class="border rounded px-2 h-10" />
         </label>
         <label class="flex items-center gap-2">
-          <span class="text-sm">${i18nT('common.end') || 'End'}</span>
-          <input id="analytics-end" type="text" placeholder="DD/MM/YYYY" class="border rounded px-2 h-10" />
+          <span class="text-sm">${i18next.t('common.end') || 'End'}</span>
+          <input id="analytics-end" type="text" placeholder="${i18next.t('mayor.datePlaceholder') || 'DD/MM/YYYY'}" class="border rounded px-2 h-10" />
         </label>
         <label class="flex items-center gap-2">
-          <span class="text-sm">${i18nT('reports.filters.status') || 'Status'}</span>
+          <span class="text-sm">${i18next.t('reports.filters.status') || 'Status'}</span>
           <select id="analytics-status" class="border rounded px-3 h-10">
-            <option value="all">${i18nT('reports.filters.all') || 'All'}</option>
+            <option value="all">${i18next.t('reports.filters.all') || 'All'}</option>
             ${(() => {
               if (this.availableStatuses && Array.isArray(this.availableStatuses)) {
                 return this.availableStatuses.map(s => {
                   const key = String(s).toLowerCase();
-                  return `<option value="${key}">${i18nT(`reports.status.${key}`) || key}</option>`;
+                  return `<option value="${key}">${i18next.t(`reports.status.${key}`) || key}</option>`;
                 }).join('');
               }
               return `
-              <option value="received">${i18nT('reports.status.received') || 'Received'}</option>
-              <option value="validated">${i18nT('reports.status.validated') || 'Validated'}</option>
-              <option value="assigned">${i18nT('reports.status.assigned') || 'Assigned'}</option>
-              <option value="in_progress">${i18nT('reports.status.in_progress') || 'In Progress'}</option>
-              <option value="resolved">${i18nT('reports.status.resolved') || 'Resolved'}</option>
-              <option value="archived">${i18nT('reports.status.archived') || 'Archived'}</option>
+              <option value="received">${i18next.t('reports.status.received') || 'Received'}</option>
+              <option value="validated">${i18next.t('reports.status.validated') || 'Validated'}</option>
+              <option value="assigned">${i18next.t('reports.status.assigned') || 'Assigned'}</option>
+              <option value="in_progress">${i18next.t('reports.status.in_progress') || 'In Progress'}</option>
+              <option value="resolved">${i18next.t('reports.status.resolved') || 'Resolved'}</option>
+              <option value="archived">${i18next.t('reports.status.archived') || 'Archived'}</option>
             `;
             })()}
           </select>
         </label>
 
         <label class="flex items-center gap-2">
-          <span class="text-sm">${i18nT('reports.filters.department') || 'Department'}</span>
+          <span class="text-sm">${i18next.t('reports.filters.department') || 'Department'}</span>
           <select id="analytics-department" class="border rounded px-3 h-10">
-            <option value="all">${i18nT('reports.filters.all') || 'All'}</option>
-            <option value="parks_green_spaces">${i18nT('department.parks_green_spaces') || 'Parks & Green Spaces'}</option>
-            <option value="urban_planning">${i18nT('department.urban_planning') || 'Urban Planning'}</option>
-            <option value="sanitation_health">${i18nT('department.sanitation_health') || 'Sanitation & Health'}</option>
-            <option value="shared_services">${i18nT('department.shared_services') || 'Shared Services'}</option>
+            <option value="all">${i18next.t('reports.filters.all') || 'All'}</option>
+            <option value="parks_green_spaces">${i18next.t('mayor.departments.parks_green_spaces') || 'Parks & Green Spaces'}</option>
+            <option value="urban_planning">${i18next.t('mayor.departments.urban_planning') || 'Urban Planning'}</option>
+            <option value="sanitation_health">${i18next.t('mayor.departments.sanitation_health') || 'Sanitation & Health'}</option>
+            <option value="shared_services">${i18next.t('mayor.departments.shared_services') || 'Shared Services'}</option>
           </select>
         </label>
         <!-- refresh button removed; chart auto-updates on filter changes -->
@@ -125,36 +140,35 @@ export class MayorAnalytics {
   }
 
   render() {
-    const t = i18nT;
     const root = document.getElementById(this.containerId);
     if (!root) return;
     root.innerHTML = `
       <div class="max-w-6xl mx-auto px-4 py-6">
         <div class="mb-4">
-          <button id="analytics-back" class="btn-secondary h-10 px-3 flex items-center justify-center text-center">${t('common.back') || 'Back'}</button>
+          <button id="analytics-back" class="btn-secondary h-10 px-3 flex items-center justify-center text-center">${i18next.t('common.back') || 'Back'}</button>
         </div>
         <div class="flex items-center justify-between mb-6">
-          <h1 class="text-2xl font-bold">${t('mayor.analytics') || 'Analytics'}</h1>
+          <h1 class="text-2xl font-bold">${i18next.t('mayor.analytics') || 'Analytics'}</h1>
         </div>
-        ${this.renderControls()}
+        <div id="analytics-controls">${this.renderControls()}</div>
         <div class="card">
           <canvas id="analyticsChart" height="260"></canvas>
         </div>
         <div class="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
           <div class="card p-2 text-center">
-            <h3 class="text-xs font-medium mb-1">${i18nT('department.parks_green_spaces') || 'Parks'}</h3>
+            <h3 class="text-xs font-medium mb-1">${i18next.t('mayor.departments.parks_green_spaces') || 'Parks'}</h3>
             <canvas id="pie-parks" height="120"></canvas>
           </div>
           <div class="card p-2 text-center">
-            <h3 class="text-xs font-medium mb-1">${i18nT('department.urban_planning') || 'Urban Planning'}</h3>
+            <h3 class="text-xs font-medium mb-1">${i18next.t('mayor.departments.urban_planning') || 'Urban Planning'}</h3>
             <canvas id="pie-urban" height="120"></canvas>
           </div>
           <div class="card p-2 text-center">
-            <h3 class="text-xs font-medium mb-1">${i18nT('department.sanitation_health') || 'Sanitation'}</h3>
+            <h3 class="text-xs font-medium mb-1">${i18next.t('mayor.departments.sanitation_health') || 'Sanitation'}</h3>
             <canvas id="pie-sanitation" height="120"></canvas>
           </div>
           <div class="card p-2 text-center">
-            <h3 class="text-xs font-medium mb-1">${i18nT('department.shared_services') || 'Shared Services'}</h3>
+            <h3 class="text-xs font-medium mb-1">${i18next.t('mayor.departments.shared_services') || 'Shared Services'}</h3>
             <canvas id="pie-shared" height="120"></canvas>
           </div>
           
@@ -184,7 +198,7 @@ export class MayorAnalytics {
 
     // initialize flatpickr calendars for better UX
     try {
-      const lang = getCurrentLanguage && getCurrentLanguage();
+      const lang = i18next.language || 'fr';
       if (startEl) {
         flatpickr(startEl, {
           dateFormat: 'd/m/Y',
@@ -259,7 +273,7 @@ export class MayorAnalytics {
     });
 
     // Prepare colors and labels
-    const statusLabels = statuses.map(s => i18nT(`reports.status.${s}`) || s);
+    const statusLabels = statuses.map(s => i18next.t(`reports.status.${s}`) || s);
     const statusColors = ['#6B7280','#3B82F6','#F97316','#F59E0B','#10B981','#374151'];
 
     // Render per-department pies
@@ -364,8 +378,15 @@ export class MayorAnalytics {
     const datasets = (prepared.series || []).map((s, idx) => ({ label: s.label, data: s.data, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true }));
     if (this.chart) { this.chart.destroy(); this.chart = null; }
     const ctx = canvas.getContext('2d');
-    // display x-axis labels in DD/MM/YYYY (French) format
-    const labelsFormatted = labels.map(l => this._formatFrench(l));
+    // display x-axis labels in localized date format
+    const lang = i18next.language || 'fr';
+    const formatLocalized = (iso) => {
+      if (!iso) return '';
+      const date = new Date(iso);
+      const locale = (lang === 'en' ? 'en-US' : (lang === 'ar' ? 'ar-TN' : 'fr-FR'));
+      return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+    };
+    const labelsFormatted = labels.map(l => formatLocalized(l));
     this.chart = new Chart(ctx, {
       type: this.state.viz === 'bar' ? 'bar' : 'line',
       data: { labels: labelsFormatted, datasets },

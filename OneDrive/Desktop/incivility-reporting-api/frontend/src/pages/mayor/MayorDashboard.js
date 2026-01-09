@@ -27,6 +27,24 @@ function local(key, fallback, vars) {
   }
 }
 
+// Date utility functions
+function formatFrench(dateString) {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function parseFrenchToIso(frenchDate) {
+  if (!frenchDate) return null;
+  const parts = frenchDate.split('/');
+  if (parts.length !== 3) return null;
+  const [day, month, year] = parts;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
 export class MayorDashboard {
   constructor() {
     this.stats = null;
@@ -39,6 +57,22 @@ export class MayorDashboard {
     } catch (e) { /* ignore */ }
   }
 
+  getLocalizedMunicipalityName(name) {
+    if (!name) return '';
+    const lang = (i18next.language || 'fr').split('-')[0];
+    // Simple mapping for known municipalities
+    const municipalityMap = {
+      'Ksibet el-Médiouni': {
+        fr: 'Ksibet el-Médiouni',
+        en: 'Ksibet el-Médiouni',
+        ar: 'قصيبة المديوني'
+      }
+      // Add more as needed
+    };
+    const mapping = municipalityMap[name];
+    return mapping ? (mapping[lang] || name) : name;
+  }
+
   async render() {
     const t = i18next.t.bind(i18next);
 
@@ -48,11 +82,11 @@ export class MayorDashboard {
           <!-- Header -->
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
             <div>
-              <h1 class="text-3xl font-bold text-dark-gray">Tableau de bord - Maire</h1>
+              <h1 class="text-3xl font-bold text-dark-gray">${t('mayor.dashboard')}</h1>
               <p class="text-neutral-gray-600 mt-2">${t('mayor.welcome')}</p>
             </div>
             <div class="flex items-center gap-3">
-              <button id="create-official-in-header" class="btn-primary h-10 inline-flex items-center justify-center text-sm font-semibold">➕ ${t('mayor.createOfficial') || 'Ajouter un agent'}</button>
+              <button id="create-official-in-header" class="btn-primary h-10 inline-flex items-center justify-center text-sm font-semibold">➕ ${t('mayor.createOfficial') || 'Create Official'}</button>
               <button id="manage-budget-btn" class="btn-secondary h-10 px-4 text-sm font-semibold inline-flex items-center justify-center text-center" style="min-width:140px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t('mayor.manageBudgetTitle') || t('mayor.manageBudget') || 'Gérer le budget'}</button>
               <button id="mayor-dashboard-logout" class="btn-outline h-10 inline-flex items-center justify-center text-sm font-semibold">
                 <span class="text-center w-full">${t('nav.logout')}</span>
@@ -65,21 +99,21 @@ export class MayorDashboard {
             <div class="flex items-end gap-4 flex-wrap">
               <div class="flex items-center gap-3">
                 <div class="flex flex-col text-sm">
-                  <label class="text-xs text-neutral-gray-600 mb-1">Date début</label>
-                  <input type="text" id="stats-start-date" placeholder="JJ/MM/AAAA" class="input-field h-10 w-40 text-sm" />
+                  <label class="text-xs text-neutral-gray-600 mb-1">${t('mayor.startDateLabel')}</label>
+                  <input type="text" id="stats-start-date" placeholder="${t('mayor.datePlaceholder') || 'JJ/MM/AAAA'}" class="input-field h-10 w-40 text-sm" />
                 </div>
                 <div class="flex flex-col text-sm">
-                  <label class="text-xs text-neutral-gray-600 mb-1">Date fin</label>
-                  <input type="text" id="stats-end-date" placeholder="JJ/MM/AAAA" class="input-field h-10 w-40 text-sm" />
+                  <label class="text-xs text-neutral-gray-600 mb-1">${t('mayor.endDateLabel')}</label>
+                  <input type="text" id="stats-end-date" placeholder="${t('mayor.datePlaceholder') || 'JJ/MM/AAAA'}" class="input-field h-10 w-40 text-sm" />
                 </div>
               </div>
 
               <div class="flex items-center gap-2">
-                <button id="stats-last-7" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">7j</button>
-                <button id="stats-last-30" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">30j</button>
-                <button id="stats-last-90" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">90j</button>
-                <button id="apply-stats-range" class="inline-flex items-center justify-center h-10 w-36 text-sm btn-secondary box-border leading-none py-2 px-3">Appliquer</button>
-                <button id="stats-reset" class="inline-flex items-center justify-center h-10 w-36 text-sm btn-outline box-border leading-none py-2 px-3">Réinitialiser</button>
+                <button id="stats-last-7" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">${t('mayor.quickRange.last7')}</button>
+                <button id="stats-last-30" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">${t('mayor.quickRange.last30')}</button>
+                <button id="stats-last-90" class="inline-flex items-center justify-center h-10 w-12 text-sm btn-outline box-border leading-none py-2 px-3">${t('mayor.quickRange.last90')}</button>
+                <button id="apply-stats-range" class="inline-flex items-center justify-center h-10 w-36 text-sm btn-secondary box-border leading-none py-2 px-3">${t('mayor.apply')}</button>
+                <button id="stats-reset" class="inline-flex items-center justify-center h-10 w-36 text-sm btn-outline box-border leading-none py-2 px-3">${t('mayor.reset')}</button>
               </div>
             </div>
           </div>
@@ -98,8 +132,8 @@ export class MayorDashboard {
 
             <div class="mb-6">
               <div class="bg-white rounded-lg shadow-sm p-6">
-                <h4 class="text-sm font-medium text-dark-gray">Alertes</h4>
-                <div id="budgetAlertsList" class="mt-2"><p class="text-sm text-neutral-gray-500">Aucune alerte</p></div>
+                <h4 class="text-sm font-medium text-dark-gray">${local('mayor.alerts', 'Alertes')}</h4>
+                <div id="budgetAlertsList" class="mt-2"><p class="text-sm text-neutral-gray-500">${local('mayor.noAlerts', 'Aucune alerte')}</p></div>
               </div>
             </div>
 
@@ -142,7 +176,7 @@ export class MayorDashboard {
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
               <div class="bg-white rounded-lg shadow-sm p-6 h-96 flex flex-col">
                 <div class="flex items-center justify-between mb-2">
-                  <h3 class="font-semibold text-dark-gray">🚛 Ressources disponibles</h3>
+                  <h3 class="font-semibold text-dark-gray">🚛 ${t('mayor.quickActions')}</h3>
                 </div>
                 <div id="quickResourcesContainer" class="flex-1 overflow-auto mt-2 space-y-2"></div>
               </div>
@@ -257,6 +291,74 @@ export class MayorDashboard {
       });
     }
 
+    // Update department option labels (modal + recent filter) and subscribe to language changes
+    const updateDepartmentOptions = () => {
+      try {
+        const lang = i18next.language || (i18next.options && i18next.options.lng) || 'fr';
+        console.log('updateDepartmentOptions: running for lang=', lang);
+        const selIds = ['create-department-key','recent-department-filter'];
+        selIds.forEach(id => {
+          const sel = document.getElementById(id);
+          if (!sel) return;
+          Array.from(sel.options).forEach(opt => {
+            try {
+              if (!opt || typeof opt.value !== 'string') return;
+              if (opt.value === '') {
+                // keep placeholder/select all option
+                if (id === 'recent-department-filter') opt.textContent = t('mayor.allDepartments') || opt.textContent;
+                return;
+              }
+              const key = `departments.${opt.value}`;
+              const key2 = `department.${opt.value}`;
+              let name = null;
+              try {
+                // Prefer explicit lookup in the current language (avoid fallback to 'fr')
+                if (i18next.exists && i18next.exists(key, { lng: lang })) {
+                  name = i18next.t(key, { lng: lang });
+                  console.log('updateDepartmentOptions: use i18next key', key, '->', name);
+                } else if (i18next.exists && i18next.exists(key2, { lng: lang })) {
+                  name = i18next.t(key2, { lng: lang });
+                  console.log('updateDepartmentOptions: use i18next key', key2, '->', name);
+                } else {
+                  // Try static translations object for exact language
+                  name = translations[lang] && translations[lang].translation && (translations[lang].translation.departments && translations[lang].translation.departments[opt.value] || translations[lang].translation.department && translations[lang].translation.department[opt.value]);
+                  if (name) console.log('updateDepartmentOptions: use static translations', opt.value, '->', name);
+                }
+              } catch (e) { /* ignore */ }
+              if (!name) name = opt.textContent || opt.value;
+              console.log('updateDepartmentOptions: set', id, opt.value, '->', name);
+              opt.textContent = name;
+            } catch (e) { /* ignore per-option errors */ }
+          });
+        });
+      } catch (e) { console.warn('Failed to update department options', e); }
+    };
+
+    // Initial update and subscribe
+    try { updateDepartmentOptions(); } catch (e) {}
+    if (i18next && typeof i18next.on === 'function') i18next.on('languageChanged', updateDepartmentOptions);
+
+    // Update suggestions and title when language changes
+    const updateSuggestionsAndTitle = () => {
+      try {
+        this.renderAISuggestions();
+        // Update the suggestions title
+        const titleEl = document.querySelector('#aiSuggestionsContainer').parentElement.querySelector('h2');
+        if (titleEl) {
+          titleEl.textContent = i18next.t('mayor.dataDrivenRecommendations', 'Priority Recommendations');
+        }
+      } catch (e) { console.warn('Failed to update suggestions and title on language change', e); }
+    };
+    if (i18next && typeof i18next.on === 'function') i18next.on('languageChanged', updateSuggestionsAndTitle);
+
+    // Update recent reports when language changes
+    const updateRecentReports = () => {
+      try {
+        this.renderRecentReports();
+      } catch (e) { console.warn('Failed to update recent reports on language change', e); }
+    };
+    if (i18next && typeof i18next.on === 'function') i18next.on('languageChanged', updateRecentReports);
+
     // Manage budget button in header
     const manageBtn = document.getElementById('manage-budget-btn');
     if (manageBtn) {
@@ -332,6 +434,12 @@ export class MayorDashboard {
 
   getLocalizedName(item) {
     if (!item) return '';
+    // First try to use our translation mapping
+    const translatedName = i18next.t(`common.resources.${item.name}`, item.name);
+    if (translatedName !== item.name) {
+      return translatedName;
+    }
+    // Fallback to the original logic
     const langFull = i18next.language || '';
     const lang = (langFull || '').split('-')[0];
     // prefer explicit lang field, then fallbacks
@@ -646,11 +754,19 @@ export class MayorDashboard {
     startInput.value = formatFrench(prior.toISOString().slice(0,10));
     endInput.value = formatFrench(now.toISOString().slice(0,10));
 
-    // Initialize flatpickr with French format
+    // Initialize flatpickr with French format (only pass locale when defined)
     try {
-      const lang = (i18next.language || '').startsWith('fr') ? 'fr' : undefined;
-      if (startInput) flatpickr(startInput, { dateFormat: 'd/m/Y', defaultDate: startInput.value, locale: lang });
-      if (endInput) flatpickr(endInput, { dateFormat: 'd/m/Y', defaultDate: endInput.value, locale: lang });
+      const isFr = (i18next.language || '').startsWith('fr');
+      if (startInput) {
+        const opts = { dateFormat: 'd/m/Y', defaultDate: startInput.value };
+        if (isFr) opts.locale = 'fr';
+        flatpickr(startInput, opts);
+      }
+      if (endInput) {
+        const opts2 = { dateFormat: 'd/m/Y', defaultDate: endInput.value };
+        if (isFr) opts2.locale = 'fr';
+        flatpickr(endInput, opts2);
+      }
     } catch (e) {
       console.warn('flatpickr init failed for mayor dashboard', e);
     }
@@ -676,26 +792,26 @@ export class MayorDashboard {
     last30Btn?.addEventListener('click', async () => {
       const now = new Date();
       const prior = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      startInput.value = toISODate(prior);
-      endInput.value = toISODate(now);
-      await this.loadStats({ start_date: startInput.value, end_date: endInput.value });
+      startInput.value = formatFrench(prior.toISOString().slice(0,10));
+      endInput.value = formatFrench(now.toISOString().slice(0,10));
+      await this.loadStats({ start_date: parseFrenchToIso(startInput.value), end_date: parseFrenchToIso(endInput.value) });
     });
 
     last90Btn?.addEventListener('click', async () => {
       const now = new Date();
       const prior = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-      startInput.value = toISODate(prior);
-      endInput.value = toISODate(now);
-      await this.loadStats({ start_date: startInput.value, end_date: endInput.value });
+      startInput.value = formatFrench(prior.toISOString().slice(0,10));
+      endInput.value = formatFrench(now.toISOString().slice(0,10));
+      await this.loadStats({ start_date: parseFrenchToIso(startInput.value), end_date: parseFrenchToIso(endInput.value) });
     });
 
     resetBtn?.addEventListener('click', async () => {
       // Reset to default last 7 days
       const now = new Date();
       const prior = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      startInput.value = toISODate(prior);
-      endInput.value = toISODate(now);
-      await this.loadStats({ start_date: startInput.value, end_date: endInput.value });
+      startInput.value = formatFrench(prior.toISOString().slice(0,10));
+      endInput.value = formatFrench(now.toISOString().slice(0,10));
+      await this.loadStats({ start_date: parseFrenchToIso(startInput.value), end_date: parseFrenchToIso(endInput.value) });
     });
   }
 
@@ -746,7 +862,8 @@ export class MayorDashboard {
       if (this._recentTriggeredByQuickRange) {
         try {
           const n = (response.reports || []).length;
-          showToast(n === 0 ? 'Aucun rapport' : `${n} rapports chargés`, 'info');
+          const message = n === 0 ? i18next.t('mayor.noReports', 'No recent reports') : i18next.t('mayor.reportsLoaded', '{{count}} reports loaded', { count: n });
+          showToast(message, 'info');
         } catch (e) {}
         this._recentTriggeredByQuickRange = false;
       }
@@ -847,7 +964,7 @@ export class MayorDashboard {
     if (!container) return;
 
     if (this.recentReports.length === 0) {
-      container.innerHTML = '<p class="text-neutral-gray-500 text-center py-4">Aucun rapport</p>';
+      container.innerHTML = `<p class="text-neutral-gray-500 text-center py-4">${t('mayor.noReports', 'No recent reports')}</p>`;
       return;
     }
 
@@ -866,7 +983,7 @@ export class MayorDashboard {
       const badge = StatusBadge(report.status) || '';
       const title = report.title || '';
       const desc = report.description || '';
-      const muni = report.municipality_name;
+      const muni = this.getLocalizedMunicipalityName(report.municipality_name);
       const date = formatDate(report.created_at);
       const colorClass = this.getSeverityColorClass(report.severity);
       const caseId = report.case_id || report.id;
@@ -1068,7 +1185,7 @@ export class MayorDashboard {
       // Fallback to mock data for demo
       this.aiSuggestions = [
         {
-          id: 1,
+          id: 'potholes',
           priority: 'high',
           title: 'Augmentation des rapports de nids-de-poule',
           description: 'Les rapports de nids-de-poule ont augmenté de 45% ce mois-ci dans le quartier Centre-Ville.',
@@ -1076,7 +1193,7 @@ export class MayorDashboard {
           category: 'Infrastructure'
         },
         {
-          id: 2,
+          id: 'waste',
           priority: 'medium',
           title: 'Efficacité de la collecte des déchets',
           description: 'Le taux de résolution des incidents liés aux déchets est de 20% supérieur à la moyenne.',
@@ -1093,29 +1210,41 @@ export class MayorDashboard {
     if (!container) return;
 
     if (this.aiSuggestions.length === 0) {
-      container.innerHTML = '<p class="text-neutral-gray-500 text-center py-4">Aucune suggestion disponible</p>';
+      container.innerHTML = `<p class="text-neutral-gray-500 text-center py-4">${i18next.t('mayor.noSuggestions', 'No suggestions available')}</p>`;
       return;
     }
 
     container.innerHTML = `
       <div class="space-y-4">
-        ${this.aiSuggestions.map(suggestion => `
+        ${this.aiSuggestions.map(suggestion => {
+          // Try to translate using demo suggestions keys, fallback to raw data
+          const titleKey = `mayor.demoSuggestions.${suggestion.id}.title`;
+          const descKey = `mayor.demoSuggestions.${suggestion.id}.description`;
+          const actionKey = `mayor.demoSuggestions.${suggestion.id}.action`;
+          const categoryKey = `mayor.demoSuggestions.${suggestion.id}.category`;
+          
+          const title = i18next.t(titleKey, suggestion.title);
+          const description = i18next.t(descKey, suggestion.description);
+          const action = i18next.t(actionKey, suggestion.action);
+          const category = i18next.t(categoryKey, suggestion.category);
+          
+          return `
           <div class="border-l-4 ${this.getPriorityBorderClass(suggestion.priority)} bg-gray-50 p-4 rounded">
             <div class="flex items-start justify-between mb-2">
-              <h4 class="font-semibold text-dark-gray">${suggestion.title}</h4>
+              <h4 class="font-semibold text-dark-gray">${title}</h4>
               <span class="text-xs px-2 py-1 rounded-full ${this.getPriorityClass(suggestion.priority)}">
-                ${suggestion.priority}
+                ${i18next.t(`mayor.priority.${suggestion.priority}`, suggestion.priority)}
               </span>
             </div>
-            <p class="text-sm text-neutral-gray-600 mb-2">${suggestion.description}</p>
+            <p class="text-sm text-neutral-gray-600 mb-2">${description}</p>
             <div class="flex justify-between items-center">
-              <span class="text-xs text-neutral-gray-500">📁 ${suggestion.category}</span>
+              <span class="text-xs text-neutral-gray-500">📁 ${category}</span>
               <button class="text-sm text-primary-blue hover:underline">
-                ${suggestion.action} →
+                ${action} →
               </button>
             </div>
           </div>
-        `).join('')}
+        `}).join('')}
       </div>
     `;
   }
@@ -1213,17 +1342,21 @@ export class MayorDashboard {
 
     container.innerHTML = `
       <div class="space-y-2">
-        ${alerts.map(a => `
-          <div class="p-2 border-l-4 ${a.alert_level === 'critical' || a.level === 'critical' ? 'border-red-500' : a.alert_level === 'warning' || a.level === 'warning' ? 'border-yellow-400' : 'border-gray-300'} bg-white rounded">
+        ${alerts.map(a => {
+          const level = a.alert_level || a.level || 'normal';
+          const levelText = t(`mayor.alertLevels.${level}`) || level;
+          return `
+          <div class="p-2 border-l-4 ${level === 'critical' ? 'border-red-500' : level === 'warning' ? 'border-yellow-400' : 'border-gray-300'} bg-white rounded">
             <div class="flex justify-between items-start">
               <div>
                 <p class="text-sm font-medium text-dark-gray">${a.department ? a.department : ''}</p>
                 <p class="text-xs text-neutral-gray-600">${a.message || a.type || ''}</p>
+                <p class="text-xs font-medium ${level === 'critical' ? 'text-red-600' : level === 'warning' ? 'text-yellow-600' : 'text-gray-600'}">${levelText}</p>
               </div>
               ${a.projected_date ? `<p class="text-xs text-red-600">${new Date(a.projected_date).toLocaleDateString()}</p>` : ''}
             </div>
           </div>
-        `).join('')}
+        `}).join('')}
       </div>
     `;
   }
@@ -1291,7 +1424,7 @@ export class MayorDashboard {
     if (!container) return;
 
     if (approvals.length === 0) {
-      container.innerHTML = '<p class="text-neutral-gray-500 text-sm text-center py-2">Aucune approbation en attente</p>';
+      container.innerHTML = `<p class="text-neutral-gray-500 text-sm text-center py-2">${t('mayor.noApprovals') || 'Aucune approbation en attente'}</p>`;
       return;
     }
 
@@ -1419,8 +1552,10 @@ export class MayorDashboard {
     } catch (e) { /* ignore */ }
 
     // Attach delegated handlers for the rendered buttons
-    container.querySelectorAll('.btn-approval-action').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
+    if (!container.__approvalsHandlersAttached) {
+      container.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.btn-approval-action');
+        if (!btn) return;
         e.stopPropagation();
         const action = btn.getAttribute('data-action');
         const reqId = btn.getAttribute('data-request-id');
@@ -1445,7 +1580,8 @@ export class MayorDashboard {
           showToast(msg, 'error');
         } finally { hideLoading(); }
       });
-    });
+      container.__approvalsHandlersAttached = true;
+    }
   }
 
   renderSkeletonCards(count) {

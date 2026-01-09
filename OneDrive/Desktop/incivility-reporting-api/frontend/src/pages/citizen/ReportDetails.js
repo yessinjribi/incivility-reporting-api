@@ -329,6 +329,35 @@ export class ReportDetails {
       });
     }
 
+    // Also include events from status_history / history / timeline if present
+    const candidates = this.report.status_history || this.report.history || this.report.timeline || [];
+    if (Array.isArray(candidates)) {
+      for (const ev of candidates) {
+        const raw = (ev.status || ev.name || ev.event || ev.action || '').toString().toLowerCase();
+        const ts = ev.created_at || ev.timestamp || ev.time || ev.at || ev.date || ev.date_at || ev.updated_at;
+        if (!ts) continue;
+
+        // skip if time already represented
+        if (events.some(e => e.time && String(e.time) === String(ts))) continue;
+
+        if (raw.includes('in_progress') || raw.includes('in progress') || raw.includes('started')) {
+          events.push({ icon: '🔄', label: t('reports.timeline.inProgress'), time: ts, color: 'blue' });
+        } else if (raw.includes('resolved') || raw.includes('completed') || raw.includes('done')) {
+          events.push({ icon: '✅', label: t('reports.timeline.resolved'), time: ts, color: 'green' });
+        } else if (raw.includes('assigned')) {
+          events.push({ icon: '👷', label: t('reports.timeline.assigned'), time: ts, color: 'orange' });
+        } else if (raw.includes('validated')) {
+          events.push({ icon: '✓', label: t('reports.timeline.validated'), time: ts, color: 'purple' });
+        } else {
+          // generic event
+          events.push({ icon: 'ℹ️', label: ev.title || ev.label || (ev.message || raw), time: ts, color: 'gray' });
+        }
+      }
+    }
+
+    // sort by time ascending
+    events.sort((a, b) => new Date(a.time) - new Date(b.time));
+
     return events.map(event => {
       const abs = formatDate(event.time, 'short');
       const dh = getDaysHours(event.time);

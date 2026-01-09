@@ -55,16 +55,7 @@ export class LoginPage {
                 />
               </div>
 
-              <!-- Remember Me & Forgot Password -->
-              <div class="flex items-center justify-between text-sm">
-                <label class="flex items-center">
-                  <input type="checkbox" id="remember_me" class="rounded text-primary-500 focus:ring-primary-400 mr-2 rtl:mr-0 rtl:ml-2">
-                  <span class="text-neutral-700">${t('auth.remember_me')}</span>
-                </label>
-                <a href="/auth/forgot-password" data-link class="text-primary-500 hover:text-primary-600">
-                  ${t('auth.forgot_password')}
-                </a>
-              </div>
+              <!-- Remember me / Forgot password removed per request -->
 
               <!-- Submit Button -->
               <button type="submit" id="submit-btn" class="w-full btn-primary">
@@ -119,13 +110,13 @@ export class LoginPage {
         // Show success message
         showToast(t('common.success'), 'success');
 
-        // Redirect to citizen dashboard
-        setTimeout(() => {
-          const redirectTarget = consumeWizardRedirect();
-          const destination = redirectTarget?.path || '/citizen/dashboard';
-          const state = redirectTarget?.context || undefined;
-          router.navigate(destination, { replace: true, state });
-        }, 1000);
+        // Redirect immediately
+        const redirectTarget = consumeWizardRedirect();
+        console.log('[Login] Redirect target after login:', redirectTarget);
+        const destination = redirectTarget?.path || '/citizen/dashboard';
+        const state = redirectTarget?.context || undefined;
+        console.log('[Login] Navigating to:', destination, 'with state:', state);
+        router.navigate(destination, { replace: true, state });
 
       } catch (error) {
         submitBtn.disabled = false;

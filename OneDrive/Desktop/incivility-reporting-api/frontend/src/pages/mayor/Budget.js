@@ -151,7 +151,7 @@ export class MayorBudget {
         <div class="grid grid-cols-1 gap-4 mb-6 md:grid-cols-1">
           <div class="card p-4 w-full">
             <div class="text-center mb-4">
-              <h3 class="text-lg font-medium">Aperçu du Budget</h3>
+              <h3 class="text-lg font-medium">${t('mayor.budgetSummary') || 'Aperçu du Budget'}</h3>
             </div>
 
             <!-- 3 Budget Fields -->
@@ -159,19 +159,19 @@ export class MayorBudget {
               <!-- Total Municipality Budget -->
               <div class="text-center p-3 bg-blue-50 rounded-lg border">
                 <div class="text-lg font-bold text-blue-600">${this.formatCurrency(summary.total_budget)}</div>
-                <div class="text-xs text-gray-600 mt-1">Budget Total</div>
+                <div class="text-xs text-gray-600 mt-1">${t('mayor.overallBudget') || 'Budget Total'}</div>
               </div>
               
               <!-- Total Allocated to Departments -->
               <div class="text-center p-3 bg-green-50 rounded-lg border">
                 <div class="text-lg font-bold text-green-600">${this.formatCurrency(summary.total_allocated)}</div>
-                <div class="text-xs text-gray-600 mt-1">Total Alloué</div>
+                <div class="text-xs text-gray-600 mt-1">${t('mayor.totalAllocated') || 'Total Alloué'}</div>
               </div>
               
               <!-- Remaining Budget -->
               <div class="text-center p-3 bg-purple-50 rounded-lg border">
                 <div class="text-lg font-bold text-purple-600">${this.formatCurrency(summary.total_remaining)}</div>
-                <div class="text-xs text-gray-600 mt-1">Budget Restant</div>
+                <div class="text-xs text-gray-600 mt-1">${t('mayor.totalRemaining') || 'Budget Restant'}</div>
               </div>
             </div>
 
@@ -192,7 +192,7 @@ export class MayorBudget {
         <div class="grid grid-cols-1 gap-4 mb-6">
           <div class="card p-4 w-full">
             <div class="text-center mb-4">
-              <h3 class="text-lg font-medium">Historique du Budget</h3>
+              <h3 class="text-lg font-medium">${t('mayor.budgetHistory') || 'Historique du Budget'}</h3>
             </div>
             
             <div class="max-h-96 overflow-y-auto space-y-3" id="budget-history-container">
@@ -202,7 +202,7 @@ export class MayorBudget {
         </div>
 
         <div class="mb-4">
-          <h2 class="text-lg font-semibold">${t('mayor.departments') || 'Departments'}</h2>
+          <h2 class="text-lg font-semibold">${t('mayor.departmentsTitle') || 'Departments'}</h2>
         </div>
 
         <div id="departments-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -218,15 +218,15 @@ export class MayorBudget {
       <!-- Edit modal -->
       <div id="budget-edit-modal" class="hidden fixed inset-0 bg-black bg-opacity-40 items-center justify-center">
         <div class="bg-white rounded p-4 w-full max-w-lg">
-          <h3 class="text-lg font-semibold mb-2">Allouer au Département</h3>
+          <h3 class="text-lg font-semibold mb-2">${t('mayor.allocateToDepartment') || 'Allouer au Département'}</h3>
           <form id="budget-edit-form">
             <div class="mb-2">
-              <label class="block text-sm">Montant à allouer</label>
+              <label class="block text-sm">${t('mayor.amountToAllocate') || 'Montant à allouer'}</label>
               <input id="edit-allocated" type="text" inputmode="numeric" placeholder="0" class="border rounded w-full px-2 h-10" />
             </div>
             <div class="flex gap-2 justify-end">
-              <button type="button" id="edit-cancel" class="btn-secondary">Annuler</button>
-              <button type="submit" id="edit-save" class="btn-primary">Allouer</button>
+              <button type="button" id="edit-cancel" class="btn-secondary">${t('common.cancel') || 'Annuler'}</button>
+              <button type="submit" id="edit-save" class="btn-primary">${t('mayor.allocate') || 'Allouer'}</button>
             </div>
           </form>
         </div>
@@ -272,15 +272,15 @@ export class MayorBudget {
     const usagePct = b.usage_percentage || 0;
     const alert = b.alert_level || null; // 'normal'|'warning'|'critical'
     const alertLabel = alert === 'critical' ? 'critical' : (alert === 'warning' ? 'warning' : 'ok');
-    const deptLabel = i18next.t(`reports.department.${b.key}`) || i18next.t(`department.${b.key}`) || b.name || b.key;
+    const deptLabel = i18next.t(`mayor.departments.${b.key}`) || i18next.t(`reports.department.${b.key}`) || i18next.t(`department.${b.key}`) || b.name || b.key;
     const spentLabel = this.safeT('mayor.totalSpent') || 'spent';
     const allocateLabel = this.safeT('mayor.allocate') || 'Allocate';
-    const alertText = alert ? (i18next.t(`mayor.alerts.${alert}`) || alertLabel) : '';
+    const alertText = alert ? (i18next.t(`mayor.alertLevels.${alert}`) || alertLabel) : '';
     return `
       <div class="card p-3 flex items-center justify-between">
         <div>
           <div class="text-sm font-medium">${deptLabel}</div>
-          <div class="text-xs text-gray-600" style="margin-bottom: 8px;">${b.department_head || b.head_name || 'Aucun chef de département'}</div>
+          <div class="text-xs text-gray-600" style="margin-bottom: 8px;">${b.department_head || b.head_name || (this.safeT('mayor.noDepartmentHead') || 'Aucun chef de département')}</div>
           <div class="text-sm mt-2">
             <strong>${this.safeT('mayor.allocated') || 'Allocated'}:</strong> ${this.formatCurrency(b.allocated || 0)} &nbsp;&nbsp; 
             <strong>${this.safeT('mayor.totalSpent') || 'Depense'}:</strong> ${this.formatCurrency(b.spent || 0)}
@@ -565,14 +565,16 @@ export class MayorBudget {
     if (!this.budgetHistory || this.budgetHistory.length === 0) {
       return `
         <div class="text-center py-8 text-gray-500">
-          <div class="text-sm">Aucune opération budgétaire pour le moment</div>
+          <div class="text-sm">${this.safeT('mayor.noBudgetOperations') || 'Aucune opération budgétaire pour le moment'}</div>
         </div>
       `;
     }
 
     return this.budgetHistory.map(item => {
-      // Format date in French format
-      const date = new Date(item.created_at).toLocaleString('fr-FR', {
+      // Format date based on current language
+      const lang = getCurrentLanguage() || 'fr';
+      const locale = (lang === 'en' ? 'en-US' : (lang === 'ar' ? 'ar-TN' : 'fr-FR'));
+      const date = new Date(item.created_at).toLocaleString(locale, {
         year: 'numeric',
         month: 'numeric', 
         day: 'numeric',
@@ -587,18 +589,18 @@ export class MayorBudget {
       let iconColor = 'bg-blue-500';
       
       if (item.type === 'municipality_budget') {
-        description = `Budget incrémenté de ${amount}`;
+        description = `${this.safeT('mayor.budgetIncrementedBy') || 'Budget incrémenté de'} ${amount}`;
         iconColor = 'bg-blue-500';
       } else if (item.type === 'department_allocation') {
         const deptName = this.getDepartmentDisplayName(item.department_name || item.department || 'Unknown Department');
-        description = `Alloué ${amount} au département ${deptName}`;
+        description = `${this.safeT('mayor.allocatedToDepartment') || 'Alloué'} ${amount} ${this.safeT('mayor.toDepartment') || 'au département'} ${deptName}`;
         iconColor = 'bg-green-500';
       }
       
       // Handle note localization
       let note = item.note;
-      if (note === 'Increment via mayor overall endpoint') {
-        note = 'Ajouté par le maire';
+      if (note && (note.includes('Increment via mayor') || note === 'Increment via mayor overall endpoint' || note === 'Increment via mayor endpoint')) {
+        note = this.safeT('mayor.incrementViaMayor') || note;
       }
       
       return `
@@ -621,13 +623,16 @@ export class MayorBudget {
   }
 
   getDepartmentDisplayName(deptKey) {
-    const deptNames = {
-      'parks_green_spaces': 'Parcs et Espaces Verts',
-      'urban_planning': 'Urbanisme',
-      'sanitation_health': 'Assainissement et Santé',
-      'shared_services': 'Services Partagés'
-    };
-    return deptNames[deptKey] || deptKey;
+    // Prefer i18n translations (departments or department namespaces), fallback to key
+    try {
+      const k1 = `departments.${deptKey}`;
+      const k2 = `department.${deptKey}`;
+      const v1 = this.safeT ? this.safeT(k1) : i18next.t(k1);
+      if (v1) return v1;
+      const v2 = this.safeT ? this.safeT(k2) : i18next.t(k2);
+      if (v2) return v2;
+    } catch (e) { /* ignore */ }
+    return deptKey;
   }
 
   formatCurrency(v) {

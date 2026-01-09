@@ -3,6 +3,8 @@
  * Compresses images client-side before upload to reduce bandwidth and storage
  */
 
+import { t } from 'i18next';
+
 export const compressImage = async (file, options = {}) => {
   const {
     maxWidth = 1920,
@@ -93,14 +95,14 @@ export const validateImage = (file) => {
   if (!allowedTypes.includes(file.type)) {
     return {
       valid: false,
-      error: 'File type not allowed. Please upload JPG, PNG, or WebP images.'
+      error: t('common.errors.fileTypeNotAllowed')
     };
   }
   
   if (fileSizeMB > maxSizeMB) {
     return {
       valid: false,
-      error: `File size (${fileSizeMB.toFixed(2)}MB) exceeds ${maxSizeMB}MB limit.`
+      error: t('common.errors.fileSizeExceeded', { size: fileSizeMB.toFixed(2), limit: maxSizeMB })
     };
   }
   

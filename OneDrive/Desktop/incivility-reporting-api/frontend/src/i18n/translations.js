@@ -26,6 +26,35 @@ export const translations = {
           quarter: 'Trimestre',
           month: 'Mois',
           week: 'Semaine'
+        },
+        errors: {
+          generic: 'Une erreur est survenue',
+          unauthorized: 'Accès non autorisé',
+          notFound: 'Ressource non trouvée',
+          serverError: 'Erreur serveur. Veuillez réessayer plus tard.',
+          networkError: 'Erreur de réseau. Vérifiez votre connexion.',
+          validationError: 'Erreur de validation',
+          authenticationError: 'Erreur d\'authentification',
+          permissionDenied: 'Permission refusée',
+          fileTypeNotAllowed: 'Type de fichier non autorisé. Veuillez télécharger des images JPG, PNG ou WebP.',
+          fileSizeExceeded: 'La taille du fichier ({{size}}MB) dépasse la limite de {{limit}}MB.'
+        },
+        resources: {
+          'Trash Cans/Bins': 'Poubelles/Bacs',
+          'Brooms': 'Balais',
+          'Shovels': 'Pelles',
+          'Wheelbarrows': 'Brouettes',
+          'Safety Vests': 'Gilets de sécurité',
+          'Protective Gloves': 'Gants de protection',
+          'Face Masks': 'Masques de protection',
+          'Fuel (Diesel)': 'Carburant (Diesel)',
+          'Detergent (Industrial)': 'Détergent (Industriel)',
+          'Disinfectant': 'Désinfectant',
+          'Trash Bags': 'Sacs à ordures',
+          'Uniforms': 'Uniformes',
+          'Engine Oil': 'Huile moteur',
+          'Garbage Truck - 5 Tons': 'Camion à ordures - 5 tonnes',
+          'Water Truck': 'Camion d\'eau'
         }
       },
       
@@ -133,10 +162,12 @@ export const translations = {
         signup_title: 'Créer un compte citoyen',
         login_btn: 'Se connecter',
         signup_btn: 'Créer mon compte',
+        login_success: 'Connexion réussie',
         
         official_login_title: 'Connexion Responsable',
         official_email: 'Email professionnel',
         official_login_btn: 'Connexion sécurisée',
+        official_access_notice: 'Espace réservé aux responsables municipaux. Utilisez votre adresse e-mail professionnelle pour vous connecter.',
         first_time: 'Première connexion?',
         first_time_button: 'Première connexion',
         verify_code_title: 'Saisir le code de vérification',
@@ -219,7 +250,39 @@ export const translations = {
           unit_hour_plural: 'heures'
         }
         ,
-        noAlerts: 'Aucune alerte'
+        noAlerts: 'Aucune alerte',
+        resources: {
+          'Poubelles/Bacs': 'Poubelles/Bacs',
+          'Balais': 'Balais',
+          'Pelles': 'Pelles',
+          'Brouettes': 'Brouettes',
+          'Gilets de sécurité': 'Gilets de sécurité',
+          'Gants de protection': 'Gants de protection',
+          'Masques': 'Masques',
+          'Carburant (Diesel)': 'Carburant (Diesel)',
+          'Détergent (Industriel)': 'Détergent (Industriel)',
+          'Désinfectant': 'Désinfectant',
+          'Sacs poubelles': 'Sacs poubelles',
+          'Uniformes': 'Uniformes',
+          'Huile moteur': 'Huile moteur',
+          'Camion poubelles - 5 tonnes': 'Camion poubelles - 5 tonnes',
+          'Camion citerne': 'Camion citerne',
+          'Trash Cans/Bins': 'Poubelles/Bacs',
+          'Brooms': 'Balais',
+          'Shovels': 'Pelles',
+          'Wheelbarrows': 'Brouettes',
+          'Safety Vests': 'Gilets de sécurité',
+          'Protective Gloves': 'Gants de protection',
+          'Face Masks': 'Masques',
+          'Fuel (Diesel)': 'Carburant (Diesel)',
+          'Detergent (Industrial)': 'Détergent (Industriel)',
+          'Disinfectant': 'Désinfectant',
+          'Trash Bags': 'Sacs poubelles',
+          'Uniforms': 'Uniformes',
+          'Engine Oil': 'Huile moteur',
+          'Garbage Truck - 5 Tons': 'Camion poubelles - 5 tonnes',
+          'Water Truck': 'Camion citerne'
+        }
       },
       
       // Reports
@@ -392,6 +455,14 @@ export const translations = {
           assigned: 'Assigné à un ouvrier',
           inProgress: 'Travaux en cours',
           resolved: 'Problème résolu'
+        },
+        status: {
+          received: 'Reçu',
+          validated: 'Validé',
+          assigned: 'Assigné',
+          in_progress: 'En cours',
+          resolved: 'Résolu',
+          archived: 'Archivé'
         }      },
       
       // Citizen Dashboard
@@ -488,11 +559,23 @@ export const translations = {
         setLevelSuccess: 'Niveau de ressource mis à jour',
         partialAllocate: 'Allocation partielle : certains éléments ont échoué',
         allocateSuccess: 'Ressources allouées avec succès',
-        dashboard: 'Tableau de bord Maire',
+        dashboard: 'Tableau de bord - Maire',
+        availableResources: 'Ressources disponibles',
+        startDateLabel: 'Date début',
+        endDateLabel: 'Date fin',
+        datePlaceholder: 'JJ/MM/AAAA',
+        apply: 'Appliquer',
+        reset: 'Réinitialiser',
         welcome: 'Bienvenue Monsieur/Madame le Maire',
         requestApproved: 'Demande approuvée',
         requestDenied: 'Demande rejetée',
         createOfficial: 'Créer un responsable',
+        createOfficialLabel: 'Créer un responsable',
+        quickRange: {
+          last7: '7j',
+          last30: '30j',
+          last90: '90j'
+        },
         workMunicipality: 'Municipalité de travail',
         departmentKey: 'Département',
         isDepartmentHead: 'Est chef de département',
@@ -510,12 +593,27 @@ export const translations = {
         manageBudget: 'Gérer le budget',
         manageBudgetTitle: 'Gérer le budget',
         alerts: 'Alertes',
+        alertsLabel: 'Alertes',
+        noAlerts: 'Aucune alerte',
+        noSuggestions: 'Aucune suggestion disponible',
+        noReports: 'Aucun rapport récent',
+        reportsLoaded: '{{count}} rapports chargés',
+        suggestion: {
+          categoryLabel: 'Catégorie',
+          actionPrefix: ''
+        },
+        priority: {
+          low: 'Faible',
+          medium: 'Moyen',
+          high: 'Élevé'
+        },
         quickActions: 'Ressources disponibles',
         updateResources: 'Mettre à jour les ressources',
         boostPriority: 'Booster priorité',
         boostedByMayor: 'Boosté par le maire',
         resourcesAllocated: 'Ressources allouées',
         allocateResources: 'Allouer ressources',
+        quantityLabel: 'Quantité',
         resourcesAllocated: 'Ressources allouées',
         allocateResources: 'Allouer ressources',
         boostPrioritySuccess: 'Priorité augmentée',
@@ -525,15 +623,35 @@ export const translations = {
         manageResources: 'Gérer les ressources',
         analytics: 'Analytiques',
         pendingApprovals: 'Approbations en attente',
+        noApprovals: 'Aucune approbation en attente',
+        demoSuggestions: {
+          potholes: {
+            title: 'Augmentation des rapports de nids-de-poule',
+            description: 'Les rapports de nids-de-poule ont augmenté de 45% ce mois-ci dans le quartier Centre-Ville.',
+            action: 'Considérer une inspection routière systématique',
+            category: 'Infrastructure'
+          },
+          waste: {
+            title: 'Efficacité de la collecte des déchets',
+            description: 'Le taux de résolution des incidents liés aux déchets est de 20% supérieur à la moyenne.',
+            action: 'Partager les meilleures pratiques avec autres départements',
+            category: 'Déchets'
+          }
+        },
         requestApproved: 'Demande approuvée',
         requestDenied: 'Demande rejetée',
         // Budget section keys
-        budgetSummary: 'Résumé du budget',
+        budgetSummary: 'Aperçu du Budget',
         overallBudget: 'Budget Global',
         totalAllocated: 'Total alloué',
         totalSpent: 'Dépensé',
         totalRemaining: 'Restant',
         budgetEvolution: 'Évolution du budget',
+        budgetHistory: 'Historique du Budget',
+        budgetIncrementedBy: 'Budget incrémenté de',
+        allocatedToDepartment: 'Alloué',
+        toDepartment: 'au département',
+        departmentsTitle: 'Départements',
         departments: 'Départements',
         editAllocation: 'Modifier l\'allocation',
         allocated: 'Alloué',
@@ -541,6 +659,8 @@ export const translations = {
         distribute: 'Distribuer',
         allocate: 'Allouer',
         amountToAdd: 'Montant à ajouter',
+        amountToAllocate: 'Montant à allouer',
+        allocateToDepartment: 'Allouer au Département',
         amountToAddPlaceholder: '0',
         update: 'Mettre à jour',
         addToBudget: 'Ajouter au budget',
@@ -565,8 +685,15 @@ export const translations = {
         budgetInstructions: 'Définissez le budget global puis allouez-le aux départements. La consommation est basée sur les incidents traités.',
         errorAllocationBelowSpent: 'Impossible d\'allouer moins que ce qui a déjà été dépensé',
         errorExceedsOverall: 'Le total des allocations dépasse le budget global',
-        insufficientBudget: 'Budget insuffisant'
+        insufficientBudget: 'Budget insuffisant',
+        noBudgetOperations: 'Aucune opération budgétaire pour le moment',
+        alertLevels: {
+          normal: 'Normal',
+          warning: 'Avertissement',
+          critical: 'Critique'
+        }
       },
+      noDepartmentHead: 'Aucun chef de département',
       departments: {
         parks_green_spaces: 'Parcs et espaces verts',
         urban_planning: 'Urbanisme',
@@ -584,7 +711,7 @@ export const translations = {
       // Department Head
       deptHead: {
         requestedBy: 'Demandé par',
-        dashboard: 'Tableau de bord Chef de département',
+        dashboard: 'Tableau de bord - Chef de département',
         welcome: 'Bienvenue Chef de département',
         addWorker: 'Ajouter un agent',
         add: 'Ajouter',
@@ -596,6 +723,7 @@ export const translations = {
         activeWorkers: 'Agents actifs',
         workers: 'Agents',
         resources: 'Ressources',
+        totalAllocated: 'Total alloué',
         quickActions: 'Actions rapides',
         allReports: 'Tous les signalements',
         manageWorkers: 'Gérer les agents',
@@ -635,8 +763,16 @@ export const translations = {
         available: 'Disponible',
         busy: 'Occupé'
         ,
-        assignRequired: 'Vous devez affecter un agent lors du passage à "Assigné"'
+        assignRequired: 'Vous devez affecter un agent lors du passage à "Assigné"',
+        requestResourceTitle: 'Demander une ressource',
+        requestResourceSimpleTitle: 'Demander une ressource',
+        selectResource: 'Ressource',
+        quantity: 'Quantité',
+        request: 'Demander',
+        approvalApproved: 'Demande approuvée',
+        approvalRejected: 'Demande rejetée'
       },
+      moreDetails: 'Plus de détails',
       
       // Worker
       worker: {
@@ -671,6 +807,14 @@ export const translations = {
         litre_plural: 'litres',
         piece: 'pièce',
         piece_plural: 'pièces'
+      }
+      ,
+      // localized resource names (fallbacks to provided resource_name when missing)
+      resourceNames: {
+        gants_de_protection: 'Gants de protection',
+        balais: 'Balais',
+        pelles: 'Pelles',
+        gilets_de_securite: 'Gilets de sécurité'
       }
     }
   },
@@ -792,6 +936,7 @@ export const translations = {
         official_login_title: 'Official Login',
         official_email: 'Professional email',
         official_login_btn: 'Secure Login',
+        official_access_notice: 'This area is for municipal officials. Please use your official email to sign in.',
         first_time: 'First time?',
         first_time_button: 'First-time connection',
         verify_code_title: 'Enter verification code',
@@ -799,6 +944,7 @@ export const translations = {
         verify: 'Verify',
         verify_success: 'Verification successful',
         verify_failed: 'Verification failed',
+        login_success: 'Login successful',
         complete_setup_title: 'Complete account setup',
         home_municipality: 'Home municipality',
         complete_setup_btn: 'Complete setup',
@@ -833,6 +979,8 @@ export const translations = {
       common: {
         accept: 'Accept',
         reject: 'Reject',
+        start: 'Start',
+        end: 'End',
         loading: 'Loading...',
         select: 'Select',
         all: 'All',
@@ -852,6 +1000,7 @@ export const translations = {
         previous: 'Previous',
         yes: 'Yes',
         no: 'No',
+        alertsLabel: 'Alerts',
         noAlerts: 'No alerts',
         confirm: 'Confirm',
         error: 'Error',
@@ -871,11 +1020,67 @@ export const translations = {
           unit_day_plural: 'days',
           unit_hour: 'hour',
           unit_hour_plural: 'hours'
+        },
+        errors: {
+          generic: 'An error occurred',
+          unauthorized: 'Access denied',
+          notFound: 'Resource not found',
+          serverError: 'Server error. Please try again later.',
+          networkError: 'Network error. Check your connection.',
+          validationError: 'Validation error',
+          authenticationError: 'Authentication error',
+          permissionDenied: 'Permission denied',
+          fileTypeNotAllowed: 'File type not allowed. Please upload JPG, PNG, or WebP images.',
+          fileSizeExceeded: 'File size ({{size}}MB) exceeds {{limit}}MB limit.'
+        },
+        resources: {
+          'Trash Cans/Bins': 'Trash Cans/Bins',
+          'Brooms': 'Brooms',
+          'Shovels': 'Shovels',
+          'Wheelbarrows': 'Wheelbarrows',
+          'Safety Vests': 'Safety Vests',
+          'Protective Gloves': 'Protective Gloves',
+          'Face Masks': 'Face Masks',
+          'Fuel (Diesel)': 'Fuel (Diesel)',
+          'Detergent (Industrial)': 'Detergent (Industrial)',
+          'Disinfectant': 'Disinfectant',
+          'Trash Bags': 'Trash Bags',
+          'Uniforms': 'Uniforms',
+          'Engine Oil': 'Engine Oil',
+          'Garbage Truck - 5 Tons': 'Garbage Truck - 5 Tons',
+          'Water Truck': 'Water Truck',
+          'Poubelles/Bacs': 'Trash Cans/Bins',
+          'Balais': 'Brooms',
+          'Pelles': 'Shovels',
+          'Brouettes': 'Wheelbarrows',
+          'Gilets de sécurité': 'Safety Vests',
+          'Gants de protection': 'Protective Gloves',
+          'Masques': 'Face Masks',
+          'Carburant (Diesel)': 'Fuel (Diesel)',
+          'Détergent (Industriel)': 'Detergent (Industrial)',
+          'Désinfectant': 'Disinfectant',
+          'Sacs poubelles': 'Trash Bags',
+          'Uniformes': 'Uniforms',
+          'Huile moteur': 'Engine Oil',
+          'Camion poubelles - 5 tonnes': 'Garbage Truck - 5 Tons',
+          'Camion citerne': 'Water Truck'
         }
       },
       
       // Reports (same as French structure)
       reports: {
+        // department filter labels
+        department: {
+          parks_green_spaces: 'Parks & Green Spaces',
+          urban_planning: 'Urban Planning',
+          sanitation_health: 'Sanitation & Health',
+          shared_services: 'Shared Services'
+        },
+        filters: {
+          status: 'Status',
+          department: 'Department',
+          all: 'All'
+        },
         status: {
           pending: 'Pending',
           in_progress: 'In Progress',
@@ -920,6 +1125,11 @@ export const translations = {
           chooseModeTitle: 'How would you like to submit your report?',
           chooseModeHint: 'Submit anonymously or sign in to track progress from your dashboard.',
           accountModeHint: 'You will be redirected to the login page to continue with your account.',
+          privacyAnonymousLabel: 'Submit anonymously',
+          privacyAnonymousHint: 'You will not be able to track this report in your dashboard. To check its progress, search for it in the public reports list.',
+          privacyLoginLabel: 'Sign in to track this report',
+          privacyLoginHint: 'Sign in or create an account to automatically retrieve this report in your citizen dashboard.',
+          modeLockNotice: 'This option can no longer be changed at this step.',
           pinLocation: 'Pin Location',
           locationHint: 'Click on the map or use your current location',
           locationMunicipalitySummary: 'Selected municipality for this report',
@@ -1085,6 +1295,26 @@ export const translations = {
         allSeverities: 'All severities',
         legend: 'Legend',
         totalReports: 'Total reports',
+        noAlerts: 'No alerts',
+        noSuggestions: 'No suggestions available',
+        noReports: 'No recent reports',
+        reportsLoaded: '{{count}} reports loaded',
+        suggestion: {
+          categoryLabel: 'Category',
+          actionPrefix: ''
+        },
+        priority: {
+          low: 'Low',
+          medium: 'Medium',
+          high: 'High'
+        },
+        createOfficial: 'Create Official',
+        createOfficialLabel: 'Create Official',
+        quickRange: {
+          last7: '7d',
+          last30: '30d',
+          last90: '90d'
+        },
         visible: 'Visible',
         viewDetails: 'View details',
         errors: {
@@ -1105,6 +1335,12 @@ export const translations = {
         partialAllocate: 'Partial allocation: some items failed',
         allocateSuccess: 'Resources allocated successfully',
         dashboard: 'Mayor Dashboard',
+        availableResources: 'Available resources',
+        startDateLabel: 'Start date',
+        endDateLabel: 'End date',
+        datePlaceholder: 'DD/MM/YYYY',
+        apply: 'Apply',
+        reset: 'Reset',
         welcome: 'Welcome Mr./Mrs. Mayor',
         requestApproved: 'Request approved',
         requestDenied: 'Request denied',
@@ -1118,6 +1354,11 @@ export const translations = {
         moreAnalytic: 'More analytics',
         recentReports: 'Recent reports',
         budget: 'Budget',
+        createOfficial: 'Create Official',
+        createOfficialLabel: 'Create Official',
+        create: 'Create',
+        departmentKey: 'Department',
+        isDepartmentHead: 'Is department head',
         manageBudget: 'Manage budget',
         manageBudgetTitle: 'Manage Budget',
         alerts: 'Alerts',
@@ -1128,16 +1369,21 @@ export const translations = {
         boostPrioritySuccess: 'Priority boosted',
         boostAlready: 'Priority has already been boosted for this report',
         viewReports: 'View reports',
-        budgetSummary: 'Budget Summary',
+        budgetSummary: 'Budget Overview',
         overallBudget: 'Overall Budget',
         totalAllocated: 'Total Allocated',
         totalSpent: 'Spent',
         totalRemaining: 'Remaining',
         budgetEvolution: 'Budget evolution',
+        budgetHistory: 'Budget History',
+        budgetIncrementedBy: 'Budget increased by',
+        allocatedToDepartment: 'Allocated',
+        toDepartment: 'to department',
+        departmentsTitle: 'Departments',
         departments: 'Departments',
         editAllocation: 'Edit allocation',
         allocated: 'Allocated',
-        alerts: {
+        alertLevels: {
           normal: 'Normal',
           warning: 'Warning',
           critical: 'Critical'
@@ -1146,6 +1392,8 @@ export const translations = {
         distribute: 'Distribute',
         allocate: 'Allocate',
         amountToAdd: 'Amount to add',
+        amountToAllocate: 'Amount to allocate',
+        allocateToDepartment: 'Allocate to Department',
         amountToAddPlaceholder: '0',
         update: 'Update',
         addToBudget: 'Add to budget',
@@ -1169,12 +1417,29 @@ export const translations = {
         errorAllocationBelowSpent: 'Cannot allocate less than already spent',
         errorExceedsOverall: 'Total allocations exceed overall budget',
         insufficientBudget: 'Insufficient budget',
+        noBudgetOperations: 'No budget operations yet',
         manageDepartments: 'Manage departments',
         manageResources: 'Manage resources',
         resourcesAllocated: 'Resources allocated',
         allocateResources: 'Allocate resources',
+        quantityLabel: 'Quantity',
         analytics: 'Analytics',
-        pendingApprovals: 'Pending approvals'
+        pendingApprovals: 'Pending approvals',
+        noApprovals: 'No pending approvals',
+        demoSuggestions: {
+          potholes: {
+            title: 'Increase in pothole reports',
+            description: 'Pothole reports have increased by 45% this month in the Downtown district.',
+            action: 'Consider systematic road inspection',
+            category: 'Infrastructure'
+          },
+          waste: {
+            title: 'Waste collection efficiency',
+            description: 'The resolution rate for waste-related incidents is 20% above average.',
+            action: 'Share best practices with other departments',
+            category: 'Waste'
+          }
+        }
       },
       departments: {
         parks_green_spaces: 'Parks & Green Spaces',
@@ -1192,8 +1457,26 @@ export const translations = {
       
       // Department Head
       deptHead: {
+        // resource/request labels
+        requested: 'Requested',
+        requestMore: 'Request +',
+        requestMoreForCase: 'Request more for case',
+        requestSubmitted: 'Request submitted',
+        resource: 'Resource',
+        requestStatus: {
+          pending: 'Pending',
+          approved: 'Approved',
+          rejected: 'Rejected',
+          denied: 'Rejected'
+        },
+        resourceConsumed: 'Consumed',
+        original: 'original',
+        noAgentsAvailable: 'No agent available',
+        available: 'Available',
+        busy: 'Busy',
         requestedBy: 'Requested by',
         dashboard: 'Department Head Dashboard',
+        moreDetails: 'More details',
         welcome: 'Welcome Department Head',
         addWorker: 'Add Worker',
         add: 'Add',
@@ -1205,6 +1488,7 @@ export const translations = {
         activeWorkers: 'Active workers',
         workers: 'Workers',
         resources: 'Resources',
+        totalAllocated: 'Total allocated',
         quickActions: 'Quick actions',
         allReports: 'All reports',
         manageWorkers: 'Manage workers',
@@ -1235,7 +1519,19 @@ export const translations = {
           addWorkerFailed: 'Failed to invite worker',
           selectWorker: 'Please select a worker',
           assignFailed: 'Assignment failed'
-        }
+        },
+        na: 'N/A',
+        noAgentsAvailable: 'No agents available',
+        available: 'Available',
+        busy: 'Busy',
+        assignRequired: 'You must assign a worker when marking Assigned',
+        requestResourceTitle: 'Request Resource',
+        requestResourceSimpleTitle: 'Request Resource',
+        selectResource: 'Resource',
+        quantity: 'Quantity',
+        request: 'Request',
+        approvalApproved: 'Request approved',
+        approvalRejected: 'Request rejected'
       },
       
       // Worker
@@ -1273,6 +1569,13 @@ export const translations = {
         piece: 'piece',
         piece_plural: 'pieces'
       }
+      ,
+      resourceNames: {
+        gants_de_protection: 'Protective gloves',
+        balais: 'Brooms',
+        pelles: 'Shovels',
+        gilets_de_securite: 'Safety vests'
+      }
     }
   },
 
@@ -1301,6 +1604,7 @@ export const translations = {
         btn_report: 'الإبلاغ عن حادث الآن',
         btn_signup: 'إنشاء حساب',
         btn_guest: 'متابعة كضيف',
+        viewMap: 'عرض الخريطة',
         
         how_it_works: 'كيف تعمل المنصة',
         how_it_works_subtitle: 'لم يكن الإبلاغ عن المخالفات أسهل من أي وقت مضى',
@@ -1369,6 +1673,23 @@ export const translations = {
         footer_official: 'للبلديات',
         footer_rights: 'جميع الحقوق محفوظة'
       },
+        // Arabic units and resource names
+        units: {
+          unit: 'وحدة',
+          unit_plural: 'وحدات',
+          kg: 'كغ',
+          kg_plural: 'كغ',
+          litre: 'لتر',
+          litre_plural: 'لترات',
+          piece: 'قطعة',
+          piece_plural: 'قطع'
+        },
+        resourceNames: {
+          gants_de_protection: 'قفازات حماية',
+          balais: 'مكانس',
+          pelles: 'مجارف',
+          gilets_de_securite: 'سترات أمان'
+        },
       
       auth: {
         email: 'عنوان البريد الإلكتروني',
@@ -1391,6 +1712,7 @@ export const translations = {
         official_login_title: 'تسجيل دخول المسؤول',
         official_email: 'البريد الإلكتروني المهني',
         official_login_btn: 'تسجيل دخول آمن',
+        official_access_notice: 'هذه المساحة مخصصة للمسؤولين البلديين. يرجى استخدام بريدك الرسمي للدخول.',
         first_time: 'المرة الأولى؟',
         first_time_button: 'الاتصال لأول مرة',
         verify_code_title: 'أدخل رمز التفعيل',
@@ -1398,6 +1720,7 @@ export const translations = {
         verify: 'تحقق',
         verify_success: 'تم التحقق بنجاح',
         verify_failed: 'فشل التحقق',
+        login_success: 'تم تسجيل الدخول بنجاح',
         complete_setup_title: 'أكمل إعداد الحساب',
         home_municipality: 'البلدية الأصلية',
         complete_setup_btn: 'إتمام الإعداد',
@@ -1430,8 +1753,11 @@ export const translations = {
       },
       
       common: {
+        all: 'الكل',
         accept: 'قبول',
         reject: 'رفض',
+        start: 'البداية',
+        end: 'النهاية',
         loading: 'جارٍ التحميل...',
         viewAll: 'عرض الكل',
         submit: 'إرسال',
@@ -1450,6 +1776,7 @@ export const translations = {
         yes: 'نعم',
         no: 'لا',
         confirm: 'تأكيد',
+        alertsLabel: 'تنبيهات',
         noAlerts: 'لا توجد تنبيهات',
         error: 'خطأ',
         success: 'نجاح',
@@ -1464,17 +1791,80 @@ export const translations = {
           hoursAgo_plural: 'منذ {{count}} ساعات',
           daysAgo: 'منذ {{count}} يوم',
           daysAgo_plural: 'منذ {{count}} أيام'
+          ,
+          unit_day: 'يوم',
+          unit_day_plural: 'أيام',
+          unit_hour: 'ساعة',
+          unit_hour_plural: 'ساعات'
+        },
+        errors: {
+          generic: 'حدث خطأ',
+          unauthorized: 'تم رفض الوصول',
+          notFound: 'الموارد غير موجودة',
+          serverError: 'خطأ في الخادم. يرجى المحاولة لاحقاً.',
+          networkError: 'خطأ في الشبكة. تحقق من اتصالك.',
+          validationError: 'خطأ في التحقق',
+          authenticationError: 'خطأ في المصادقة',
+          permissionDenied: 'تم رفض الإذن',
+          fileTypeNotAllowed: 'نوع الملف غير مسموح. يرجى رفع صور JPG أو PNG أو WebP.',
+          fileSizeExceeded: 'حجم الملف ({{size}}MB) يتجاوز الحد الأقصى {{limit}}MB.'
+        },
+        resources: {
+          'Trash Cans/Bins': 'حاويات القمامة/الصناديق',
+          'Brooms': 'المكانس',
+          'Shovels': 'المعاول',
+          'Wheelbarrows': 'عربات اليد',
+          'Safety Vests': 'سترات الأمان',
+          'Protective Gloves': 'القفازات الواقية',
+          'Face Masks': 'أقنعة الوجه',
+          'Fuel (Diesel)': 'الوقود (ديزل)',
+          'Detergent (Industrial)': 'المنظف (صناعي)',
+          'Disinfectant': 'مطهر',
+          'Trash Bags': 'أكياس القمامة',
+          'Uniforms': 'الزي الرسمي',
+          'Engine Oil': 'زيت المحرك',
+          'Garbage Truck - 5 Tons': 'شاحنة القمامة - 5 أطنان',
+          'Water Truck': 'شاحنة المياه',
+          'Poubelles/Bacs': 'حاويات القمامة/الصناديق',
+          'Balais': 'المكانس',
+          'Pelles': 'المعاول',
+          'Brouettes': 'عربات اليد',
+          'Gilets de sécurité': 'سترات الأمان',
+          'Gants de protection': 'القفازات الواقية',
+          'Masques': 'أقنعة الوجه',
+          'Carburant (Diesel)': 'الوقود (ديزل)',
+          'Détergent (Industriel)': 'المنظف (صناعي)',
+          'Désinfectant': 'مطهر',
+          'Sacs poubelles': 'أكياس القمامة',
+          'Uniformes': 'الزي الرسمي',
+          'Huile moteur': 'زيت المحرك',
+          'Camion poubelles - 5 tonnes': 'شاحنة القمامة - 5 أطنان',
+          'Camion citerne': 'شاحنة المياه'
         }
       },
       
       // Reports (Arabic translations)
       reports: {
+        // department filter labels
+        department: {
+          parks_green_spaces: 'الحدائق والمساحات الخضراء',
+          urban_planning: 'التخطيط الحضري',
+          sanitation_health: 'الصرف الصحي والصحة',
+          shared_services: 'الخدمات المشتركة'
+        },
+        filters: {
+          status: 'الحالة',
+          department: 'القسم',
+          all: 'الكل'
+        },
         photos: 'الصور',
         status: {
           pending: 'قيد الانتظار',
           in_progress: 'قيد التنفيذ',
           received: 'تم الاستلام',
           resolved: 'تم الحل',
+          assigned: 'تم التعيين',
+          archived: 'مؤرشف',
           rejected: 'مرفوض',
           validated: 'تم التحقق'
         },
@@ -1512,6 +1902,11 @@ export const translations = {
           chooseModeTitle: 'كيف تود إرسال البلاغ؟',
           chooseModeHint: 'أرسل البلاغ بشكل مجهول أو سجّل الدخول لتتبعه من لوحة التحكم.',
           accountModeHint: 'سيتم تحويلك إلى صفحة تسجيل الدخول للمتابعة بحسابك.',
+          privacyAnonymousLabel: 'إرسال بشكل مجهول',
+          privacyAnonymousHint: 'لن تتمكن من تتبع هذا البلاغ في لوحة التحكم الخاصة بك. للتحقق من تقدمه، ابحث عنه في قائمة البلاغات العامة.',
+          privacyLoginLabel: 'تسجيل الدخول لتتبع هذا البلاغ',
+          privacyLoginHint: 'سجّل الدخول أو أنشئ حساباً لاسترجاع هذا البلاغ تلقائياً في لوحة تحكم المواطن.',
+          modeLockNotice: 'لا يمكن تغيير هذا الخيار في هذه المرحلة.',
           pinLocation: 'حدد الموقع',
           locationHint: 'انقر على الخريطة أو استخدم موقعك الحالي',
           locationMunicipalitySummary: 'البلدية المختارة لهذا البلاغ',
@@ -1669,6 +2064,24 @@ export const translations = {
         allSeverities: 'جميع المستويات',
         legend: 'المفتاح',
         totalReports: 'إجمالي البلاغات',
+        noAlerts: 'لا توجد تنبيهات',
+        noSuggestions: 'لا توجد اقتراحات متاحة',
+        suggestion: {
+          categoryLabel: 'الفئة',
+          actionPrefix: ''
+        },
+        priority: {
+          low: 'منخفض',
+          medium: 'متوسط',
+          high: 'مرتفع'
+        },
+        createOfficial: 'إنشاء مسؤول',
+        createOfficialLabel: 'إنشاء مسؤول',
+        quickRange: {
+          last7: '7 أيام',
+          last30: '30 يوم',
+          last90: '90 يوم'
+        },
         visible: 'المرئية',
         viewDetails: 'عرض التفاصيل',
         errors: {
@@ -1682,6 +2095,7 @@ export const translations = {
         setLevel: 'تعيين المستوى',
         assignToIncident: 'تعيين للحادث',
         quantity: 'الكمية',
+        quantityLabel: 'الكمية',
         selectIncident: 'اختر الحادث',
         noValidatedIncidents: 'لا توجد حوادث مصدقة',
         selectIncidentRequired: 'يرجى اختيار حادث مصدق',
@@ -1689,6 +2103,12 @@ export const translations = {
         partialAllocate: 'تخصيص جزئي: بعض العناصر فشلت',
         allocateSuccess: 'تم تخصيص الموارد بنجاح',
         dashboard: 'لوحة تحكم العمدة',
+        availableResources: 'الموارد المتاحة',
+        startDateLabel: 'تاريخ البدء',
+        endDateLabel: 'تاريخ الانتهاء',
+        datePlaceholder: 'DD/MM/YYYY',
+        apply: 'تطبيق',
+        reset: 'إعادة التعيين',
         welcome: 'مرحباً بك يا سيادة العمدة',
         totalReports: 'إجمالي البلاغات',
         activeIncidents: 'الحوادث النشطة',
@@ -1698,18 +2118,36 @@ export const translations = {
         moreAnalytic: 'المزيد من التحليلات',
         dataDrivenRecommendations: 'توصيات ذات أولوية',
         allDepartments: 'جميع الأقسام',
+        createOfficial: 'إنشاء مسؤول',
+        createOfficialLabel: 'إنشاء مسؤول',
+        create: 'إنشاء',
+        quickRange: {
+          last7: '7 أيام',
+          last30: '30 يوم',
+          last90: '90 يوم'
+        },
+        departmentKey: 'القسم',
+        isDepartmentHead: 'هل رئيس قسم',
         recentReports: 'البلاغات الأخيرة',
         budget: 'الميزانية',
         manageBudget: 'إدارة الميزانية',
         manageBudgetTitle: 'إدارة الميزانية',
         alerts: 'تنبيهات',
+        noAlerts: 'لا توجد تنبيهات',
+        noSuggestions: 'لا توجد اقتراحات متاحة',
+        noReports: 'لا توجد بلاغات حديثة',
+        reportsLoaded: 'تم تحميل {{count}} بلاغ',
         quickActions: 'الموارد المتاحة',
-        budgetSummary: 'ملخص الميزانية',
+        budgetSummary: 'نظرة عامة على الميزانية',
         overallBudget: 'الميزانية الإجمالية',
         totalAllocated: 'الإجمالي المخصص',
         totalSpent: 'المصروف',
         totalRemaining: 'المتبقي',
         budgetEvolution: 'تطور الميزانية',
+        budgetHistory: 'تاريخ الميزانية',
+        budgetIncrementedBy: 'تم زيادة الميزانية بـ',
+        allocatedToDepartment: 'تم تخصيص',
+        toDepartment: 'للقسم',
         spendingHistory: 'تاريخ العمليات',
         allocationByMayor: 'تخصيص (العمدة)',
         incidentConsumption: 'استهلاك الحادث',
@@ -1718,10 +2156,16 @@ export const translations = {
         more: 'المزيد',
         noOperations: 'لا توجد عمليات',
         incrementViaMayor: 'زيادة بواسطة العمدة',
-        departments: 'الأقسام',
+        departmentsTitle: 'الأقسام',
+        departments: {
+          parks_green_spaces: 'الحدائق والمساحات الخضراء',
+          urban_planning: 'التخطيط العمراني',
+          sanitation_health: 'الصحة والتطهير',
+          shared_services: 'الخدمات المشتركة'
+        },
         editAllocation: 'تعديل التخصيص',
         allocated: 'المخصص',
-        alerts: {
+        alertLevels: {
           normal: 'طبيعي',
           warning: 'تحذير',
           critical: 'حرج'
@@ -1730,6 +2174,8 @@ export const translations = {
         distribute: 'توزيع',
         allocate: 'تخصيص',
         amountToAdd: 'المبلغ الذي سيضاف',
+        amountToAllocate: 'المبلغ المراد تخصيصه',
+        allocateToDepartment: 'تخصيص للقسم',
         amountToAddPlaceholder: '0',
         update: 'تحديث',
         addToBudget: 'إضافة إلى الميزانية',
@@ -1745,6 +2191,7 @@ export const translations = {
         errorAllocationBelowSpent: 'لا يمكن تخصيص مبلغ أقل من المصروف بالفعل',
         errorExceedsOverall: 'إجمالي التخصيصات يتجاوز الميزانية العامة',
         insufficientBudget: 'ميزانية غير كافية',
+        noBudgetOperations: 'لا توجد عمليات ميزانية حتى الآن',
         updateResources: 'تحديث الموارد',
         boostPriority: 'رفع الأولوية',
         boostedByMayor: 'تم رفع أولوية البلاغ بواسطة العمدة',
@@ -1754,13 +2201,54 @@ export const translations = {
         manageDepartments: 'إدارة الأقسام',
         manageResources: 'إدارة الموارد',
         analytics: 'التحليلات',
-        pendingApprovals: 'الموافقات المعلقة'
+        pendingApprovals: 'الموافقات المعلقة',
+        noApprovals: 'لا توجد موافقات معلقة',
+        resourcesAllocated: 'الموارد المخصصة',
+        allocateResources: 'تخصيص الموارد',
+        demoSuggestions: {
+          potholes: {
+            title: 'زيادة في بلاغات الحفر',
+            description: 'بلاغات الحفر قد زادت بنسبة 45% هذا الشهر في حي وسط المدينة.',
+            action: 'النظر في تفتيش طرق منهجي',
+            category: 'البنية التحتية'
+          },
+          waste: {
+            title: 'كفاءة جمع النفايات',
+            description: 'معدل حل الحوادث المتعلقة بالنفايات أعلى من المتوسط بنسبة 20%.',
+            action: 'مشاركة أفضل الممارسات مع الأقسام الأخرى',
+            category: 'النفايات'
+          }
+        }
+      },
+      departments: {
+        parks_green_spaces: 'الحدائق والمساحات الخضراء',
+        urban_planning: 'التخطيط العمراني',
+        sanitation_health: 'الصحة والتطهير',
+        shared_services: 'الخدمات المشتركة'
       },
       
       // Department Head
       deptHead: {
+        // resource/request labels
+        requested: 'تم الطلب',
+        requestMore: 'اطلب +',
+        requestMoreForCase: 'اطلب المزيد للحالة',
+        requestSubmitted: 'تم إرسال الطلب',
+        resource: 'المورد',
+        requestStatus: {
+          pending: 'قيد الانتظار',
+          approved: 'معتمد',
+          rejected: 'مرفوض',
+          denied: 'مرفوض'
+        },
+        resourceConsumed: 'مستهلك',
+        original: 'الأصلي',
+        noAgentsAvailable: 'لا يوجد عامل متاح',
+        available: 'متاح',
+        busy: 'مشغول',
         requestedBy: 'تم الطلب بواسطة',
         dashboard: 'لوحة رئيس القسم',
+        moreDetails: 'المزيد من التفاصيل',
         welcome: 'مرحباً بك رئيس القسم',
         addWorker: 'إضافة عامل',
         add: 'إضافة',
@@ -1772,6 +2260,7 @@ export const translations = {
         activeWorkers: 'العمال النشطون',
         workers: 'العمال',
         resources: 'الموارد',
+        totalAllocated: 'الإجمالي المخصص',
         quickActions: 'إجراءات سريعة',
         allReports: 'جميع البلاغات',
         manageWorkers: 'إدارة العمال',
@@ -1793,7 +2282,19 @@ export const translations = {
           addWorkerFailed: 'فشل في دعوة العامل',
           selectWorker: 'يرجى اختيار عامل',
           assignFailed: 'فشل التعيين'
-        }
+        },
+        na: 'غير متوفر',
+        noAgentsAvailable: 'لا يوجد عمال متاحون',
+        available: 'متاح',
+        busy: 'مشغول',
+        assignRequired: 'يجب تعيين عامل عند وضع علامة "مخصص"',
+        requestResourceTitle: 'طلب مورد',
+        requestResourceSimpleTitle: 'طلب مورد',
+        selectResource: 'المورد',
+        quantity: 'الكمية',
+        request: 'طلب',
+        approvalApproved: 'تمت الموافقة على الطلب',
+        approvalRejected: 'تم رفض الطلب'
       },
       
       // Worker
@@ -1803,6 +2304,7 @@ export const translations = {
         assignedTasks: 'المهام المخصصة',
         inProgress: 'قيد التنفيذ',
         completedToday: 'مكتملة اليوم',
+        totalResolved: 'المحلولة (الإجمالي)',
         myTasks: 'مهامي',
         assigned: 'مخصصة',
         reported: 'تم الإبلاغ',

@@ -242,12 +242,18 @@ export class ReportWizard {
     this.restoreDraft();
 
     const historyContext = this.getWizardResumeContext();
+    console.log('[ReportWizard] History context on init:', historyContext);
+    let resumedFromLogin = false;
     if (historyContext?.wizardResume) {
+      console.log('[ReportWizard] Resuming from login redirect');
       const resumeStep = Number(historyContext.currentStep);
       if (!Number.isNaN(resumeStep)) {
+        console.log('[ReportWizard] Setting step to:', resumeStep);
         this.currentStep = Math.min(this.totalSteps, Math.max(1, resumeStep));
+        resumedFromLogin = true;
       }
       if (historyContext.isAnonymous === false) {
+        console.log('[ReportWizard] Setting anonymous to false');
         this.isAnonymous = false;
       }
       try {
@@ -258,13 +264,14 @@ export class ReportWizard {
       }
     }
 
-    if (this.controlledRouting && !this.draftRestored) {
+    // Only reset step if we're not resuming from login
+    if (this.controlledRouting && !this.draftRestored && !resumedFromLogin) {
       this.isAnonymous = null;
       this.currentStep = 1;
     }
 
     const loggedIn = authService.isLoggedIn();
-    if (!loggedIn) {
+    if (!loggedIn && !resumedFromLogin) {
       if (this.isAnonymous === false) {
         this.isAnonymous = null;
       }
@@ -272,11 +279,11 @@ export class ReportWizard {
         this.currentStep = 1;
       }
     } else {
-      if (this.controlledRouting) {
+      if (this.controlledRouting && !resumedFromLogin) {
         if (this.isAnonymous === null) {
           this.currentStep = 1;
         }
-      } else if (this.isAnonymous === false && this.currentStep < 2) {
+      } else if (this.isAnonymous === false && this.currentStep < 2 && !resumedFromLogin) {
         this.currentStep = 2;
       }
     }
@@ -1002,6 +1009,7 @@ export class ReportWizard {
                 <span class="block font-semibold text-dark-gray">${t('reports.create.privacyLoginLabel')}</span>
                 <span class="text-sm text-neutral-gray-600">${t('reports.create.privacyLoginHint')}</span>
                 ${!loggedIn && accountSelected ? `<span class="block text-xs text-red-600 mt-2">${t('reports.create.loginRedirecting')}</span>` : ''}
+                ${!loggedIn ? `<div class="mt-3"><button type="button" id="privacy-login-cta" class="px-3 py-2 bg-primary-500 text-white rounded text-sm">${t('reports.create.privacyLoginCta')}</button></div>` : ''}
               </div>
             </div>
           </button>
@@ -1028,6 +1036,10 @@ export class ReportWizard {
 
     accountBtn?.addEventListener('click', () => {
       this.isAnonymous = false;
+      // ensure we advance to step 2 when choosing account mode so resume goes to step 2
+      if (this.currentStep < 2) {
+        this.currentStep = 2;
+      }
       this.syncPathWithState();
       this.persistDraft({
         targetMode: 'account',
@@ -1043,6 +1055,19 @@ export class ReportWizard {
         return;
       }
 
+      this.initiateLoginRedirect(2);
+    });
+
+    // CTA button inside the account card (explicit sign-in)
+    const privacyLoginCta = document.getElementById('privacy-login-cta');
+    privacyLoginCta?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // make sure the wizard is set to account mode and step 2 before redirecting
+      this.isAnonymous = false;
+      if (this.currentStep < 2) {
+        this.currentStep = 2;
+      }
+      this.persistDraft({ targetMode: 'account', currentStep: this.currentStep });
       this.initiateLoginRedirect(2);
     });
   }
@@ -1383,7 +1408,7 @@ export class ReportWizard {
         : t('reports.create.privacyLoginHint');
 
     const lockNotice = t('reports.create.modeLockNotice', {
-      defaultValue: "Cette option ne peut plus être modifiée à cette étape."
+      defaultValue: 'This option can no longer be changed at this step.'
     });
 
     const privacyContent = `
@@ -1516,6 +1541,16 @@ export class ReportWizard {
         }
         if (description.length < 50) {
           showToast(t('reports.create.errors.descriptionTooShort'), 'error');
+          return false;
+        }
+        break;
+      }
+      case 6: {
+        const photos = (this.photoUploader && typeof this.photoUploader.getPhotos === 'function')
+          ? this.photoUploader.getPhotos()
+          : (this.formData.photos || []);
+        if (!photos || photos.length === 0) {
+          showToast(t('reports.create.errors.photosRequired'), 'error');
           return false;
         }
         break;

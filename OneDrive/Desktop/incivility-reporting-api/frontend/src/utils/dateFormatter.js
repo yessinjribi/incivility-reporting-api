@@ -17,7 +17,7 @@ export const formatDate = (dateString, format = 'short') => {
   const localeMap = {
     fr: 'fr-FR',
     en: 'en-US',
-    ar: 'ar-SA'
+    ar: 'ar-TN-u-nu-latn'
   };
   
   const options = {

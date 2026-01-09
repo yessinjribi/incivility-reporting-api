@@ -74,8 +74,10 @@ export function setWizardRedirect(path, context = {}) {
     createdAt: Date.now()
   };
 
+  console.log('[WizardStorage] Setting redirect:', payload);
   try {
     window.sessionStorage.setItem(REDIRECT_KEY, JSON.stringify(payload));
+    console.log('[WizardStorage] Redirect stored successfully');
   } catch (error) {
     console.warn('Unable to persist wizard redirect target:', error);
   }
@@ -88,11 +90,13 @@ export function consumeWizardRedirect() {
 
   const raw = window.sessionStorage.getItem(REDIRECT_KEY);
   const redirect = safeParse(raw);
+  console.log('[WizardStorage] Consuming redirect:', redirect);
   if (!redirect) {
     return null;
   }
 
   window.sessionStorage.removeItem(REDIRECT_KEY);
+  console.log('[WizardStorage] Redirect consumed and removed from storage');
   return redirect;
 }
 

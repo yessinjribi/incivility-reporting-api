@@ -177,12 +177,19 @@ export class CitizenDashboard {
 
   updateStats() {
     if (!this.stats) return;
+    // Use API-provided statistics as authoritative. Avoid deriving counts from
+    // the client-side `recentReports` list to prevent session-based inconsistencies.
+    const total = this.stats.total_reports || this.stats.total || 0;
+    const validated = this.stats.validated || this.stats.validated_count || 0;
+    const inProgress = this.stats.in_progress || this.stats.in_progress_count || 0;
+    const resolved = this.stats.resolved || this.stats.resolved_count || 0;
 
-    document.getElementById('totalReportsCount').textContent = this.stats.total_reports || 0;
-    document.getElementById('resolvedCount').textContent = this.stats.resolved || 0;
-    document.getElementById('validatedCount').textContent = this.stats.validated || 0;
-    document.getElementById('inProgressCount').textContent = this.stats.in_progress || 0;
-    // comments stat: prefer 'comments' or 'comments_count' from API
+    document.getElementById('totalReportsCount').textContent = total || 0;
+    document.getElementById('resolvedCount').textContent = resolved || 0;
+    document.getElementById('validatedCount').textContent = validated || 0;
+    document.getElementById('inProgressCount').textContent = inProgress || 0;
+
+    // comments stat: prefer 'comments' or 'comments_count' from API (unchanged logic)
     const comments = this.stats.comments || this.stats.comments_count || this.stats.total_comments || 0;
     const commentsEl = document.getElementById('commentsCount');
     if (commentsEl) commentsEl.textContent = comments;

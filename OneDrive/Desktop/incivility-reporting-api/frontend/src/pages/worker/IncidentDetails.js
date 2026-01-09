@@ -132,6 +132,31 @@ export class WorkerIncidentDetails {
     if (this.task.assigned_at) events.push({ icon: '👷', label: t('reports.timeline.assigned'), time: this.task.assigned_at });
     if (this.task.started_at) events.push({ icon: '🔄', label: t('reports.timeline.inProgress'), time: this.task.started_at });
     if (this.task.completed_at) events.push({ icon: '✅', label: t('reports.timeline.resolved'), time: this.task.completed_at });
+
+    // Include events from history arrays
+    const candidates = this.task.status_history || this.task.history || this.task.timeline || [];
+    if (Array.isArray(candidates)) {
+      for (const ev of candidates) {
+        const raw = (ev.status || ev.name || ev.event || ev.action || '').toString().toLowerCase();
+        const ts = ev.created_at || ev.timestamp || ev.time || ev.at || ev.date || ev.date_at || ev.updated_at;
+        if (!ts) continue;
+        if (events.some(e => String(e.time) === String(ts))) continue;
+        if (raw.includes('in_progress') || raw.includes('in progress') || raw.includes('started')) {
+          events.push({ icon: '🔄', label: t('reports.timeline.inProgress'), time: ts });
+        } else if (raw.includes('resolved') || raw.includes('completed') || raw.includes('done')) {
+          events.push({ icon: '✅', label: t('reports.timeline.resolved'), time: ts });
+        } else if (raw.includes('assigned')) {
+          events.push({ icon: '👷', label: t('reports.timeline.assigned'), time: ts });
+        } else if (raw.includes('validated')) {
+          events.push({ icon: '✓', label: t('reports.timeline.validated'), time: ts });
+        } else {
+          events.push({ icon: 'ℹ️', label: ev.title || ev.label || raw, time: ts });
+        }
+      }
+    }
+
+    events.sort((a,b) => new Date(a.time) - new Date(b.time));
+
     return events.map(e => `<div class="flex items-start gap-3"><div class="text-xl">${e.icon}</div><div><div class="font-medium">${e.label}</div><div class="text-xs text-neutral-gray-500">${formatDate(e.time)}</div></div></div>`).join('');
   }
 

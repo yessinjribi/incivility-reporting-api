@@ -34,7 +34,12 @@ export const StatusBadge = (status) => {
   };
   
   const config = statusConfig[status] || statusConfig.pending;
-  const label = i18next.t(`reports.status.${status}`);
+  // Prefer worker-specific short labels when available (e.g., 'inProgress'),
+  // falling back to the shared `reports.status.<status>` key.
+  const toCamel = (s) => s ? s.replace(/_([a-z])/g, (_, c) => c.toUpperCase()) : s;
+  const workerKey = `worker.${toCamel(status)}`;
+  const reportsKey = `reports.status.${status}`;
+  const label = i18next.exists && i18next.exists(workerKey) ? i18next.t(workerKey) : i18next.t(reportsKey);
   
   return `
     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.color}">

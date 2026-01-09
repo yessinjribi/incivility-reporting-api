@@ -64,11 +64,15 @@ export class LandingPage {
         ${this.renderKeyFeatures()}
         ${this.renderCitizenBenefits()}
         ${this.renderMunicipalityBenefits()}
-        ${this.renderStats()}
         ${this.renderCTA()}
         ${this.renderFooter()}
       </div>
     `;
+  }
+
+  sectionBg(index) {
+    // even -> white, odd -> primary-50 (alternating)
+    return index % 2 === 0 ? 'bg-white' : 'bg-primary-50';
   }
   renderHTML() {
     return `
@@ -79,7 +83,6 @@ export class LandingPage {
         ${this.renderKeyFeatures()}
         ${this.renderCitizenBenefits()}
         ${this.renderMunicipalityBenefits()}
-        ${this.renderStats()}
         ${this.renderCTA()}
         ${this.renderFooter()}
       </div>
@@ -136,10 +139,10 @@ export class LandingPage {
           <!-- Mobile Menu -->
           <div id="mobile-menu" class="hidden md:hidden mt-4 pb-4 space-y-3">
             <a href="/officials/login" data-link class="block px-4 py-2 text-secondary-600 hover:bg-neutral-100 rounded border border-secondary-300">
-              🏛️ Responsables Municipaux
+              🏛️ ${t('landing.officials_space')}
             </a>
             <a href="/auth/login" data-link class="block px-4 py-2 bg-primary-500 text-white rounded hover:bg-primary-600">
-              👤 Citoyens
+              👤 ${t('landing.citizen_space')}
             </a>
             <div id="mobile-lang-switcher" class="px-4"></div>
           </div>
@@ -178,7 +181,7 @@ export class LandingPage {
 
   renderHowItWorks() {
     return `
-      <section class="py-20 px-4 bg-white">
+      <section class="py-20 px-4 ${this.sectionBg(0)}">
         <div class="max-w-7xl mx-auto">
           <div class="text-center mb-16">
             <h2 class="section-title text-[#2B2A2A]">${t('landing.how_it_works')}</h2>
@@ -239,7 +242,7 @@ export class LandingPage {
     ];
 
     return `
-      <section class="py-20 px-4 bg-primary-50">
+      <section class="py-20 px-4 ${this.sectionBg(1)}">
         <div class="max-w-7xl mx-auto">
           <h2 class="section-title text-center mb-16 text-neutral-900">${t('landing.features_title')}</h2>
           <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -277,7 +280,7 @@ export class LandingPage {
 
   renderCitizenBenefits() {
     return `
-      <section class="py-20 px-4 bg-white">
+      <section class="py-20 px-4 ${this.sectionBg(2)}">
         <div class="max-w-7xl mx-auto">
           <div class="text-center mb-12">
             <div class="inline-block p-3 bg-primary-100 rounded-full mb-4">
@@ -304,7 +307,7 @@ export class LandingPage {
 
   renderMunicipalityBenefits() {
     return `
-      <section class="py-20 px-4 bg-primary-50">
+      <section class="py-20 px-4 ${this.sectionBg(3)}">
         <div class="max-w-7xl mx-auto">
           <div class="text-center mb-12">
             <div class="inline-block p-3 bg-primary-100 rounded-full mb-4">
@@ -343,55 +346,12 @@ export class LandingPage {
   }
 
   renderStats() {
-    return `
-      <section class="py-20 px-4 bg-white">
-        <div class="max-w-7xl mx-auto">
-          <div class="text-center mb-12">
-            <h2 class="text-3xl md:text-4xl font-bold mb-4 text-neutral-900">${t('landing.stats_title')}</h2>
-          </div>
-          
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
-            <!-- Incidents Resolved -->
-            <div class="text-center">
-              <div class="text-4xl md:text-5xl font-bold mb-2 text-neutral-900">
-                <span id="stat-incidents">0</span>
-              </div>
-              <p class="text-neutral-700 text-lg">${t('landing.stat_incidents')}</p>
-            </div>
-
-            <!-- Active Citizens -->
-            <div class="text-center">
-              <div class="text-4xl md:text-5xl font-bold mb-2 text-neutral-900">
-                <span id="stat-citizens">0</span>
-              </div>
-              <p class="text-neutral-700 text-lg">${t('landing.stat_citizens')}</p>
-            </div>
-
-            <!-- Partner Municipalities -->
-            <div class="text-center">
-              <div class="text-4xl md:text-5xl font-bold mb-2 text-neutral-900">
-                <span id="stat-municipalities">0</span>
-              </div>
-              <p class="text-neutral-700 text-lg">${t('landing.stat_municipalities')}</p>
-            </div>
-
-            <!-- Average Resolution Time -->
-            <div class="text-center">
-              <div class="text-4xl md:text-5xl font-bold mb-2 text-neutral-900">
-                <span id="stat-resolution">0</span>
-                <span class="text-3xl">${t('landing.stat_days')}</span>
-              </div>
-              <p class="text-neutral-700 text-lg">${t('landing.stat_resolution_time')}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-    `;
+    return '';
   }
 
   renderCTA() {
     return `
-      <section class="py-20 px-4 bg-primary-50">
+      <section class="py-20 px-4 ${this.sectionBg(4)}">
         <div class="max-w-4xl mx-auto text-center">
           <h2 class="text-3xl md:text-5xl font-bold mb-6 text-neutral-900 text-[#2B2A2A]">
             ${t('landing.cta_title')}

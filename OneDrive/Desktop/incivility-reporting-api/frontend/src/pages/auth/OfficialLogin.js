@@ -23,7 +23,7 @@ export class OfficialLoginPage {
                 ${t('auth.official_login_title')}
               </h1>
               <p class="text-neutral-600">
-                Accès réservé aux responsables municipaux
+                ${t('auth.official_access_notice')}
               </p>
             </div>
 
@@ -64,7 +64,7 @@ export class OfficialLoginPage {
 
               <!-- Help Text -->
               <p class="text-center text-xs text-neutral-500">
-                ${t('auth.first_time')} Utilisez le lien d'invitation reçu par email.
+                ${t('auth.first_time')} ${t('auth.first_time_instructions')}
               </p>
             </form>
 
@@ -98,7 +98,7 @@ export class OfficialLoginPage {
           <!-- Back to Citizen Login -->
           <div class="mt-6 text-center">
             <a href="/auth/login" data-link class="text-primary-500 hover:text-primary-600 text-sm font-medium">
-              ← Connexion citoyen
+              ${t('auth.back_to_citizen_login')}
             </a>
           </div>
         </div>
@@ -134,7 +134,7 @@ export class OfficialLoginPage {
         // Store tokens and role
         authService.login(access_token, refresh_token, role, department_key);
 
-        showToast('Connexion réussie', 'success');
+        showToast(t('auth.login_success'), 'success');
 
         // Redirect based on role
         setTimeout(() => {

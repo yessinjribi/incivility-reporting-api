@@ -106,11 +106,7 @@ export class RegisterPage {
                 />
               </div>
 
-              <!-- Terms Acceptance -->
-              <label class="flex items-start">
-                <input type="checkbox" id="accept_terms" required class="mt-1 rounded text-primary-500 focus:ring-primary-400 mr-2 rtl:mr-0 rtl:ml-2">
-                <span class="text-sm text-neutral-700">${t('auth.accept_terms')}</span>
-              </label>
+              <!-- Terms Acceptance removed per localization request -->
 
               <!-- Submit Button -->
               <button type="submit" id="submit-btn" class="w-full btn-primary">

@@ -2,6 +2,7 @@ import axios from 'axios';
 import { config } from '../config/index.js';
 import { authService } from './auth.js';
 import { showToast } from '../utils/toast.js';
+import { t } from 'i18next';
 
 // Create axios instance
 const api = axios.create({
@@ -61,14 +62,14 @@ api.interceptors.response.use(
     }
 
     // Handle other errors
-    const message = error.response?.data?.message || error.message || 'Une erreur est survenue';
+    const message = error.response?.data?.message || error.message || t('common.errors.generic');
     
     if (error.response?.status === 403) {
-      showToast('Accès non autorisé', 'error');
+      showToast(t('common.errors.unauthorized'), 'error');
     } else if (error.response?.status === 404) {
-      showToast('Ressource non trouvée', 'error');
+      showToast(t('common.errors.notFound'), 'error');
     } else if (error.response?.status >= 500) {
-      showToast('Erreur serveur. Veuillez réessayer plus tard.', 'error');
+      showToast(t('common.errors.serverError'), 'error');
     } else {
       showToast(message, 'error');
     }
@@ -262,6 +263,11 @@ export const apiService = {
 
   // Worker endpoints
   worker: {
+    getStats: async (params = {}) => {
+      const resp = await api.get('/workers/stats', { params });
+      const data = resp.data || resp;
+      return { stats: data.stats || data };
+    },
     getTasks: () => api.get('/workers/tasks'),
     getTaskDetails: (caseId) => api.get(`/workers/tasks/${caseId}`),
     updateTask: (caseId, data) => {

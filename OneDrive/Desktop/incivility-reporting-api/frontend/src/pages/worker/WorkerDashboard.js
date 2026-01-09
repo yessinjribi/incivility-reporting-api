@@ -172,7 +172,7 @@ export class WorkerDashboard {
       this.currentUser = null;
     }
 
-    await this.loadTasks();
+    await Promise.all([this.loadTasks(), this.loadStats()]);
 
     // Setup global function
     window.openTaskDetails = (taskId) => this.openTaskModal(taskId);
@@ -195,13 +195,60 @@ export class WorkerDashboard {
     }
   }
 
+  async loadStats() {
+    try {
+      if (!apiService.worker || !apiService.worker.getStats) return;
+      const response = await apiService.worker.getStats();
+      let data = {};
+      if (response && response.stats !== undefined && response.stats !== null) {
+        data = response.stats;
+      } else if (response && response.data !== undefined && response.data !== null) {
+        data = response.data;
+      } else if (response !== undefined && response !== null) {
+        data = response;
+      } else {
+        data = {};
+      }
+      this.stats = data;
+      this.updateStats();
+    } catch (error) {
+      // If no worker stats endpoint is available on backend, silently continue
+      console.warn('Worker stats not available from API', error);
+    }
+  }
+
   
 
   updateStats() {
-    // Total assigned should reflect the total number of tasks assigned to this worker
-    const totalAssigned = Array.isArray(this.tasks) ? this.tasks.length : 0;
-    const inProgress = this.tasks.filter(t => t.status === 'in_progress').length;
-    const resolvedTotal = this.tasks.filter(t => t.status === 'completed' || t.status === 'resolved').length;
+    // Prefer API-provided stats if available; otherwise compute from `this.tasks`.
+    let totalAssigned;
+    if (this.stats && (this.stats.assigned_count !== undefined && this.stats.assigned_count !== null)) {
+      totalAssigned = this.stats.assigned_count;
+    } else if (this.stats && (this.stats.total_assigned !== undefined && this.stats.total_assigned !== null)) {
+      totalAssigned = this.stats.total_assigned;
+    } else if (this.stats && (this.stats.total_tasks !== undefined && this.stats.total_tasks !== null)) {
+      totalAssigned = this.stats.total_tasks;
+    } else {
+      totalAssigned = Array.isArray(this.tasks) ? this.tasks.length : 0;
+    }
+
+    let inProgress;
+    if (this.stats && (this.stats.in_progress !== undefined && this.stats.in_progress !== null)) {
+      inProgress = this.stats.in_progress;
+    } else if (this.stats && (this.stats.in_progress_count !== undefined && this.stats.in_progress_count !== null)) {
+      inProgress = this.stats.in_progress_count;
+    } else {
+      inProgress = Array.isArray(this.tasks) ? this.tasks.filter(t => t.status === 'in_progress').length : 0;
+    }
+
+    let resolvedTotal;
+    if (this.stats && (this.stats.resolved_count !== undefined && this.stats.resolved_count !== null)) {
+      resolvedTotal = this.stats.resolved_count;
+    } else if (this.stats && (this.stats.completed_count !== undefined && this.stats.completed_count !== null)) {
+      resolvedTotal = this.stats.completed_count;
+    } else {
+      resolvedTotal = Array.isArray(this.tasks) ? this.tasks.filter(t => t.status === 'completed' || t.status === 'resolved').length : 0;
+    }
 
     document.getElementById('assignedCount').textContent = totalAssigned;
     document.getElementById('inProgressCount').textContent = inProgress;
@@ -245,7 +292,26 @@ export class WorkerDashboard {
 
   renderTaskCard(task) {
     const t = i18next.t.bind(i18next);
-    
+
+    // Extract additional timestamps from possible history arrays
+    const candidates = task.status_history || task.history || task.timeline || [];
+    let inProgressAt = null;
+    let resolvedAt = null;
+    if (Array.isArray(candidates)) {
+      for (const ev of candidates) {
+        const st = (ev.status || ev.name || ev.event || ev.action || '').toString().toLowerCase();
+        const ts = ev.created_at || ev.timestamp || ev.time || ev.at || ev.date || ev.date_at;
+        if (!ts) continue;
+        if (!inProgressAt && (st.includes('in_progress') || st.includes('in progress') || st.includes('inprogress') || st.includes('inprogress'))) {
+          inProgressAt = ts;
+        }
+        if (!resolvedAt && (st.includes('resolved') || st.includes('completed') || st.includes('done'))) {
+          resolvedAt = ts;
+        }
+        if (inProgressAt && resolvedAt) break;
+      }
+    }
+
     return `
        <div class="border border-neutral-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
          onclick="openTaskDetails('${task.id}')">
@@ -266,6 +332,8 @@ export class WorkerDashboard {
           <div class="flex flex-col gap-1 text-xs text-neutral-gray-500">
               ${task.reported_at ? `<span class="text-neutral-gray-500">${t('worker.reported')} ${formatDate(task.reported_at, 'long')}</span>` : ''}
               ${task.assigned_at ? `<span class="text-neutral-gray-500">${t('worker.assigned')} ${formatDate(task.assigned_at, 'long')}</span>` : ''}
+              ${inProgressAt ? `<span class="text-neutral-gray-500">${t('worker.inProgress')} ${formatDate(inProgressAt, 'long')}</span>` : ''}
+              ${resolvedAt ? `<span class="text-neutral-gray-500">${t('worker.completed')} ${formatDate(resolvedAt, 'long')}</span>` : ''}
             </div>
       </div>
     `;

@@ -175,13 +175,20 @@ class DeptHeadIncidentDetail(MethodView):
                 "status_history": report.status_history if hasattr(report, 'status_history') else [],
                 "municipality": {
                     "id": report.municipality_id,
-                    "name": report.municipality.get_name('fr') if report.municipality else "Unknown",
-                    "governorate": report.municipality.get_governorate('fr') if report.municipality else "Unknown"
+                    "name_fr": report.municipality.name_fr if report.municipality else None,
+                    "name_en": report.municipality.name_en if report.municipality else None,
+                    "name_ar": report.municipality.name_ar if report.municipality else None,
+                    "governorate_fr": report.municipality.governorate_fr if report.municipality else None,
+                    "governorate_en": report.municipality.governorate_en if report.municipality else None,
+                    "governorate_ar": report.municipality.governorate_ar if report.municipality else None,
                 } if report.municipality_id else None,
                 "category": {
                     "id": report.category_id,
-                    "name": report.category.get_name('fr') if report.category else "Unknown",
-                    "department_key": report.category.department_key.value if report.category and report.category.department_key else "Unknown"
+                    "key": report.category.key if report.category else None,
+                    "name_fr": report.category.name_fr if report.category else None,
+                    "name_en": report.category.name_en if report.category else None,
+                    "name_ar": report.category.name_ar if report.category else None,
+                    "department_key": report.category.department_key.value if report.category and report.category.department_key else None
                 } if report.category_id else None,
                 "location": {
                     "latitude": report.latitude,

@@ -75,17 +75,17 @@ export class IncidentHeatmap {
 
             <!-- Governorate Filter -->
             <div class="mb-4">
-              <label class="block text-sm font-medium text-dark-gray mb-2">Gouvernorat</label>
+              <label class="block text-sm font-medium text-dark-gray mb-2">${t('heatmap.governorate')}</label>
               <select id="governorateFilter" class="input-field">
-                <option value="all">Tous</option>
+                <option value="all">${t('heatmap.allGovernorates') || t('common.all') || 'All'}</option>
               </select>
             </div>
 
             <!-- Municipality Filter -->
             <div class="mb-4">
-              <label class="block text-sm font-medium text-dark-gray mb-2">Municipalité</label>
+              <label class="block text-sm font-medium text-dark-gray mb-2">${t('heatmap.municipality')}</label>
               <select id="municipalityFilter" class="input-field">
-                <option value="all">Toutes</option>
+                <option value="all">${t('heatmap.allMunicipalities') || t('common.all') || 'All'}</option>
               </select>
             </div>
 
@@ -190,6 +190,7 @@ export class IncidentHeatmap {
 
   async loadMunicipalities() {
     try {
+      const t = i18next.t.bind(i18next);
       // Attempt to fetch municipalities from API (public endpoint under reports)
       const res = await apiService.reports.getPublicMunicipalities();
       const payload = res?.data ?? res;
@@ -197,36 +198,68 @@ export class IncidentHeatmap {
       // keep copy for repopulation
       this.municipalities = municipalities;
 
-      // Populate governorate select with unique governorates
-      const govSet = new Set();
+      // Populate governorate select with unique governorates (localized)
+      const govMap = new Map();
+      const lang = (i18next.language || 'fr').split('-')[0];
       municipalities.forEach(m => {
-        const gov = m.governorate_fr || m.governorate || m.governorate_en || m.governorate_fr;
-        if (gov) govSet.add(gov);
+        // choose governorate field variants
+        const gov_fr = m.governorate_fr || null;
+        const gov_en = m.governorate_en || m.governorate || null;
+        const gov_ar = m.governorate_ar || null;
+        let display = gov_fr || gov_en || gov_ar || '';
+        if (lang === 'en' && gov_en) display = gov_en;
+        else if (lang === 'ar' && gov_ar) display = gov_ar;
+        else if (lang === 'fr' && gov_fr) display = gov_fr;
+        const norm = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(display) : (display || '').toString().toLowerCase().trim();
+        if (display) govMap.set(norm, display);
       });
 
       const governorateFilter = document.getElementById('governorateFilter');
       const municipalityFilter = document.getElementById('municipalityFilter');
       if (governorateFilter) {
         Array.from(governorateFilter.querySelectorAll('option')).forEach(o => { if (o.value !== 'all') o.remove(); });
-        Array.from(governorateFilter).forEach(() => {});
-        govSet.forEach(gov => {
+        govMap.forEach((display, norm) => {
           const opt = document.createElement('option');
-          const norm = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(gov) : gov.toString().toLowerCase().trim();
           opt.value = norm;
-          opt.textContent = gov;
+          opt.textContent = display;
           governorateFilter.appendChild(opt);
         });
       }
 
       if (municipalityFilter) {
-        // reset - populate from stored municipalities
-        municipalityFilter.innerHTML = '<option value="all">Toutes</option>';
-        this.municipalities.forEach(m => {
-          const name = m.name_fr || m.name || m.name_en || m.display_name || m.id;
+        Array.from(municipalityFilter.querySelectorAll('option')).forEach(o => { if (o.value !== 'all') o.remove(); });
+        municipalities.forEach(m => {
           const opt = document.createElement('option');
-          const norm = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(name) : name.toString().toLowerCase().trim();
+          const name_fr = m.name_fr || m.name || null;
+          const name_en = m.name_en || m.name || null;
+          const name_ar = m.name_ar || null;
+          let display = name_fr || name_en || name_ar || '';
+          if (lang === 'en' && name_en) display = name_en;
+          else if (lang === 'ar' && name_ar) display = name_ar;
+          else if (lang === 'fr' && name_fr) display = name_fr;
+          const norm = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(display) : (display || '').toString().toLowerCase().trim();
           opt.value = norm;
-          opt.textContent = name;
+          opt.textContent = display;
+          municipalityFilter.appendChild(opt);
+        });
+      }
+
+      if (municipalityFilter) {
+        // reset - populate from stored municipalities (localized)
+        municipalityFilter.innerHTML = '<option value="all">' + (t('heatmap.allMunicipalities') || t('common.all') || 'All') + '</option>';
+        const lang = (i18next.language || 'fr').split('-')[0];
+        this.municipalities.forEach(m => {
+          const name_fr = m.name_fr || m.name || null;
+          const name_en = m.name_en || m.name || null;
+          const name_ar = m.name_ar || null;
+          let display = name_fr || name_en || name_ar || m.display_name || m.id;
+          if (lang === 'en' && name_en) display = name_en;
+          else if (lang === 'ar' && name_ar) display = name_ar;
+          else if (lang === 'fr' && name_fr) display = name_fr;
+          const opt = document.createElement('option');
+          const norm = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(display) : (display || '').toString().toLowerCase().trim();
+          opt.value = norm;
+          opt.textContent = display;
           municipalityFilter.appendChild(opt);
         });
       }
@@ -275,6 +308,7 @@ export class IncidentHeatmap {
 
       const categoryFilter = document.getElementById('categoryFilter');
       if (categoryFilter) {
+        const lang = (i18next.language || 'fr').split('-')[0];
         this.categories.forEach((cat) => {
           const value = cat.key || cat.id;
           if (!value) {
@@ -283,7 +317,14 @@ export class IncidentHeatmap {
           const option = document.createElement('option');
           const norm = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(value) : value.toString().toLowerCase().trim();
           option.value = norm;
-          option.textContent = cat.name || cat.name_fr || cat.name_en || cat.name_ar || value;
+          const name_fr = cat.name_fr || cat.name || null;
+          const name_en = cat.name_en || cat.name || null;
+          const name_ar = cat.name_ar || null;
+          let display = name_fr || name_en || name_ar || value;
+          if (lang === 'en' && name_en) display = name_en;
+          else if (lang === 'ar' && name_ar) display = name_ar;
+          else if (lang === 'fr' && name_fr) display = name_fr;
+          option.textContent = display;
           categoryFilter.appendChild(option);
         });
       }
@@ -685,8 +726,118 @@ export class IncidentHeatmap {
 
   createPopupContent(report) {
     const t = i18next.t.bind(i18next);
-    const municipalityName = report.municipality_name || report.municipality || report.municipality_display || '';
-    const governorateName = report.governorate_name || report.governorate || report.municipality_governorate || '';
+    // Localize municipality/governorate names with robust fallback order:
+    // Arabic -> English -> French -> generic fields
+    const lang = (i18next.language || 'fr').split('-')[0];
+    function pickFromObject(o, keys) {
+      for (const k of keys) {
+        if (!o) continue;
+        if (Object.prototype.hasOwnProperty.call(o, k) && o[k]) return o[k];
+      }
+      return null;
+    }
+
+    function resolveLocalizedName(reportObj, prefixes) {
+      // prefixes: array of base keys to try, e.g. ['municipality', 'municipality_name']
+      const langOrder = (lang === 'ar') ? ['_ar', '_en', '_fr', ''] : (lang === 'en') ? ['_en', '_fr', '_ar', ''] : ['_fr', '_en', '_ar', ''];
+
+      // 1) If nested object exists (reportObj.municipality), prefer its fields
+      for (const base of prefixes) {
+        const nested = reportObj[base] && typeof reportObj[base] === 'object' ? reportObj[base] : null;
+        if (nested) {
+          for (const suf of langOrder) {
+            const cand = pickFromObject(nested, [
+              `name${suf}`,
+              `display_name${suf}`,
+              `title${suf}`,
+              `label${suf}`
+            ]);
+            if (cand) return cand;
+          }
+          // fallback to nested.name or nested.display_name
+          const fallback = pickFromObject(nested, ['name', 'display_name', 'title', 'label']);
+          if (fallback) return fallback;
+        }
+      }
+
+      // 2) Try top-level fields on report
+      for (const base of prefixes) {
+        for (const suf of langOrder) {
+          const key = `${base}${suf}`;
+          if (Object.prototype.hasOwnProperty.call(reportObj, key) && reportObj[key]) return reportObj[key];
+        }
+      }
+
+      // 3) Try some common fallbacks
+      const fallbackKeys = ['municipality_display', 'municipality', 'municipality_name', 'governorate', 'governorate_name', 'municipality_governorate'];
+      for (const k of fallbackKeys) {
+        if (Object.prototype.hasOwnProperty.call(reportObj, k) && reportObj[k]) return reportObj[k];
+      }
+
+      return '';
+    }
+
+    let municipalityName = resolveLocalizedName(report, ['municipality', 'municipality_name', 'name']);
+    let governorateName = resolveLocalizedName(report, ['governorate', 'governorate_name', 'municipality_governorate']);
+
+    // If names are still in French (or not localized) try to resolve from loaded municipalities list
+    try {
+      const normalize = (s) => {
+        if (!s && s !== 0) return '';
+        try {
+          const raw = (window.normalizeString && typeof window.normalizeString === 'function') ? window.normalizeString(s) : s.toString();
+          // remove diacritics, lowercase, replace punctuation with space, collapse spaces
+          return raw.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+            .replace(/^gouvernorat\s+de\s+/i, '')
+            .replace(/^gouvernorat\s+/i, '')
+            .replace(/^governorate\s+/i, '')
+            .replace(/[^\p{L}\p{N}\u0600-\u06FF]+/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        } catch (e) {
+          try { return s.toString().toLowerCase().replace(/[^a-z0-9]+/gi, ' ').replace(/\s+/g, ' ').trim(); } catch (ex) { return '' + s; }
+        }
+      };
+
+      const reportMunRawFull = report.municipality_name || report.municipality || report.municipality_display || '';
+      // If value contains a separator like '—' or '-' and also governorate, take the left part as municipality
+      const reportMunLeft = ('' + reportMunRawFull).split(/—|–|-|\||,/)?.[0] || reportMunRawFull;
+      const reportGovRaw = report.governorate_name || report.governorate || report.municipality_governorate || '';
+      const normReportMun = normalize(reportMunLeft);
+      const normReportGov = normalize(reportGovRaw);
+
+      if (( !municipalityName || String(municipalityName).toLowerCase().includes('gouvernorat') || String(municipalityName).includes('—') || String(municipalityName).includes('-') ) && this.municipalities && this.municipalities.length) {
+        const matched = this.municipalities.find(m => {
+          const candidates = [m.name_fr, m.name_en, m.name, m.display_name, m.id, m.name_ar];
+          return candidates.some(c => {
+            if (!c) return false;
+            const nc = normalize(c);
+            return nc === normReportMun || nc.includes(normReportMun) || normReportMun.includes(nc);
+          });
+        });
+        if (matched) {
+          if (lang === 'ar' && (matched.name_ar)) municipalityName = matched.name_ar || matched.name_en || matched.name_fr || matched.name || matched.display_name || municipalityName;
+          else if (lang === 'en' && (matched.name_en)) municipalityName = matched.name_en || matched.name_fr || matched.name || matched.display_name || municipalityName;
+          else municipalityName = matched.name_fr || matched.name_en || matched.name || matched.display_name || municipalityName;
+
+          // governorate from matched municipality if available
+          governorateName = (lang === 'ar' && matched.governorate_ar) ? matched.governorate_ar : (lang === 'en' && matched.governorate_en) ? matched.governorate_en : (matched.governorate_fr || matched.governorate_en || matched.governorate || governorateName);
+        }
+      }
+
+      // If still no gov match, try matching governorate from municipalities list
+      if ((!governorateName || String(governorateName).toLowerCase().includes('gouvernorat')) && this.municipalities && this.municipalities.length) {
+        const govMatched = this.municipalities.find(m => {
+          const govVals = [m.governorate_fr, m.governorate_en, m.governorate, m.governorate_name, m.governorate_ar];
+          return govVals.some(g => g && normalize(g) === normReportGov);
+        });
+        if (govMatched) {
+          governorateName = (lang === 'ar' && govMatched.governorate_ar) ? govMatched.governorate_ar : (lang === 'en' && govMatched.governorate_en) ? govMatched.governorate_en : (govMatched.governorate_fr || govMatched.governorate_en || govMatched.governorate || governorateName);
+        }
+      }
+    } catch (e) {
+      console.warn('[Heatmap] failed to resolve localized municipality/governorate from list', e);
+    }
 
     return `
       <div class="p-2 min-w-[220px]">

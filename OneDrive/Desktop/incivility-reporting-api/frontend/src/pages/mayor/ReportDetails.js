@@ -163,7 +163,7 @@ export class MayorReportDetails {
                   ${(() => {
                     const at = this.report.assigned_to;
                     const assignedName = (at && (at.full_name || at.name || at.display_name || at.first_name && at.last_name && `${at.first_name} ${at.last_name}`)) || this.report.assigned_to_name || (typeof at === 'string' ? at : '');
-                    const showAssigned = (at || this.report.assigned_to_name) && ['assigned','in_progress'].includes((this.report.status || '').toString());
+                    const showAssigned = (at || this.report.assigned_to_name) && ['assigned','in_progress','resolved','archived'].includes((this.report.status || '').toString());
                     return `
                       <div class="flex justify-between">
                         <span class="text-neutral-gray-600">${t('reports.details.assignedTo') || 'Agent assigné'}</span>

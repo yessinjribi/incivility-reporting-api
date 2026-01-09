@@ -64,7 +64,7 @@ export class DepartmentHeadDashboard {
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-7xl mx-auto px-4">
           <div class="flex items-center justify-between mb-6">
-            <h1 class="text-2xl font-bold">Tableau de bord - Chef de département</h1>
+            <h1 class="text-2xl font-bold">${safeTranslate('deptHead.dashboard','Tableau de bord - Chef de département')}</h1>
             <div class="flex items-center gap-3">
               <button id="dept-head-add-worker" data-action="add-worker" class="btn-primary h-10 text-sm inline-flex items-center justify-center">${headerAdd}</button>
               <button id="dept-head-dashboard-logout" class="btn-outline h-10 text-sm inline-flex items-center justify-center self-center">${headerLogout}</button>
@@ -142,18 +142,21 @@ export class DepartmentHeadDashboard {
     const container = document.getElementById('statsGrid');
     if (!container || !this.stats) return;
 
-    const ACTIVE_STATUSES = new Set(['validated','assigned','in_progress','inprogress','in progress','in-progress']);
+    // Prefer API-provided statistics. Only fall back to client-side derivation when
+    // the API value is missing or undefined.
     const normalizeStatus = s => ('' + (s || '')).toString().trim().toLowerCase();
-    const localActive = Array.isArray(this.incidents) ? this.incidents.filter(i => ACTIVE_STATUSES.has(normalizeStatus(i.status))).length : null;
 
-    // Compute resolved count locally and treat archived as resolved for statistics
+    const localActive = Array.isArray(this.incidents) ? this.incidents.filter(i => {
+      const st = normalizeStatus(i.status);
+      return ['validated','assigned','in_progress','inprogress','in progress','in-progress'].includes(st);
+    }).length : null;
+
     const resolvedLocal = Array.isArray(this.incidents) ? this.incidents.filter(i => {
       const st = normalizeStatus(i.status);
       return st === 'resolved' || st === 'archived';
-    }).length : (this.stats.resolved_count || 0);
+    }).length : null;
 
-    // Compute avg resolution time for resolved AND archived cases (from created_at to resolved_at)
-    let avgResolutionHours = this.stats.avg_resolution_hours || 0;
+    let avgResolutionHoursLocal = null;
     if (Array.isArray(this.incidents)) {
       const resolvedIncidents = this.incidents.filter(i => {
         const st = normalizeStatus(i.status);
@@ -168,15 +171,15 @@ export class DepartmentHeadDashboard {
             return sum + (hours > 0 ? hours : 0);
           } catch (e) { return sum; }
         }, 0);
-        avgResolutionHours = Math.round((totalHours / resolvedIncidents.length) * 10) / 10;
+        avgResolutionHoursLocal = Math.round((totalHours / resolvedIncidents.length) * 10) / 10;
       }
     }
 
     const stats = [
-      { label: t('mayor.totalReports'), value: this.stats.total_reports || 0, icon: '📋', color: 'blue' },
-      { label: t('mayor.activeIncidents'), value: (localActive != null ? localActive : (this.stats.active_incidents || 0)), icon: '🚨', color: 'orange' },
-      { label: t('mayor.resolvedThisMonth') || 'Résolus', value: resolvedLocal, icon: '✓', color: 'green' },
-      { label: t('mayor.avgResolutionTime'), value: `${avgResolutionHours}h`, icon: '⏱', color: 'purple' }
+      { label: t('mayor.totalReports'), value: (this.stats.total_reports != null ? this.stats.total_reports : 0), icon: '📋', color: 'blue' },
+      { label: t('mayor.activeIncidents'), value: (this.stats.active_incidents != null ? this.stats.active_incidents : (localActive != null ? localActive : 0)), icon: '🚨', color: 'orange' },
+      { label: t('mayor.resolvedThisMonth') || 'Résolus', value: (this.stats.resolved_count != null ? this.stats.resolved_count : (resolvedLocal != null ? resolvedLocal : 0)), icon: '✓', color: 'green' },
+      { label: t('mayor.avgResolutionTime'), value: `${(this.stats.avg_resolution_hours != null ? this.stats.avg_resolution_hours : (avgResolutionHoursLocal != null ? avgResolutionHoursLocal : 0))}h`, icon: '⏱', color: 'purple' }
     ];
 
     container.innerHTML = stats.map(stat => `
@@ -204,11 +207,21 @@ export class DepartmentHeadDashboard {
 
     container.innerHTML = `<div class="space-y-4">${filtered.map(inc => this.renderIncidentCard(inc)).join('')}</div>`;
     this.attachIncidentStatusHandlers();
+    // Attach navigation handlers for "More details" buttons inserted above
+    document.querySelectorAll('.dept-more-details').forEach(btn => {
+      btn.removeEventListener('click', this._deptMoreDetailsHandler);
+      this._deptMoreDetailsHandler = (e) => {
+        const url = e.currentTarget?.getAttribute('data-case-url');
+        if (url && window.router && window.router.navigateTo) window.router.navigateTo(url);
+      };
+      btn.addEventListener('click', this._deptMoreDetailsHandler);
+    });
   }
 
   renderIncidentCard(incident) {
     const t = i18next.t.bind(i18next);
     const caseId = incident.case_id || incident.caseId || incident.id || '';
+    const safeCaseIdForUrl = encodeURIComponent(String(caseId || ''));
     const boosted = isBoosted(incident) ? `<span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">${t('mayor.boostedByMayor') || 'Boosté par le maire'}</span>` : '';
 
     return `
@@ -322,7 +335,10 @@ export class DepartmentHeadDashboard {
     const qty = document.getElementById('request-resource-quantity');
     if (!modal || !select || !qty || !incidentSelect) return;
     // populate resource select from loaded resources (if available)
-    select.innerHTML = this.resources && this.resources.length ? this.resources.map(r => `<option value="${r.resource_id}">${r.name} (${r.available || 0} available)</option>`).join('') : '<option value="">No resources</option>';
+    select.innerHTML = this.resources && this.resources.length ? this.resources.map(r => {
+      const localizedName = i18next.t(`common.resources.${r.name}`, r.name);
+      return `<option value="${r.resource_id}">${localizedName} (${r.available || 0} available)</option>`;
+    }).join('') : '<option value="">No resources</option>';
     // populate incident select with current incidents (so user can choose which incident it'll be used for)
     incidentSelect.innerHTML = '<option value="">-- '+(i18next.t('common.select')||'Select')+' --</option>' + (this.incidents && this.incidents.length ? this.incidents.map(inc => {
       const cid = inc.case_id || inc.caseId || inc.id; return `<option value="${cid}">${cid} - ${((inc.title||inc.description)||'').substring(0,50)}</option>`; }).join('') : '');
@@ -355,7 +371,8 @@ export class DepartmentHeadDashboard {
     } catch (e) { console.warn('Failed to move modal to body', e); }
     // Localize the resource label and compose a localized name line
     const resLabel = i18next.t('deptHead.resource') || (i18next.t('deptHead.resource') === '' ? '' : 'Ressource');
-    nameEl.textContent = `${resLabel}: ${this.requestingResourceName || resourceId} — ${caseId}`;
+    const localizedResourceName = i18next.t(`common.resources.${this.requestingResourceName}`, this.requestingResourceName);
+    nameEl.textContent = `${resLabel}: ${localizedResourceName} — ${caseId}`;
     qty.value = 1;
     modal.classList.remove('hidden'); modal.style.display = 'flex';
     setTimeout(() => { try { qty.focus(); qty.select(); } catch (e) {} }, 50);
@@ -404,7 +421,7 @@ export class DepartmentHeadDashboard {
       const resp = await apiService.deptHeadCreate.createResourceRequest(payload);
       console.log('createResourceRequest response:', resp && resp.data ? resp.data : resp);
       showToast(i18next.t('deptHead.requestSubmitted') || 'Demande soumise avec succès', 'success');
-      const m = document.getElementById('requestResourceSimpleModal'); if (m) { m.classList.add('hidden'); m.style.display='none'; }
+      const m = document.getElementById('requestResourceSimpleModal'); if (m) { m.classList.add('hidden'); m.style.display='none'; m.setAttribute('aria-hidden', 'true'); }
       // small delay to allow backend to commit, then refresh resources to show the new request
       await new Promise(r => setTimeout(r, 250));
       await this.loadResources();
@@ -1061,9 +1078,17 @@ export class DepartmentHeadDashboard {
     if (endInput) endInput.value = formatFrench(now.toISOString().slice(0,10));
 
     try {
-      const lang = (i18next.language || '').startsWith('fr') ? 'fr' : undefined;
-      if (startInput) flatpickr(startInput, { dateFormat: 'd/m/Y', defaultDate: startInput.value, locale: lang });
-      if (endInput) flatpickr(endInput, { dateFormat: 'd/m/Y', defaultDate: endInput.value, locale: lang });
+      const isFr = (i18next.language || '').startsWith('fr');
+      if (startInput) {
+        const opts = { dateFormat: 'd/m/Y', defaultDate: startInput.value };
+        if (isFr) opts.locale = 'fr';
+        flatpickr(startInput, opts);
+      }
+      if (endInput) {
+        const opts2 = { dateFormat: 'd/m/Y', defaultDate: endInput.value };
+        if (isFr) opts2.locale = 'fr';
+        flatpickr(endInput, opts2);
+      }
     } catch (e) { console.warn('flatpickr init failed for deptHead dashboard', e); }
 
     applyBtn?.addEventListener('click', async () => {
@@ -1156,6 +1181,15 @@ export class DepartmentHeadDashboard {
 
     // After rendering, attach handlers for the new status controls
     this.attachIncidentStatusHandlers();
+    // Attach navigation handlers for "More details" buttons inserted above
+    document.querySelectorAll('.dept-more-details').forEach(btn => {
+      btn.removeEventListener('click', this._deptMoreDetailsHandler);
+      this._deptMoreDetailsHandler = (e) => {
+        const url = e.currentTarget && e.currentTarget.getAttribute('data-case-url');
+        if (url && window.router && window.router.navigateTo) window.router.navigateTo(url);
+      };
+      btn.addEventListener('click', this._deptMoreDetailsHandler);
+    });
   }
 
   attachIncidentStatusHandlers() {
@@ -1240,6 +1274,7 @@ export class DepartmentHeadDashboard {
   renderIncidentCard(incident) {
     const t = i18next.t.bind(i18next);
     const caseId = incident.case_id || incident.caseId || incident.id;
+    const safeCaseIdForUrl = encodeURIComponent(String(caseId || ''));
     
     // Get assigned worker names (support both multiple workers and old single assignment)
     let workerNames = '';
@@ -1274,8 +1309,8 @@ export class DepartmentHeadDashboard {
           </div>
 
           <div class="flex flex-col items-end gap-3 ml-4">
-            <div class="flex flex-col w-36 gap-2">
-              <button onclick="window.router.navigateTo('/dept-head/incidents/${caseId}')" class="btn-secondary h-10 w-36 inline-flex items-center justify-center text-sm">${safe('deptHead.moreDetails','Plus de détails')}</button>
+              <div class="flex flex-col w-36 gap-2">
+              <button data-case-url="/dept-head/incidents/${safeCaseIdForUrl}" class="btn-secondary h-10 w-36 inline-flex items-center justify-center text-sm dept-more-details">${safe('deptHead.moreDetails','Plus de détails')}</button>
             </div>
 
             <div class="mt-2 w-36">
@@ -1456,8 +1491,8 @@ export class DepartmentHeadDashboard {
     // Stronger pluralization handling with explicit language fallbacks
     if (!unit) return '';
     try {
-      const raw = ('' + unit).trim();
-      console.log('formatUnit called:', { q, unit, raw });
+      const unitStr = (typeof unit === 'string' ? unit : unit?.name || unit?.unit || 'unit');
+      const raw = ('' + unitStr).trim();
       const normalized = raw.toLowerCase().replace(/\./g,'').replace(/s$/,'');
       
       // Direct string matching for common backend values
@@ -1489,11 +1524,11 @@ export class DepartmentHeadDashboard {
       const lang = (i18next.language || 'fr').split('-')[0];
       const fallbacks = {
         fr: { unit: ['unité','unités'], piece: ['pièce','pièces'], kg: ['kg','kg'], litre: ['litre','litres'] },
-        en: { unit: ['unit','units'], piece: ['piece','pieces'], kg: ['kg','kg'], litre: ['litre','litres'] }
+        en: { unit: ['unit','units'], piece: ['piece','pieces'], kg: ['kg','kg'], litre: ['litre','litres'] },
+        ar: { unit: ['وحدة','وحدات'], piece: ['قطعة','قطع'], kg: ['كغ','كغ'], litre: ['لتر','لترات'] }
       };
       const sets = fallbacks[lang] || fallbacks['en'];
       const result = sets[keyBase] ? (q > 1 ? sets[keyBase][1] : sets[keyBase][0]) : (q > 1 ? (raw + 's') : raw);
-      console.log('formatUnit result:', result);
       return result;
     } catch (e) {
       console.error('Unit translation failed', e);
@@ -1528,8 +1563,6 @@ export class DepartmentHeadDashboard {
       return;
     }
 
-    console.log('renderResources: total resources', resources.length, 'loadedRequests:', (this.resourceRequests||[]).length);
-
     // resources here is an array of aggregated allocations when built from incidents
     // Pre-compute unit labels to ensure proper context
     const self = this;
@@ -1538,8 +1571,11 @@ export class DepartmentHeadDashboard {
     container.innerHTML = `
       <div class="space-y-3">
         ${resources.map(res => {
-          const resourceName = res.resource_name || res.name || safe('deptHead.unknownResource','Ressource inconnue');
-          const totalLabel = safe('deptHead.totalAllocated','Total alloué');
+          const resourceNameRaw = res.resource_name || res.name || safe('deptHead.unknownResource','Ressource inconnue');
+          const resourceSlug = (resourceNameRaw || '').toString().toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g,'_').replace(/^_|_$/g,'');
+          const translatedResource = (i18next && i18next.t) ? i18next.t('resourceNames.' + resourceSlug) : null;
+          const resourceName = (translatedResource && !translatedResource.startsWith('resourceNames.')) ? translatedResource : resourceNameRaw;
+          const totalLabel = safe('deptHead.totalAllocated','Total allocated');
           return `
           <div class="border p-3 rounded">
             <div class="flex items-center justify-between mb-2">
@@ -1547,12 +1583,16 @@ export class DepartmentHeadDashboard {
               <div class="text-sm font-medium text-neutral-gray-600">${totalLabel}: ${res.total_allocated}</div>
             </div>
             <div class="space-y-2">
-              ${(res.allocations || []).map(a => {
-                const unitLabel = self.formatUnit(a.quantity, a.unit);
-                const statusLabel = safe('reports.status.'+((a.incident_status||'').toString()), a.incident_status || '');
+                  ${(res.allocations || []).map(a => {
+                    // Localize unit and status
+                    const unitLabel = self.formatUnit(a.quantity, a.unit);
+                    const statusLabel = safe('reports.status.'+((a.incident_status||'').toString()), a.incident_status || '');
                 const normalizedStatus = (a.incident_status || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
                 const isActionable = ['assigned', 'inprogress', 'validated'].includes(normalizedStatus);
                 const isResolved = normalizedStatus === 'resolved' || normalizedStatus === 'archived';
+                // detect consumed allocations via explicit flag or allocation status text
+                const allocStatus = (a.status || a.allocation_status || '').toString().toLowerCase();
+                const isConsumed = !!a.consumed || /consum|consomm|مستهلك/.test(allocStatus);
                 
                 // Filter resource requests for this resource and incident
                 const incidentRequests = allRequests.filter(req => {
@@ -1599,6 +1639,12 @@ export class DepartmentHeadDashboard {
                   </div>
                 ` : '';
                 
+                // Try to localize the resource name via translations.resourceNames.<slug>
+                const resourceNameRaw = res.resource_name || res.name || safe('deptHead.unknownResource','Ressource inconnue');
+                const slug = (resourceNameRaw || '').toString().toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g,'_').replace(/^_|_$/g,'');
+                const localizedResourceName = (i18next && i18next.t) ? i18next.t('resourceNames.'+slug) : null;
+                const displayResourceName = (localizedResourceName && !localizedResourceName.startsWith('resourceNames.')) ? localizedResourceName : resourceNameRaw;
+
                 return `
                 <div class="flex items-start justify-between text-sm bg-gray-50 p-2 rounded">
                   <div class="flex-1">
@@ -1608,9 +1654,9 @@ export class DepartmentHeadDashboard {
                     ${requestsHtml}
                   </div>
                   <div class="ml-3 flex flex-col items-end gap-2">
-                    ${isActionable ?
-                      `<button type="button" class="btn-outline btn-request-resource-case" data-resource-id="${res.resource_id}" data-case-id="${a.case_id}" data-resource-name="${resourceName}">${safe('deptHead.requestMore','Demander +')}</button>` :
-                      (isResolved ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-neutral-gray-600">${safe('deptHead.resourceConsumed','Consommé')}</span>` : '')
+                    ${isActionable && !isConsumed && !isResolved ?
+                      `<button type="button" class="btn-outline btn-request-resource-case" data-resource-id="${res.resource_id}" data-case-id="${a.case_id}" data-resource-name="${displayResourceName}">${safe('deptHead.requestMore','Request +')}</button>` :
+                      (isResolved || isConsumed ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-neutral-gray-600">${safe('deptHead.resourceConsumed','Consumed')}</span>` : '')
                     }
                   </div>
                 </div>
@@ -1620,8 +1666,36 @@ export class DepartmentHeadDashboard {
         `;}).join('')}
       </div>
     `;
+
+    // Attach delegated event handlers for request buttons to prevent duplicates
+    if (!container.__resourceHandlersAttached) {
+      container.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.btn-request-resource-case');
+        if (!btn) return;
+        e.stopPropagation();
+        // Prevent multiple rapid clicks
+        if (this.__openingResourceModal) return;
+        this.__openingResourceModal = true;
+        setTimeout(() => this.__openingResourceModal = false, 500);
+        const resourceId = btn.getAttribute('data-resource-id');
+        const caseId = btn.getAttribute('data-case-id');
+        this.requestingResourceId = resourceId;
+        this.requestingCase = caseId;
+        this.openSimpleResourceRequestModal();
+      });
+      container.__resourceHandlersAttached = true;
+    }
   }
 
+  async openSimpleResourceRequestModal() {
+    const modal = document.getElementById('requestResourceSimpleModal');
+    if (!modal) return;
+    const qtyInput = document.getElementById('request-resource-simple-quantity');
+    if (qtyInput) qtyInput.value = '1'; // default to 1
+    modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+  }
   async openAssignModal(incidentId) {
     // incidentId may be numeric id or case_id string; try multiple match strategies
     this.selectedIncident = this.incidents.find(inc => {
