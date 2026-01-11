@@ -1,6 +1,32 @@
 classDiagram
   direction LR
 
+  class DepartmentKey {
+    <<enumeration>>
+    PUBLIC_WORKS
+    ENVIRONMENT
+    INFRASTRUCTURE
+    TRANSPORT
+    PUBLIC_SAFETY
+  }
+
+  class OfficialRole {
+    <<enumeration>>
+    WORKER
+    DEPT_HEAD
+    MAYOR
+  }
+
+  class ReportStatus {
+    <<enumeration>>
+    PENDING
+    ASSIGNED
+    IN_PROGRESS
+    RESOLVED
+    ARCHIVED
+    REJECTED
+  }
+
   class Municipality {
     +UUID id
     +string name_ar
