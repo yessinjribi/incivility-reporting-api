@@ -1,6 +1,6 @@
 classDiagram
   direction LR
-  
+
   class Municipality {
     +UUID id
     +string name_ar
@@ -9,9 +9,11 @@ classDiagram
     +string governorate_ar
     +string governorate_fr
     +string governorate_en
+    +float overall_budget
     +datetime created_at
+    +datetime updated_at
   }
-  
+
   class Citizen {
     +UUID id
     +string email
@@ -21,7 +23,7 @@ classDiagram
     +bool verified
     +datetime created_at
   }
-  
+
   class MunicipalityOfficial {
     +UUID id
     +string email
@@ -37,12 +39,13 @@ classDiagram
     +bool verified
     +datetime created_at
   }
-  
+
   class Category {
     +UUID id
     +string key
     +DepartmentKey department_key
     +int severity_default
+    +float standard_resolution_cost
     +string name_ar
     +string name_fr
     +string name_en
@@ -52,7 +55,7 @@ classDiagram
     +bool active
     +datetime created_at
   }
-  
+
   class Report {
     +string case_id
     +string title
@@ -72,119 +75,120 @@ classDiagram
     +UUID assigned_by_official_id
     +UUID resolved_by_official_id
     +JSON photos
-    +JSON crowd_validations
+    +JSON citizen_confirmations
     +JSON status_history
+    +JSON resolution_submissions
     +datetime created_at
     +datetime updated_at
     +datetime resolved_at
   }
-  
-  class IncidentCategory {
+
+  class DepartmentBudget {
     +UUID id
-    +IncidentCategory category
-    +string assigned_department
-    +string description
-    +int required_workers
-    +int required_trucks
-    +JSON required_equipment
-    +JSON required_consumables
-    +int base_priority_score
+    +UUID municipality_id
+    +UUID department_head_id
+    +int fiscal_year
+    +float allocated_budget
+    +float spent_budget
+    +bool is_active
+    +string notes
+    +datetime created_at
+    +datetime updated_at
+  }
+
+  class DepartmentBudgetTransaction {
+    +UUID id
+    +UUID municipality_id
+    +UUID department_budget_id
+    +float amount
+    +string note
     +datetime created_at
   }
-  
+
+  class MunicipalityBudgetTransaction {
+    +UUID id
+    +UUID municipality_id
+    +UUID created_by_id
+    +float amount
+    +string note
+    +datetime created_at
+  }
+
+  class MunicipalResource {
+    +UUID id
+    +UUID municipality_id
+    +UUID resource_id
+    +int quantity_available
+    +int quantity_allocated
+    +datetime last_inventory_update
+  }
+
   class Resource {
     +UUID id
     +string name
     +string name_fr
     +string description
     +string description_fr
-    +string resource_type
+    +string category
     +string unit
-    +float unit_cost
-    +float depreciation_rate
-    +bool is_vehicle
-    +string vehicle_capacity
-    +int maintenance_interval_km
-    +bool is_active
+    +float cost_per_unit
+    +bool depreciable
+    +int depreciation_years
     +datetime created_at
-    +datetime updated_at
-    +bool is_depreciable
-    +float usage_hours_accumulated
-    +float estimated_lifetime_hours
-    +calculate_hourly_cost()
-    +calculate_usage_cost(hours)
-    +is_fully_depreciated()
   }
-  
+
   class ResourceAllocation {
     +UUID id
+    +UUID report_id
     +UUID resource_id
-    +UUID municipality_id
     +int quantity_allocated
-    +date allocation_date
-    +bool is_active
-    +datetime created_at
+    +UUID allocated_by_id
+    +datetime allocated_at
   }
-  
-  class ResourceRequest {
-    +UUID id
-    +UUID department_head_id
-    +UUID municipality_id
-    +ResourceRequestType request_type
-    +UUID resource_id*
-    +int requested_quantity*
-    +string maintenance_description*
-    +float estimated_cost*
-    +RequestStatus status
-    +UUID approved_by
-    +string approval_notes
-    +datetime approved_at
-    +datetime created_at
-  }
-  
-  class DepartmentBudget {
-    +UUID id
-    +UUID department_key
-    +UUID municipality_id
-    +int fiscal_year
-    +float allocated_budget
-    +float spent_budget
-    +float q1_allocated
-    +float q1_spent
-    +float q2_allocated
-    +float q2_spent
-    +float q3_allocated
-    +float q3_spent
-    +float q4_allocated
-    +float q4_spent
-    +bool is_active
-    +datetime created_at
-  }
-  
+
   class IncidentResourceUsage {
     +UUID id
-    +string case_id
+    +UUID report_id
     +UUID resource_id
-    +float quantity_used
-    +string unit
+    +int quantity_used
     +float cost
-    +date usage_date
-    +string notes
-    +datetime created_at
+    +UUID used_by_id
+    +datetime used_at
   }
-  
-  Municipality "1" --> "*" Report
-  Municipality "1" --> "*" Citizen
-  Municipality "1" --> "*" MunicipalityOfficial
-  Municipality "1" --> "*" ResourceAllocation
-  Municipality "1" --> "*" DepartmentBudget
-  Municipality "1" --> "*" ResourceRequest
-  Category "1" --> "*" Report
-  IncidentCategory "1" --> "*" Resource
-  Resource "1" --> "*" ResourceAllocation
-  Resource "1" --> "*" ResourceRequest
-  Resource "1" --> "*" IncidentResourceUsage
-  Report "1" --> "*" IncidentResourceUsage
-  Citizen "1" --> "*" Report
-  MunicipalityOfficial "1" --> "*" Report
-  MunicipalityOfficial "1" --> "*" ResourceRequest
+
+  class ReportWorker {
+    +UUID id
+    +UUID report_id
+    +UUID worker_id
+    +datetime assigned_at
+  }
+
+  %% Relationships
+  Municipality ||--o{ Citizen : has
+  Municipality ||--o{ MunicipalityOfficial : has
+  Municipality ||--o{ Report : has
+  Municipality ||--o{ DepartmentBudget : has
+  Municipality ||--o{ MunicipalResource : has
+  Municipality ||--o{ MunicipalityBudgetTransaction : has
+
+  Citizen ||--o{ Report : reports
+
+  MunicipalityOfficial ||--o{ Report : assigns/resolves
+  MunicipalityOfficial ||--o{ DepartmentBudget : heads
+  MunicipalityOfficial ||--o{ DepartmentBudgetTransaction : creates
+  MunicipalityOfficial ||--o{ MunicipalityBudgetTransaction : creates
+  MunicipalityOfficial ||--o{ ResourceAllocation : allocates
+  MunicipalityOfficial ||--o{ IncidentResourceUsage : uses
+  MunicipalityOfficial ||--o{ ReportWorker : assigns
+
+  Category ||--o{ Report : categorizes
+
+  Report ||--o{ ResourceAllocation : requires
+  Report ||--o{ IncidentResourceUsage : uses
+  Report ||--o{ ReportWorker : assigns
+
+  DepartmentBudget ||--o{ DepartmentBudgetTransaction : records
+
+  Resource ||--o{ MunicipalResource : inventories
+  Resource ||--o{ ResourceAllocation : allocates
+  Resource ||--o{ IncidentResourceUsage : uses
