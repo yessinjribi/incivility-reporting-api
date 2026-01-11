@@ -109,9 +109,9 @@ export class RegisterPage {
               <!-- Terms Acceptance removed per localization request -->
 
               <!-- Submit Button -->
-              <button type="submit" id="submit-btn" class="w-full btn-primary">
+              <button type="submit" id="submit-btn" class="w-full btn-primary h-10">
                 ${t('auth.signup_btn')}
-              </button>
+              </button> 
 
               <!-- Login Link -->
               <p class="text-center text-sm text-neutral-600">
@@ -243,6 +243,10 @@ export class RegisterPage {
         console.log('Sending registration payload:', payload);
 
         const response = await apiService.auth.register(payload);
+
+        // Reset button state before redirect
+        submitBtn.disabled = false;
+        submitBtn.textContent = t('auth.signup_btn');
 
         // Show success message
         showToast(t('auth.verification_sent'), 'success');

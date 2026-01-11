@@ -9,6 +9,7 @@ from flask.views import MethodView
 from flask_smorest import Blueprint, abort
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
+from utils.time import to_isoutc
 from sqlalchemy import and_, func
 from sqlalchemy.orm import joinedload
 from sqlalchemy.orm.attributes import flag_modified
@@ -16,10 +17,22 @@ from sqlalchemy.orm.attributes import flag_modified
 from database import db
 from models import (
     Report, MunicipalityOfficial, Municipality, IncidentResourceUsage, 
-    ResourceRequest, DepartmentBudget,
+    DepartmentBudget,
     Resource, MunicipalityResourceInventory, Category
 )
-from models.enums import ReportStatus, OfficialRole, DepartmentKey, ResourceRequestType, RequestStatus
+from models.enums import ReportStatus, OfficialRole, DepartmentKey
+
+
+def _serialize_json_field(data):
+    """Recursively serialize datetime objects in JSON data to ISO strings"""
+    if isinstance(data, dict):
+        return {k: _serialize_json_field(v) for k, v in data.items()}
+    elif isinstance(data, list):
+        return [_serialize_json_field(item) for item in data]
+    elif isinstance(data, datetime):
+        return to_isoutc(data)
+    else:
+        return data
 
 
 blp = Blueprint(
@@ -146,10 +159,19 @@ class DeptHeadIncidentDetail(MethodView):
                         "id": rw.worker_id,
                         "name": rw.worker.full_name,
                         "email": rw.worker.email,
-                        "assigned_at": rw.assigned_at.isoformat() if rw.assigned_at else None
+                        "assigned_at": (to_isoutc(rw.assigned_at) if rw.assigned_at else None)
                     })
         except Exception:
             pass
+        
+        # Fallback to old assigned_to_official relationship if no workers found in junction table
+        if not assigned_workers and report.assigned_to_official:
+            assigned_workers.append({
+                "id": report.assigned_to_official.id,
+                "name": report.assigned_to_official.full_name,
+                "email": report.assigned_to_official.email,
+                "assigned_at": (to_isoutc(report.assigned_at) if report.assigned_at else None)
+            })
         
         # Detect if boosted by mayor
         boosted = False
@@ -201,21 +223,23 @@ class DeptHeadIncidentDetail(MethodView):
                 "assigned_workers": assigned_workers,
                 "assigned_to": assigned_workers[0] if assigned_workers else {"id": None, "name": "N/A"},
                 "assigned_to_name": ", ".join([w['name'] for w in assigned_workers]) if assigned_workers else None,
-                "assigned_at": report.assigned_at.isoformat() if getattr(report, 'assigned_at', None) else None,
+                "assigned_at": (to_isoutc(report.assigned_at) if getattr(report, 'assigned_at', None) else None),
                 "resources_used": [{
                     "resource_id": ru.resource_id,
                     "resource_name": ru.resource.name if ru.resource else "Unknown",
                     "quantity": ru.quantity_used,
                     "unit": ru.unit,
                     "cost": ru.cost,
-                    "usage_date": ru.usage_date.isoformat() if ru.usage_date else None
+                    "usage_date": (to_isoutc(ru.usage_date) if ru.usage_date else None)
                 } for ru in resources_used],
                 "total_cost": total_cost,
-                "photos": report.photo_urls if hasattr(report, 'photo_urls') else [],
-                "validated_count": report.validated_count if hasattr(report, 'validated_count') else 0,
-                "created_at": report.created_at.isoformat() if report.created_at else None,
-                "resolved_at": report.resolved_at.isoformat() if report.resolved_at else None,
-                "updated_at": report.updated_at.isoformat() if hasattr(report, 'updated_at') and report.updated_at else None,
+                "photos": _serialize_json_field(report.photos),
+                "citizen_confirmations": _serialize_json_field(report.citizen_confirmations),
+                "resolution_submissions": report.resolution_submissions if hasattr(report, 'resolution_submissions') else [],
+                "validated_count": len(report.citizen_confirmations) if report.citizen_confirmations else 0,
+                "created_at": (to_isoutc(report.created_at) if report.created_at else None),
+                "resolved_at": (to_isoutc(report.resolved_at) if report.resolved_at else None),
+                "updated_at": (to_isoutc(report.updated_at) if hasattr(report, 'updated_at') and report.updated_at else None),
             }
         except Exception as e:
             # Let the exception bubble up to the global error handler which will add CORS headers
@@ -342,7 +366,7 @@ class DeptHeadAssignIncident(MethodView):
             "worker_name": ", ".join([w.full_name for w in workers]),
             "assigned_by": official.full_name,
             "official_name": official.full_name,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": to_isoutc(datetime.utcnow())
         })
         flag_modified(report, 'status_history')
         
@@ -357,7 +381,7 @@ class DeptHeadAssignIncident(MethodView):
             "message": "Incident assigned successfully",
             "case_id": case_id,
             "assigned_to": [w.full_name for w in workers],
-            "assigned_at": report.assigned_at.isoformat() if report.assigned_at else datetime.utcnow().isoformat()
+            "assigned_at": (to_isoutc(report.assigned_at) if report.assigned_at else to_isoutc(datetime.utcnow()))
         }
 
 
@@ -393,7 +417,7 @@ class DeptHeadPriorityBoost(MethodView):
             "requested_by": official.id,
             "reason": reason,
             "boost_amount": boost_amount,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": to_isoutc(datetime.utcnow())
         })
         
         db.session.commit()
@@ -433,7 +457,7 @@ class DeptHeadIncidentNotes(MethodView):
             "action": "notes_added",
             "added_by": official.id,
             "notes": notes,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": to_isoutc(datetime.utcnow())
         })
         
         db.session.commit()
@@ -735,13 +759,7 @@ class DeptHeadBudgetAnalytics(MethodView):
             "spent_budget": budget.spent_budget,
             "remaining_budget": budget.remaining_budget,
             "usage_percentage": budget.budget_usage_percentage,
-            "alert_level": budget.get_budget_alert_level(),
-            "quarterly_breakdown": {
-                "q1": {"allocated": budget.q1_allocated, "spent": budget.q1_spent},
-                "q2": {"allocated": budget.q2_allocated, "spent": budget.q2_spent},
-                "q3": {"allocated": budget.q3_allocated, "spent": budget.q3_spent},
-                "q4": {"allocated": budget.q4_allocated, "spent": budget.q4_spent}
-            }
+            "alert_level": budget.get_budget_alert_level()
         }
 
 
@@ -791,146 +809,7 @@ class DeptHeadReportSpend(MethodView):
         return {"message": "Spend recorded", "transaction": tx.to_dict()}, 201
 
 
-# ============ RESOURCE REQUESTS (2 endpoints) ============
-
-@blp.route('/resource-requests')
-class DeptHeadResourceRequests(MethodView):
-    """Submit and view resource/maintenance requests"""
-    
-    @jwt_required()
-    def get(self):
-        """Get my resource requests"""
-        official = _require_dept_head()
-        
-        requests = ResourceRequest.query.filter_by(
-            department_head_id=official.id
-        ).all()
-        
-        return {
-            "count": len(requests),
-            "requests": [{
-                "id": r.id,
-                "request_type": r.request_type.value,
-                "status": r.status.value,
-                "resource_id": r.resource_id,
-                "resource": r.resource.name if r.resource else None,
-                "quantity": r.requested_quantity,
-                "description": r.description,
-                "estimated_cost": r.estimated_cost,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
-                "approved_at": r.approved_at.isoformat() if r.approved_at else None
-            } for r in requests]
-        }
-    
-    @jwt_required()
-    def post(self):
-        """Create a new resource or maintenance request"""
-        official = _require_dept_head()
-        
-        data = request.get_json()
-        request_type = data.get('request_type')  # "resource" or "maintenance"
-        
-        if not request_type:
-            abort(400, message="request_type is required")
-        
-        try:
-            req_type = ResourceRequestType(request_type)
-        except ValueError:
-            abort(400, message=f"Invalid request_type: {request_type}")
-        
-        if req_type == ResourceRequestType.RESOURCE:
-            resource_id = data.get('resource_id')
-            quantity = data.get('requested_quantity')
-            
-            if not resource_id or not quantity:
-                abort(400, message="resource_id and requested_quantity are required for resource requests")
-            
-            # Validate resource exists in master list
-            resource = Resource.query.get(resource_id)
-            if not resource:
-                abort(404, message="Resource not found in system")
-            
-            # Check municipality has this resource in inventory
-            inventory = MunicipalityResourceInventory.query.filter_by(
-                municipality_id=official.work_municipality_id,
-                resource_id=resource_id
-            ).first()
-            
-            if not inventory:
-                abort(404, message="Resource not available in your municipality inventory")
-            
-            if not inventory.is_available:
-                abort(400, message="Resource is currently unavailable")
-            
-            if inventory.quantity_available < quantity:
-                abort(400, message=f"Insufficient quantity available. Available: {inventory.quantity_available}, Requested: {quantity}")
-            
-            resource_req = ResourceRequest(
-                department_head_id=official.id,
-                municipality_id=official.work_municipality_id,
-                request_type=req_type,
-                resource_id=resource_id,
-                requested_quantity=quantity,
-                description=data.get('description'),
-                status=RequestStatus.PENDING
-            )
-        else:  # MAINTENANCE
-            resource_id = data.get('resource_id')
-            description = data.get('maintenance_description')
-            estimated_cost = data.get('estimated_cost')
-            
-            if not resource_id or not description:
-                abort(400, message="resource_id and maintenance_description are required for maintenance requests")
-            
-            # Validate resource exists in master list
-            resource = Resource.query.get(resource_id)
-            if not resource:
-                abort(404, message="Resource not found in system")
-            
-            # Check municipality has this resource in inventory
-            inventory = MunicipalityResourceInventory.query.filter_by(
-                municipality_id=official.work_municipality_id,
-                resource_id=resource_id
-            ).first()
-            
-            if not inventory:
-                abort(404, message="Resource not available in your municipality inventory")
-            
-            if not inventory.is_available:
-                abort(400, message="Resource is currently unavailable")
-            
-            resource_req = ResourceRequest(
-                department_head_id=official.id,
-                municipality_id=official.work_municipality_id,
-                request_type=req_type,
-                resource_id_maintenance=resource_id,
-                maintenance_description=description,
-                estimated_cost=estimated_cost,
-                status=RequestStatus.PENDING
-            )
-        # Support BUDGET requests
-        if req_type.name == 'BUDGET' or data.get('request_type') == 'budget':
-            requested_budget_amount = data.get('requested_budget_amount')
-            budget_justification = data.get('budget_justification')
-            if not requested_budget_amount:
-                abort(400, message="requested_budget_amount is required for budget requests")
-            resource_req = ResourceRequest(
-                department_head_id=official.id,
-                municipality_id=official.work_municipality_id,
-                request_type=req_type,
-                requested_budget_amount=requested_budget_amount,
-                budget_justification=budget_justification,
-                status=RequestStatus.PENDING
-            )
-        
-        db.session.add(resource_req)
-        db.session.commit()
-        
-        return {
-            "message": "Request submitted successfully",
-            "request_id": resource_req.id,
-            "status": resource_req.status.value
-        }, 201
+# Resource request endpoints removed — requests should be handled via allocation button only
 
 
 def _format_report(report):
@@ -958,7 +837,7 @@ def _format_report(report):
                     "id": rw.worker_id,
                     "name": rw.worker.full_name,
                     "email": rw.worker.email,
-                    "assigned_at": rw.assigned_at.isoformat() if rw.assigned_at else None
+                    "assigned_at": (to_isoutc(rw.assigned_at) if rw.assigned_at else None)
                 })
     except Exception as e:
         # Fallback to old single assignment if junction table fails
@@ -967,9 +846,10 @@ def _format_report(report):
                 "id": report.assigned_to_official_id,
                 "name": report.assigned_to_official.full_name,
                 "email": getattr(report.assigned_to_official, 'email', ''),
-                "assigned_at": report.assigned_at.isoformat() if getattr(report, 'assigned_at', None) else None
+                "assigned_at": (to_isoutc(report.assigned_at) if getattr(report, 'assigned_at', None) else None)
             }]
 
+    # Final formatted report object
     return {
         "case_id": report.case_id,
         "title": report.title,
@@ -980,9 +860,9 @@ def _format_report(report):
         "is_boosted": boosted,
         "manual_priority_boost": getattr(report, 'manual_priority_boost', 0),
         "location": {"lat": report.latitude, "lng": report.longitude},
-        "created_at": report.created_at.isoformat() if report.created_at else None,
-        "assigned_at": report.assigned_at.isoformat() if getattr(report, 'assigned_at', None) else None,
-        "resolved_at": report.resolved_at.isoformat() if getattr(report, 'resolved_at', None) else None,
+        "created_at": (to_isoutc(report.created_at) if report.created_at else None),
+        "assigned_at": (to_isoutc(report.assigned_at) if getattr(report, 'assigned_at', None) else None),
+        "resolved_at": (to_isoutc(report.resolved_at) if getattr(report, 'resolved_at', None) else None),
         "assigned_workers": assigned_workers,
         # Keep old format for backward compatibility
         "assigned_to": assigned_workers[0] if assigned_workers else None,
@@ -1032,21 +912,22 @@ class DeptHeadIncidentStatus(MethodView):
             "to_status": report.status.value,
             "changed_by": official.full_name,
             "official_name": official.full_name,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": to_isoutc(datetime.utcnow())
         })
         flag_modified(report, 'status_history')
 
-        # If marking as resolved, record resolved_by and resolved_at
-        if report.status == ReportStatus.RESOLVED:
+        # If marking as resolved or archived, perform one-time resolution processing
+        if report.status in [ReportStatus.RESOLVED, ReportStatus.ARCHIVED] and prev_status not in [ReportStatus.RESOLVED, ReportStatus.ARCHIVED]:
             report.resolved_by_official_id = official.id
             if not report.resolved_at:  # Only set if not already resolved
                 report.resolved_at = datetime.utcnow()
-            
-            # Deduct predefined incident category budget from department budget
-            from models.incident_category import IncidentCategoryModel
-            
-            incident_category = IncidentCategoryModel.query.filter_by(id=report.category_id).first()
-            standard_cost = incident_category.standard_resolution_cost if incident_category and incident_category.standard_resolution_cost else 0.0
+
+            # Deduct predefined incident category budget from department budget (idempotent via prev_status check)
+            standard_cost = 0.0
+            if report.category_id:
+                cat = Category.query.get(report.category_id)
+                if cat:
+                    standard_cost = cat.standard_resolution_cost or 0.0
             
             if standard_cost > 0:
                 budget = DepartmentBudget.query.filter_by(
@@ -1055,20 +936,26 @@ class DeptHeadIncidentStatus(MethodView):
                 ).join(MunicipalityOfficial).filter(
                     MunicipalityOfficial.department_key == official.department_key
                 ).first()
-                
+
                 if budget:
                     budget.spent_budget += standard_cost
-                    # Record department budget transaction
+                    # Record department budget transaction, avoid duplicates
                     try:
                         from models.department_budget_transaction import DepartmentBudgetTransaction
-                        tx = DepartmentBudgetTransaction(
+                        existing_tx = DepartmentBudgetTransaction.query.filter_by(
                             department_budget_id=budget.id,
                             municipality_id=report.municipality_id,
-                            amount=-abs(standard_cost),
-                            created_by_id=official.id,
                             note=f"Incident {case_id} resolution - standard cost"
-                        )
-                        db.session.add(tx)
+                        ).first()
+                        if not existing_tx:
+                            tx = DepartmentBudgetTransaction(
+                                department_budget_id=budget.id,
+                                municipality_id=report.municipality_id,
+                                amount=-abs(standard_cost),
+                                created_by_id=official.id,
+                                note=f"Incident {case_id} resolution - standard cost"
+                            )
+                            db.session.add(tx)
                     except Exception as e:
                         print(f"Warning: failed to log budget transaction: {e}")
             
@@ -1084,13 +971,12 @@ class DeptHeadIncidentStatus(MethodView):
                         municipality_id=report.municipality_id,
                         resource_id=usage.resource_id
                     ).first()
-                    
+
                     if inventory:
-                        # Reduce allocated quantity
-                        inventory.quantity_allocated = max(0, inventory.quantity_allocated - usage.quantity_used)
-                        # Return depreciable items to inventory
-                        inventory.quantity_on_hand += usage.quantity_used
-                        inventory.quantity_available = inventory.quantity_on_hand - inventory.quantity_allocated
+                        # For depreciable items, return them to inventory on first resolution
+                        inventory.quantity_on_hand = (inventory.quantity_on_hand or 0) + usage.quantity_used
+                        # Inventory definition: quantity_available mirrors quantity_on_hand
+                        inventory.quantity_available = inventory.quantity_on_hand
             
             # When resolved, remove all worker assignments (free all workers)
             from models.report_worker import ReportWorker
@@ -1116,5 +1002,5 @@ class DeptHeadIncidentStatus(MethodView):
             "message": "Incident status updated",
             "case_id": report.case_id,
             "status": report.status.value,
-            "updated_at": getattr(report, 'updated_at', None).isoformat() if getattr(report, 'updated_at', None) else None
+            "updated_at": (to_isoutc(getattr(report, 'updated_at', None)) if getattr(report, 'updated_at', None) else None)
         }

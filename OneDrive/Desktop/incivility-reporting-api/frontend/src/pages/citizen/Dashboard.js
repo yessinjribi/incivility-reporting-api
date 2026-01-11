@@ -11,11 +11,13 @@ import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
 import { StatusBadge } from '../../components/StatusBadge';
 import { authService } from '../../services/auth';
 import { router } from '../../router/index';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 export class CitizenDashboard {
   constructor() {
     this.stats = null;
     this.recentReports = [];
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   async render() {
@@ -30,9 +32,12 @@ export class CitizenDashboard {
               <h1 class="text-3xl font-bold text-dark-gray">${t('citizen.dashboard')}</h1>
               <p class="text-neutral-gray-600 mt-2">${t('citizen.welcome')}</p>
             </div>
-            <button id="citizen-dashboard-logout" class="btn-outline self-start md:self-center">
-              ${t('nav.logout')}
-            </button>
+            <div class="flex items-center gap-3">
+              <div id="citizen-lang-switcher-container"></div>
+              <button id="citizen-dashboard-logout" class="btn-outline self-start md:self-center">
+                ${t('nav.logout')}
+              </button>
+            </div>
           </div>
 
           <!-- Stats Cards -->
@@ -113,6 +118,15 @@ export class CitizenDashboard {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
     const t = i18next.t.bind(i18next);
+
+    // Mount language switcher
+    const langContainer = document.getElementById('citizen-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
 
     const logoutBtn = document.getElementById('citizen-dashboard-logout');
     if (logoutBtn) {

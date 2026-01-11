@@ -11,8 +11,11 @@ import { showLoading, hideLoading } from '../../utils/loading';
 import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { PhotoUploader } from '../../components/PhotoUploader';
+import { categorizeAndDedupPhotos } from '../../utils/photoUtils';
 import { authService } from '../../services/auth';
 import { router } from '../../router/index';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { config } from '../../config';
 
 export class WorkerDashboard {
   constructor() {
@@ -20,6 +23,7 @@ export class WorkerDashboard {
     this.selectedTask = null;
     this.map = null;
     this.photoUploader = null;
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   async render() {
@@ -34,7 +38,8 @@ export class WorkerDashboard {
               <h1 class="text-3xl font-bold text-dark-gray">${t('worker.dashboard')}</h1>
               <p class="text-neutral-gray-600 mt-2">${t('worker.welcome')}</p>
             </div>
-            <div>
+            <div class="flex items-center gap-3">
+              <div id="worker-lang-switcher-container"></div>
               <button id="worker-dashboard-logout" class="btn-outline h-10 inline-flex items-center justify-center text-sm font-semibold">${t('nav.logout')}</button>
             </div>
           </div>
@@ -70,12 +75,15 @@ export class WorkerDashboard {
           <div class="bg-white rounded-lg shadow-sm p-6">
             <div class="flex justify-between items-center mb-4">
               <h2 class="text-xl font-semibold text-dark-gray">${t('worker.myTasks')}</h2>
-              <select id="taskStatusFilter" class="input-field w-48">
-                <option value="all">${t('common.all')}</option>
-                <option value="assigned" selected>${t('worker.assigned')}</option>
-                <option value="in_progress">${t('worker.inProgress')}</option>
-                <option value="completed">${t('worker.completed')}</option>
-              </select>
+              <div>
+                <label for="taskStatusFilter" class="sr-only">${t('worker.filterByStatus')}</label>
+                <select id="taskStatusFilter" class="input-field w-48">
+                  <option value="all">${t('common.all')}</option>
+                  <option value="assigned" selected>${t('worker.assigned')}</option>
+                  <option value="in_progress">${t('worker.inProgress')}</option>
+                  <option value="completed">${t('worker.completed')}</option>
+                </select>
+              </div>
             </div>
             <div id="tasksContainer"></div>
           </div>
@@ -101,12 +109,18 @@ export class WorkerDashboard {
           <!-- Status Update -->
           <div class="mb-6">
             <h4 class="font-semibold text-dark-gray mb-2">${t('worker.updateStatus')}</h4>
-            <select id="statusUpdateSelect" class="input-field mb-3">
-              <option value="assigned">${t('worker.assigned')}</option>
-              <option value="in_progress">${t('worker.inProgress')}</option>
-              <option value="completed">${t('worker.completed')}</option>
-            </select>
-            <textarea id="progressNotes" class="input-field" rows="3" placeholder="${t('worker.addNotes')}"></textarea>
+            <div class="mb-3">
+              <label for="statusUpdateSelect" class="block text-sm font-medium text-neutral-700 mb-1">${t('worker.newStatus')}</label>
+              <select id="statusUpdateSelect" class="input-field">
+                <option value="assigned">${t('worker.assigned')}</option>
+                <option value="in_progress">${t('worker.inProgress')}</option>
+                <option value="completed">${t('worker.completed')}</option>
+              </select>
+            </div>
+            <div>
+              <label for="progressNotes" class="block text-sm font-medium text-neutral-700 mb-1">${t('worker.progressNotes')}</label>
+              <textarea id="progressNotes" class="input-field" rows="3" placeholder="${t('worker.addNotes')}"></textarea>
+            </div>
           </div>
 
           <!-- Completion Photos -->
@@ -117,8 +131,8 @@ export class WorkerDashboard {
 
           <!-- Actions -->
           <div class="flex gap-3">
-            <button id="cancelTaskBtn" class="btn-secondary flex-1">${t('common.cancel')}</button>
-            <button id="saveTaskBtn" class="btn-primary flex-1">${t('common.save')}</button>
+            <button id="cancelTaskBtn" class="btn-secondary flex-1 h-10">${t('common.cancel')}</button>
+            <button id="saveTaskBtn" class="btn-primary flex-1 h-10">${t('common.save')}</button>
           </div>
         </div>
       </div>
@@ -128,6 +142,15 @@ export class WorkerDashboard {
   async init() {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
+
+    // Mount language switcher
+    const langContainer = document.getElementById('worker-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
 
     // Event listeners
     document.getElementById('taskStatusFilter')?.addEventListener('change', (e) => {
@@ -176,6 +199,23 @@ export class WorkerDashboard {
 
     // Setup global function
     window.openTaskDetails = (taskId) => this.openTaskModal(taskId);
+
+    // Listen for updates from other tabs/components and reload tasks/stats
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key) return;
+      if (e.key === 'incidents_updated') {
+        console.log('Detected incidents_updated in storage, reloading tasks and stats');
+        try { this.loadTasks(); } catch (err) { console.warn('Failed to reload tasks on external update', err); }
+        try { this.loadStats(); } catch (err) { console.warn('Failed to reload stats on external update', err); }
+      }
+    });
+
+    // Also listen for internal in-tab updates dispatched after actions so the originating page updates immediately
+    window.addEventListener('incidents_updated_internal', () => {
+      console.log('Detected internal incidents update, reloading tasks and stats');
+      try { this.loadTasks(); } catch (err) { console.warn('Failed to reload tasks on internal update', err); }
+      try { this.loadStats(); } catch (err) { console.warn('Failed to reload stats on internal update', err); }
+    });
   }
 
   async loadTasks() {
@@ -210,6 +250,7 @@ export class WorkerDashboard {
         data = {};
       }
       this.stats = data;
+      console.debug('Worker stats received:', this.stats);
       this.updateStats();
     } catch (error) {
       // If no worker stats endpoint is available on backend, silently continue
@@ -222,10 +263,11 @@ export class WorkerDashboard {
   updateStats() {
     // Prefer API-provided stats if available; otherwise compute from `this.tasks`.
     let totalAssigned;
-    if (this.stats && (this.stats.assigned_count !== undefined && this.stats.assigned_count !== null)) {
-      totalAssigned = this.stats.assigned_count;
-    } else if (this.stats && (this.stats.total_assigned !== undefined && this.stats.total_assigned !== null)) {
+    // Prefer the overall total_assigned field (historical assignments). Fall back to assigned_count (currently assigned) for compatibility.
+    if (this.stats && (this.stats.total_assigned !== undefined && this.stats.total_assigned !== null)) {
       totalAssigned = this.stats.total_assigned;
+    } else if (this.stats && (this.stats.assigned_count !== undefined && this.stats.assigned_count !== null)) {
+      totalAssigned = this.stats.assigned_count;
     } else if (this.stats && (this.stats.total_tasks !== undefined && this.stats.total_tasks !== null)) {
       totalAssigned = this.stats.total_tasks;
     } else {
@@ -339,7 +381,8 @@ export class WorkerDashboard {
     `;
   }
 
-  openTaskModal(taskId) {
+  async openTaskModal(taskId) {
+    // Find existing shallow task and then fetch full details to ensure photos and confirmations are available
     this.selectedTask = this.tasks.find(t => t.id === taskId);
     if (!this.selectedTask) return;
 
@@ -348,6 +391,26 @@ export class WorkerDashboard {
     const content = document.getElementById('modalContent');
 
     title.textContent = this.selectedTask.title;
+
+    // Fetch full task details (may include photos, confirmations, resolution_submissions)
+    try {
+      showLoading();
+      if (apiService.worker && apiService.worker.getTaskDetails) {
+        const response = await apiService.worker.getTaskDetails(taskId);
+        const detail = (response && response.data) ? response.data : response;
+        // Merge fields from detail into selectedTask (preserve existing fields)
+        this.selectedTask = Object.assign({}, this.selectedTask, detail);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch task details, proceeding with shallow task', err);
+      showToast(i18next.t('worker.errors.loadFailed'), 'error');
+    } finally {
+      hideLoading();
+    }
+
+    // Render modal content (photos rendered from merged selectedTask)
+    const photosHtml = this.renderPhotosSection();
+    console.log('Selected task photos after detail fetch:', this.selectedTask.photos, 'photosHtml length:', photosHtml ? photosHtml.length : 0);
 
     content.innerHTML = `
       <div class="mb-6">
@@ -358,16 +421,7 @@ export class WorkerDashboard {
         <p class="text-neutral-gray-700">${this.selectedTask.description}</p>
       </div>
 
-      ${this.selectedTask.photos && this.selectedTask.photos.length > 0 ? `
-        <div class="mb-6">
-          <h4 class="font-semibold text-dark-gray mb-2">${i18next.t('worker.reportPhotos')}</h4>
-          <div class="grid grid-cols-3 gap-2">
-            ${this.selectedTask.photos.map(photo => `
-              <img src="${photo}" class="w-full h-24 object-cover rounded" />
-            `).join('')}
-          </div>
-        </div>
-      ` : ''}
+      ${photosHtml || `<div class="mb-6 text-sm text-neutral-gray-600">${i18next.t('worker.noPhotos', 'Aucune photo disponible')}</div>`}
 
       ${this.selectedTask.notes ? `
         <div class="mb-6">
@@ -383,6 +437,8 @@ export class WorkerDashboard {
     // Show/hide photo section based on status
     if (this.selectedTask.status === 'completed') {
       document.getElementById('photoSection')?.classList.remove('hidden');
+    } else {
+      document.getElementById('photoSection')?.classList.add('hidden');
     }
 
     modal?.classList.remove('hidden');
@@ -390,7 +446,7 @@ export class WorkerDashboard {
     // Initialize map
     setTimeout(() => this.initTaskMap(), 100);
 
-    // Initialize photo uploader
+    // Initialize photo uploader (only relevant if completed)
     this.initPhotoUploader();
   }
 
@@ -438,6 +494,15 @@ export class WorkerDashboard {
     this.photoUploader.render();
   }
 
+  _readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Failed to read file'));
+      reader.readAsDataURL(file);
+    });
+  }
+
   async saveTaskUpdate() {
     const newStatus = document.getElementById('statusUpdateSelect')?.value;
     const notes = document.getElementById('progressNotes')?.value;
@@ -452,10 +517,19 @@ export class WorkerDashboard {
         notes
       };
 
-      // If completed, include photos
+      // If completed, include photos (prepare payloads with base64 data so backend can persist)
       if (newStatus === 'completed' && this.photoUploader) {
-        const photos = await this.photoUploader.getPhotos();
-        updateData.completion_photos = photos;
+        const files = await this.photoUploader.getPhotos();
+        if (files && files.length) {
+          const photosPayload = [];
+          for (const file of files) {
+            const dataUrl = await this._readFileAsDataUrl(file);
+            photosPayload.push({ data: dataUrl, filename: file.name, type: 'resolution' });
+          }
+          // Use 'photos' and 'comment' keys expected by the backend resolution endpoint
+          updateData.photos = photosPayload;
+          if (notes) updateData.comment = notes;
+        }
       }
 
       await apiService.worker.updateTask(this.selectedTask.id, updateData);
@@ -463,6 +537,12 @@ export class WorkerDashboard {
       showToast(i18next.t('worker.updateSuccess'), 'success');
       this.closeTaskModal();
       await this.loadTasks();
+      // Refresh stats in the current tab so the UI updates immediately
+      try { await this.loadStats(); } catch (e) { console.warn('Failed to reload stats after task update', e); }
+      // Notify other dashboards/tabs that incidents changed so they can refresh their stats
+      try { localStorage.setItem('incidents_updated', String(Date.now())); } catch (e) { /* ignore */ }
+      // Also dispatch internal event so same-tab listeners update immediately
+      try { window.dispatchEvent(new Event('incidents_updated_internal')); } catch (e) { /* ignore */ }
     } catch (error) {
       console.error('Failed to update task:', error);
       showToast(i18next.t('worker.errors.updateFailed'), 'error');
@@ -471,14 +551,93 @@ export class WorkerDashboard {
     }
   }
 
-  getLocationText(task) {
-    if (!task) return 'N/A';
-    if (task.location && typeof task.location === 'string') return task.location;
-    if (task.location && typeof task.location === 'object') {
-      return task.location.address || task.location.label || JSON.stringify(task.location);
+  renderPhotosSection() {
+    if (!this.selectedTask) return '';
+
+    // Normalize photo URLs
+    const normalizePhotoUrl = (photo) => {
+      const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '');
+      let src = (typeof photo === 'string') ? photo : (photo.url || '');
+      if (src && !src.startsWith('http')) src = `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
+      return src;
+    };
+
+    // Use shared categorizer so resolution photos (and their metadata) are detected consistently
+    const categorized = categorizeAndDedupPhotos(this.selectedTask || {}, this.selectedTask?.citizen_confirmations || []);
+
+    const originals = categorized.originalPhotos || [];
+    const validations = categorized.validationPhotos || [];
+    const resolutions = categorized.resolutionPhotos || [];
+
+    let html = '';
+
+    if (originals.length > 0) {
+      html += `
+        <div class="mb-6">
+          <h4 class="font-semibold text-dark-gray mb-2">${i18next.t('worker.originalPhotos', 'Photos originales')}</h4>
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            ${originals.map(p => {
+              const src = p.url || p.filename || '';
+              return `
+                <div class="relative group">
+                  <img src="${normalizePhotoUrl(src)}" class="w-full h-24 object-cover rounded-lg border border-neutral-gray-200 cursor-pointer hover:opacity-80 transition-opacity" onclick="window.open('${normalizePhotoUrl(src)}', '_blank')" />
+                  <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all rounded-lg flex items-center justify-center">
+                    <span class="text-white opacity-0 group-hover:opacity-100 text-xs">📷</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
     }
-    if (task.latitude && task.longitude) return `${task.latitude.toFixed(5)}, ${task.longitude.toFixed(5)}`;
-    return 'N/A';
+
+    if (validations.length > 0) {
+      html += `
+        <div class="mb-6">
+          <h4 class="font-semibold text-dark-gray mb-2">${i18next.t('worker.validationPhotos', 'Photos de validation')}</h4>
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            ${validations.map(p => {
+              const src = p.url || p.filename || '';
+              return `
+                <div class="relative group">
+                  <img src="${normalizePhotoUrl(src)}" class="w-full h-24 object-cover rounded-lg border border-neutral-gray-200 cursor-pointer hover:opacity-80 transition-opacity" onclick="window.open('${normalizePhotoUrl(src)}', '_blank')" />
+                  <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all rounded-lg flex items-center justify-center">
+                    <span class="text-white opacity-0 group-hover:opacity-100 text-xs">✓</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (resolutions.length > 0) {
+      html += `
+        <div class="mb-6">
+          <h4 class="font-semibold text-dark-gray mb-2">${i18next.t('worker.resolutionPhotos', 'Photos de résolution')}</h4>
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            ${resolutions.map(p => {
+              const src = p.url || p.filename || '';
+              const meta = p.metadata || {};
+              const comment = meta.comment ? `<p class="text-xs text-neutral-gray-600 mt-1">${meta.comment}</p>` : '';
+              return `
+                <div class="relative group">
+                  <img src="${normalizePhotoUrl(src)}" class="w-full h-24 object-cover rounded-lg border border-neutral-gray-200 cursor-pointer hover:opacity-80 transition-opacity" onclick="window.open('${normalizePhotoUrl(src)}', '_blank')" />
+                  <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all rounded-lg flex items-center justify-center">
+                    <span class="text-white opacity-0 group-hover:opacity-100 text-xs">✅</span>
+                  </div>
+                  ${comment}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    return html;
   }
 
   getReportedTimestamp(task) {

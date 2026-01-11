@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 import re
 import secrets
 import uuid
+from utils.time import to_isoutc
 
 from bcrypt import checkpw, gensalt, hashpw
 from flask.views import MethodView
@@ -135,6 +136,7 @@ class CitizenRegisterResource(MethodView):
             db.session.refresh(citizen)
 
             print(f"[REGISTER] Citizen created with ID: {citizen.id}")
+            print(f"[REGISTER] Verification code for {email}: {verification_code}")
             send_verification_email(
                 citizen=citizen,
                 verification_code=verification_code,
@@ -143,7 +145,7 @@ class CitizenRegisterResource(MethodView):
             return {
                 "message": "Verification code sent",
                 "citizen_id": citizen.id,
-                "expires_at": verification_expires_at.isoformat() + "Z"
+                "expires_at": to_isoutc(verification_expires_at)
             }
         except HTTPException:
             raise
@@ -238,7 +240,7 @@ class CitizenResendVerificationResource(MethodView):
 
         return {
             "message": "Verification code resent",
-            "expires_at": verification_expires_at.isoformat() + "Z",
+            "expires_at": to_isoutc(verification_expires_at),
             "remaining_attempts": 3 - citizen.verification_resend_count
         }
 

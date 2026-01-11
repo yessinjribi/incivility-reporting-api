@@ -15,13 +15,14 @@ from sqlalchemy.orm.attributes import flag_modified
 import math
 
 from database import db
+from utils.time import to_isoutc
 from models import (
     Report, MunicipalityOfficial, Municipality, IncidentResourceUsage, 
-    ResourceRequest, DepartmentBudget, Resource, MunicipalityResourceInventory,
+    DepartmentBudget, Resource, MunicipalityResourceInventory,
     Category
 )
 from models import DepartmentBudgetTransaction, MunicipalityBudgetTransaction
-from models.enums import ReportStatus, OfficialRole, RequestStatus, DepartmentKey, ResourceRequestType
+from models.enums import ReportStatus, OfficialRole, DepartmentKey
 
 
 blp = Blueprint(
@@ -200,11 +201,8 @@ class MayorDashboard(MethodView):
         resources_available = sum(i.quantity_available for i in inventories)
         critically_low = len([i for i in inventories if i.quantity_on_hand > 0 and (i.quantity_available / i.quantity_on_hand) < 0.1])
         
-        # Pending actions
-        pending_requests = ResourceRequest.query.filter_by(
-            municipality_id=official.work_municipality_id,
-            status=RequestStatus.PENDING
-        ).count()
+        # Pending actions (resource requests removed)
+        pending_requests = 0
         
         urgent_reports = len([r for r in period_reports if r.priority_score >= 9])
         departments_at_risk = len([b for b in budgets if b.allocated_budget > 0 and (b.spent_budget / b.allocated_budget) > 0.75])
@@ -269,7 +267,7 @@ class MayorDashboard(MethodView):
                 "departments_with_alerts": departments_at_risk
             },
             "top_categories": [{"category": cat, "count": count} for cat, count in top_categories],
-            "last_updated": datetime.utcnow().isoformat()
+            "last_updated": to_isoutc(datetime.utcnow())
         }
 
 
@@ -285,37 +283,52 @@ class MayorStats(MethodView):
         start_raw = request.args.get('start_date')
         end_raw = request.args.get('end_date')
         now = datetime.utcnow()
-        try:
-            start_dt = datetime.fromisoformat(start_raw) if start_raw else (now - timedelta(days=30))
-        except Exception:
-            start_dt = now - timedelta(days=30)
 
-        try:
-            end_dt = datetime.fromisoformat(end_raw) if end_raw else now
-        except Exception:
-            end_dt = now
+        # If no date filters are provided, default to include all reports (user expects stats across municipality)
+        if not start_raw and not end_raw:
+            start_dt = None
+            end_dt = None
+        else:
+            try:
+                start_dt = datetime.fromisoformat(start_raw) if start_raw else (now - timedelta(days=30))
+            except Exception:
+                start_dt = now - timedelta(days=30)
 
-        # Ensure start <= end
-        if start_dt > end_dt:
-            start_dt, end_dt = end_dt, start_dt
+            try:
+                end_dt = datetime.fromisoformat(end_raw) if end_raw else now
+            except Exception:
+                end_dt = now
+
+            # Ensure start <= end
+            if start_dt > end_dt:
+                start_dt, end_dt = end_dt, start_dt
 
         base = Report.query.filter_by(municipality_id=official.work_municipality_id)
 
-        # Total reports created within range
-        total_reports = base.filter(Report.created_at >= start_dt, Report.created_at <= end_dt).count()
+        # Total reports created within range (or all reports if no range provided)
+        if start_dt and end_dt:
+            total_reports = base.filter(Report.created_at >= start_dt, Report.created_at <= end_dt).count()
+        else:
+            total_reports = base.count()
 
         # Active incidents: status is VALIDATED, ASSIGNED, or IN_PROGRESS (current status, not filtered by date)
         active_statuses = [ReportStatus.VALIDATED, ReportStatus.ASSIGNED, ReportStatus.IN_PROGRESS]
         active_incidents = base.filter(Report.status.in_(active_statuses)).count()
 
-        # Resolved incidents: status is RESOLVED or ARCHIVED (resolved_at within range)
+        # Resolved incidents: status is RESOLVED or ARCHIVED (resolved_at within range if provided, otherwise all resolved)
         resolved_statuses = [ReportStatus.RESOLVED, ReportStatus.ARCHIVED]
-        resolved_q = base.filter(
-            Report.status.in_(resolved_statuses),
-            Report.resolved_at.isnot(None),
-            Report.resolved_at >= start_dt,
-            Report.resolved_at <= end_dt
-        )
+        if start_dt and end_dt:
+            resolved_q = base.filter(
+                Report.status.in_(resolved_statuses),
+                Report.resolved_at.isnot(None),
+                Report.resolved_at >= start_dt,
+                Report.resolved_at <= end_dt
+            )
+        else:
+            resolved_q = base.filter(
+                Report.status.in_(resolved_statuses),
+                Report.resolved_at.isnot(None)
+            )
         resolved_count = resolved_q.count()
 
         # Average resolution time from created_at to resolved_at for resolved/archived reports
@@ -333,8 +346,8 @@ class MayorStats(MethodView):
                 "resolved_count": resolved_count,
                 "avg_resolution_hours": round(avg_resolution_hours, 2)
             },
-            "start_date": start_dt.isoformat(),
-            "end_date": end_dt.isoformat()
+            "start_date": (to_isoutc(start_dt) if start_dt else None),
+            "end_date": (to_isoutc(end_dt) if end_dt else None)
         }
 
 
@@ -351,19 +364,8 @@ class MayorAISuggestions(MethodView):
 class MayorPendingApprovals(MethodView):
     @jwt_required()
     def get(self):
-        official = _require_mayor()
-        # Simple mapping: pending resource requests
-        pending = ResourceRequest.query.filter_by(municipality_id=official.work_municipality_id, status=RequestStatus.PENDING).order_by(ResourceRequest.created_at.desc()).limit(20).all()
-        approvals = [
-            {
-                "id": pr.id,
-                "title": pr.title if hasattr(pr, 'title') else f"Request #{pr.id}",
-                "department": pr.department_key.value if pr.department_key else None,
-                "requested_at": pr.created_at.isoformat()
-            }
-            for pr in pending
-        ]
-        return {"approvals": approvals}
+        # Resource requests and approvals have been removed from the API
+        abort(410, message="Resource request approvals are disabled")
 
 
 @blp.route('/reports/recent')
@@ -371,8 +373,46 @@ class MayorRecentReports(MethodView):
     @jwt_required()
     def get(self):
         official = _require_mayor()
-        limit = int(request.args.get('limit', 5))
-        reports = Report.query.filter_by(municipality_id=official.work_municipality_id).order_by(Report.created_at.desc()).limit(limit).all()
+        # support pagination params from frontend: per_page/page or legacy 'limit'
+        per_page = int(request.args.get('per_page') or request.args.get('limit') or 100)
+        page = int(request.args.get('page') or 1)
+        offset = max(0, (page - 1) * per_page)
+
+        # Base query for this mayor's municipality
+        base_q = Report.query.filter_by(municipality_id=official.work_municipality_id)
+
+        # Optional department filter (filter by category.department_key)
+        dept_key = request.args.get('department_key')
+        if dept_key:
+            try:
+                from models.enums import DepartmentKey
+                base_q = base_q.join(Report.category).filter(Report.category.has(department_key=DepartmentKey(dept_key)))
+            except Exception:
+                # best-effort: also try matching by raw string if enum conversion fails
+                base_q = base_q.join(Report.category).filter(Report.category.has(department_key=dept_key))
+
+        # Optional date range filter
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        if start_date:
+            try:
+                from datetime import datetime
+                start_dt = datetime.fromisoformat(start_date)
+                base_q = base_q.filter(Report.created_at >= start_dt)
+            except Exception:
+                pass
+        if end_date:
+            try:
+                from datetime import datetime, timedelta
+                end_dt = datetime.fromisoformat(end_date)
+                # include the whole end day
+                end_dt = end_dt + timedelta(days=1)
+                base_q = base_q.filter(Report.created_at < end_dt)
+            except Exception:
+                pass
+
+        reports = base_q.order_by(Report.created_at.desc()).offset(offset).limit(per_page).all()
+
         return {
             "reports": [
                 {
@@ -382,7 +422,7 @@ class MayorRecentReports(MethodView):
                     "status": r.status.value,
                     "priority_score": r.priority_score,
                     "municipality_name": r.municipality.name_en if r.municipality else None,
-                    "created_at": r.created_at.isoformat(),
+                    "created_at": to_isoutc(r.created_at),
                     # Expose whether this report was boosted so UI can render correctly without full history
                     "is_boosted": any((isinstance(h, dict) and h.get('action') == 'priority_boosted') for h in (r.status_history or [])),
                     "manual_priority_boost": r.manual_priority_boost
@@ -482,12 +522,6 @@ class MayorAnalyticsDetails(MethodView):
                     "spent": b.spent_budget,
                     "remaining": b.remaining_budget,
                     "usage_percentage": round(b.budget_usage_percentage, 2),
-                    "quarterly": {
-                        "q1": {"allocated": b.q1_allocated, "spent": b.q1_spent},
-                        "q2": {"allocated": b.q2_allocated, "spent": b.q2_spent},
-                        "q3": {"allocated": b.q3_allocated, "spent": b.q3_spent},
-                        "q4": {"allocated": b.q4_allocated, "spent": b.q4_spent}
-                    },
                     "alert_status": "critical" if b.budget_usage_percentage > 90 else "warning" if b.budget_usage_percentage > 75 else "normal"
                 }
                 for b in budgets
@@ -586,7 +620,7 @@ class MayorAnalyticsDetails(MethodView):
             "resource_analytics": resource_analytics,
             "map_data": map_data,
             "suggestions": suggestions,
-            "generated_at": datetime.utcnow().isoformat()
+            "generated_at": to_isoutc(datetime.utcnow())
         }
 
 
@@ -684,8 +718,8 @@ class MayorReportsList(MethodView):
                     "severity": r.severity,
                     "location": {"latitude": r.latitude, "longitude": r.longitude},
                     "assigned_to": r.assigned_to_official.full_name if r.assigned_to_official else None,
-                    "created_at": r.created_at.isoformat(),
-                    "resolved_at": r.resolved_at.isoformat() if r.resolved_at else None
+                    "created_at": to_isoutc(r.created_at),
+                    "resolved_at": to_isoutc(r.resolved_at) if r.resolved_at else None
                 }
                 for r in pagination.items
             ],
@@ -744,13 +778,13 @@ class MayorReportDetails(MethodView):
                 "assigned_by": report.assigned_by_official.full_name if report.assigned_by_official else None,
                 "resolved_by": report.resolved_by_official.full_name if report.resolved_by_official else None
             },
-            "photos": report.photos,
-            "citizen_confirmations": report.citizen_confirmations,
-            "resolution_submissions": report.resolution_submissions,
+            "photos": report.photos or [],
+            "citizen_confirmations": report.citizen_confirmations or [],
+            "resolution_submissions": getattr(report, 'resolution_submissions', []) or [],
             "status_history": report.status_history,
-            "created_at": report.created_at.isoformat(),
-            "updated_at": report.updated_at.isoformat(),
-            "resolved_at": report.resolved_at.isoformat() if report.resolved_at else None
+            "created_at": to_isoutc(report.created_at),
+            "updated_at": to_isoutc(report.updated_at),
+            "resolved_at": to_isoutc(report.resolved_at) if report.resolved_at else None
         }
 
 
@@ -809,7 +843,7 @@ class MayorBoostPriority(MethodView):
             "boosted_by_official_id": official.id,
             "boosted_by_name": official.full_name,
             "reason": data.get('reason', 'Mayor priority boost'),
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": to_isoutc(datetime.utcnow())
         }
         
         if not isinstance(report.status_history, list):
@@ -910,7 +944,7 @@ class MayorBudgetList(MethodView):
 
         try:
             last_tx = MunicipalityBudgetTransaction.query.filter_by(municipality_id=official.work_municipality_id).order_by(MunicipalityBudgetTransaction.created_at.desc()).first()
-            last_updated_ts = last_tx.created_at.isoformat() if last_tx else None
+            last_updated_ts = to_isoutc(last_tx.created_at) if last_tx else None
         except Exception as e:
             print(f"Error getting last transaction: {e}")
             last_updated_ts = None
@@ -994,7 +1028,7 @@ class MayorBudgetOverall(MethodView):
         # include last transaction timestamp for UI
         try:
             last_tx = MunicipalityBudgetTransaction.query.filter_by(municipality_id=municipality.id).order_by(MunicipalityBudgetTransaction.created_at.desc()).first()
-            last_updated_ts = last_tx.created_at.isoformat() if last_tx else None
+            last_updated_ts = to_isoutc(last_tx.created_at) if last_tx else None
         except Exception:
             db.session.rollback()
             last_updated_ts = None
@@ -1084,7 +1118,7 @@ class MayorBudgetHistory(MethodView):
                     'id': tx.id,
                     'type': 'municipality_budget',
                     'amount': tx.amount,
-                    'created_at': tx.created_at.isoformat(),
+                    'created_at': to_isoutc(tx.created_at),
                     'note': tx.note,
                     'created_by': tx.created_by.full_name if tx.created_by else None
                 })
@@ -1113,7 +1147,7 @@ class MayorBudgetHistory(MethodView):
                     'amount': tx.amount,
                     'department': dept_name,
                     'department_name': dept_name,
-                    'created_at': tx.created_at.isoformat(),
+                    'created_at': to_isoutc(tx.created_at),
                     'note': tx.note,
                     'created_by': tx.created_by.full_name if tx.created_by else None
                 })
@@ -1216,10 +1250,6 @@ class MayorBudgetUpdate(MethodView):
         Request body:
         {
             "allocated_budget": 500000,
-            "q1_allocated": 125000,
-            "q2_allocated": 125000,
-            "q3_allocated": 125000,
-            "q4_allocated": 125000,
             "notes": "Annual budget allocation"
         }
         """
@@ -1273,10 +1303,6 @@ class MayorBudgetUpdate(MethodView):
         
         # Update budget
         budget.allocated_budget = data['allocated_budget']
-        budget.q1_allocated = data.get('q1_allocated', 0)
-        budget.q2_allocated = data.get('q2_allocated', 0)
-        budget.q3_allocated = data.get('q3_allocated', 0)
-        budget.q4_allocated = data.get('q4_allocated', 0)
         budget.notes = data.get('notes')
         budget.updated_at = datetime.utcnow()
         
@@ -1490,25 +1516,6 @@ class MayorBudgetAlerts(MethodView):
         current_month = datetime.utcnow().month
         current_quarter = (current_month - 1) // 3 + 1
         
-        quarters = [
-            ("q1", budget.q1_allocated, budget.q1_spent, 1),
-            ("q2", budget.q2_allocated, budget.q2_spent, 2),
-            ("q3", budget.q3_allocated, budget.q3_spent, 3),
-            ("q4", budget.q4_allocated, budget.q4_spent, 4)
-        ]
-        
-        for q_name, q_allocated, q_spent, q_num in quarters:
-            if q_num <= current_quarter and q_allocated > 0:
-                q_usage = (q_spent / q_allocated) * 100
-                if q_usage > 90:
-                    alerts.append({
-                        "level": "warning",
-                        "type": "quarterly_overspend",
-                        "message": f"Q{q_num} spending at {round(q_usage, 1)}%",
-                        "quarter": q_num,
-                        "allocated": q_allocated,
-                        "spent": q_spent
-                    })
         
         # Project budget depletion date
         if budget.spent_budget > 0 and budget.remaining_budget > 0:
@@ -1523,7 +1530,7 @@ class MayorBudgetAlerts(MethodView):
                     "level": "critical",
                     "type": "budget_projection",
                     "message": f"Budget projected to run out in {int(days_until_depleted)} days",
-                    "projected_date": depletion_date.isoformat(),
+                    "projected_date": to_isoutc(depletion_date),
                     "daily_burn_rate": round(daily_burn, 2)
                 })
         
@@ -1557,8 +1564,8 @@ class MayorResourcesList(MethodView):
         """
         official = _require_mayor()
         
-        # Get ALL resources from master catalog
-        query = Resource.query
+        # Get ALL ACTIVE resources from master catalog
+        query = Resource.query.filter_by(is_active=True)
         
         # Apply type filter if provided
         resource_type = request.args.get('type')
@@ -1684,7 +1691,7 @@ class MayorResourceDetails(MethodView):
                 {
                     "report_id": usage.report_id,
                     "quantity_used": usage.quantity_used,
-                    "used_at": usage.created_at.isoformat()
+                    "used_at": to_isoutc(usage.created_at)
                 }
                 for usage in usage_history
             ],
@@ -1840,9 +1847,17 @@ class MayorResourceAllocate(MethodView):
                 })
                 continue
             
-            # Allocate resource
-            inventory.quantity_allocated += quantity
-            inventory.quantity_available -= quantity
+            # Allocate resource: reduce available inventory (inventory = quantity_available)
+            # We do NOT change quantity_allocated here; quantity_on_hand mirrors quantity_available
+            before_on_hand = inventory.quantity_on_hand
+            before_available = inventory.quantity_available
+            inventory.quantity_available = max(0, (inventory.quantity_available or 0) - quantity)
+            inventory.quantity_on_hand = inventory.quantity_available
+            inventory.updated_at = datetime.utcnow()
+            try:
+                app.logger.info(f"Allocate incident {case_id}: resource={resource_id} qty={quantity} before_on_hand={before_on_hand} before_available={before_available} after_on_hand={inventory.quantity_on_hand} after_available={inventory.quantity_available}")
+            except Exception:
+                pass
             
             # Create usage record
             usage = IncidentResourceUsage(
@@ -1869,198 +1884,4 @@ class MayorResourceAllocate(MethodView):
         }, 200 if not errors else 207
 
 
-# ============ REQUESTS APPROVAL (3 endpoints) ============
-
-@blp.route('/requests')
-class MayorRequestsList(MethodView):
-    """List all pending requests"""
-    
-    @jwt_required()
-    def get(self):
-        """Get all requests for approval
-        
-        Query Parameters:
-        - status: Filter by status (pending, approved, denied)
-        - type: Filter by type (resource, maintenance, budget)
-        - department: Filter by department key
-        """
-        official = _require_mayor()
-        
-        query = ResourceRequest.query.filter_by(
-            municipality_id=official.work_municipality_id
-        )
-        
-        # Apply filters
-        status = request.args.get('status', 'pending')
-        if status:
-            try:
-                query = query.filter_by(status=RequestStatus(status))
-            except ValueError:
-                pass
-        
-        request_type = request.args.get('type')
-        if request_type:
-            try:
-                query = query.filter_by(request_type=ResourceRequestType(request_type))
-            except ValueError:
-                pass
-        
-        department = request.args.get('department')
-        if department:
-            try:
-                query = query.filter_by(department_key=DepartmentKey(department))
-            except ValueError:
-                pass
-        
-        requests = query.order_by(ResourceRequest.created_at.desc()).all()
-        
-        return {
-            "requests": [
-                {
-                    "id": req.id,
-                    "type": req.request_type.value,
-                    "department": req.department_key.value if req.department_key else "unknown",
-                    "department_head": req.department_head.full_name if req.department_head else "Unknown",
-                    "status": req.status.value,
-                    "resource_id": req.resource_id,
-                    "resource_name": req.resource.name if req.resource else None,
-                    "requested_quantity": req.requested_quantity,
-                    "requested_budget_amount": req.requested_budget_amount,
-                    "budget_justification": req.budget_justification,
-                    "maintenance_description": req.maintenance_description,
-                    "estimated_cost": req.estimated_cost,
-                    "description": req.description,
-                    "created_at": req.created_at.isoformat(),
-                    "approved_at": req.approved_at.isoformat() if req.approved_at else None
-                }
-                for req in requests
-            ],
-            "summary": {
-                "total": len(requests),
-                "pending": len([r for r in requests if r.status == RequestStatus.PENDING]),
-                "approved": len([r for r in requests if r.status == RequestStatus.APPROVED]),
-                "denied": len([r for r in requests if r.status == RequestStatus.DENIED])
-            }
-        }
-
-
-@blp.route('/requests/<string:request_id>/approve')
-class MayorApproveRequest(MethodView):
-    """Approve a request"""
-    
-    @jwt_required()
-    def post(self, request_id):
-        """Approve a pending request
-        
-        Request body (optional):
-        {
-            "notes": "Approved for Q2 2026"
-        }
-        """
-        official = _require_mayor()
-        data = request.get_json() or {}
-        
-        req = ResourceRequest.query.filter_by(
-            id=request_id,
-            municipality_id=official.work_municipality_id
-        ).first()
-        
-        if not req:
-            abort(404, message="Request not found")
-        
-        if req.status != RequestStatus.PENDING:
-            abort(400, message=f"Request is already {req.status.value}")
-        
-        # Approve request
-        req.status = RequestStatus.APPROVED
-        req.approved_by = official.id
-        req.approval_notes = data.get('notes')
-        req.approved_at = datetime.utcnow()
-        
-        # Execute approval action based on type
-        if req.request_type == ResourceRequestType.BUDGET:
-            # Update department budget
-            budget = DepartmentBudget.query.filter_by(
-                municipality_id=official.work_municipality_id,
-                department_head_id=req.department_head_id,
-                fiscal_year=datetime.utcnow().year
-            ).first()
-            
-            if budget and req.requested_budget_amount:
-                budget.allocated_budget += req.requested_budget_amount
-                budget.updated_at = datetime.utcnow()
-        
-        elif req.request_type == ResourceRequestType.RESOURCE:
-            # Consume resources from inventory when approving resource requests
-            if req.resource_id and req.requested_quantity:
-                inventory = MunicipalityResourceInventory.query.filter_by(
-                    municipality_id=official.work_municipality_id,
-                    resource_id=req.resource_id
-                ).first()
-
-                if inventory:
-                    # Ensure numeric values
-                    if inventory.quantity_on_hand is None:
-                        inventory.quantity_on_hand = 0
-                    if inventory.quantity_available is None:
-                        inventory.quantity_available = 0
-
-                    # Reject approval if not enough on-hand inventory
-                    if inventory.quantity_on_hand < req.requested_quantity:
-                        abort(400, message="Insufficient inventory to approve request")
-
-                    inventory.quantity_on_hand = max(0, inventory.quantity_on_hand - req.requested_quantity)
-                    inventory.quantity_available = max(0, inventory.quantity_available - req.requested_quantity)
-                    inventory.updated_at = datetime.utcnow()
-        
-        db.session.commit()
-        
-        return {
-            "message": "Request approved successfully",
-            "request_id": request_id,
-            "type": req.request_type.value,
-            "approved_at": req.approved_at.isoformat()
-        }, 200
-
-
-@blp.route('/requests/<string:request_id>/deny')
-class MayorDenyRequest(MethodView):
-    """Deny a request"""
-    
-    @jwt_required()
-    def post(self, request_id):
-        """Deny a pending request
-        
-        Request body (optional):
-        {
-            "notes": "Budget constraints for this quarter"
-        }
-        """
-        official = _require_mayor()
-        data = request.get_json() or {}
-        
-        req = ResourceRequest.query.filter_by(
-            id=request_id,
-            municipality_id=official.work_municipality_id
-        ).first()
-        
-        if not req:
-            abort(404, message="Request not found")
-        
-        if req.status != RequestStatus.PENDING:
-            abort(400, message=f"Request is already {req.status.value}")
-        
-        # Deny request
-        req.status = RequestStatus.DENIED
-        req.approved_by = official.id
-        req.approval_notes = data.get('notes')
-        req.approved_at = datetime.utcnow()
-        
-        db.session.commit()
-        
-        return {
-            "message": "Request denied",
-            "request_id": request_id,
-            "type": req.request_type.value,
-            "denied_at": req.approved_at.isoformat()
-        }, 200
+# Resource request endpoints removed — requests are handled only via allocation button

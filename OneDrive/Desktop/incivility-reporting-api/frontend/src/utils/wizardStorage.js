@@ -95,6 +95,13 @@ export function consumeWizardRedirect() {
     return null;
   }
 
+  // Check if redirect is too old (same as draft expiration)
+  if (redirect.createdAt && Date.now() - redirect.createdAt > DAY_IN_MS) {
+    console.log('[WizardStorage] Redirect expired, removing');
+    window.sessionStorage.removeItem(REDIRECT_KEY);
+    return null;
+  }
+
   window.sessionStorage.removeItem(REDIRECT_KEY);
   console.log('[WizardStorage] Redirect consumed and removed from storage');
   return redirect;

@@ -55,16 +55,25 @@ export const getRelativeTime = (dateString) => {
 
 /**
  * Return a localized string of days and remaining hours since date (e.g., "3 jours 5 heures").
+ * For durations under one hour, show minutes (1-59 mins).
  */
 export const getDaysHours = (dateString) => {
   if (!dateString) return '';
   const date = new Date(dateString);
   const now = new Date();
   const diffMs = Math.max(0, now - date);
-  const diffHoursTotal = Math.floor(diffMs / (1000 * 60 * 60));
+  const diffMinsTotal = Math.floor(diffMs / (1000 * 60));
+  const diffHoursTotal = Math.floor(diffMinsTotal / 60);
   const days = Math.floor(diffHoursTotal / 24);
   const hours = diffHoursTotal % 24;
+  const minutes = diffMinsTotal % 60;
   const t = i18next.t.bind(i18next);
+
+  if (diffMinsTotal < 1) return t('common.time.justNow');
+  if (diffMinsTotal < 60) {
+    const minUnit = diffMinsTotal > 1 ? t('common.time.unit_minute_plural') : t('common.time.unit_minute');
+    return `${diffMinsTotal} ${minUnit}`;
+  }
 
   if (days <= 0) {
     if (diffHoursTotal === 0) return t('common.time.justNow');

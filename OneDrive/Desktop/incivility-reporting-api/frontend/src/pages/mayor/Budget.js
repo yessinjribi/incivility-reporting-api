@@ -180,7 +180,7 @@ export class MayorBudget {
               <label class="block text-sm text-gray-700 mb-2 text-center">${summary.total_budget === 0 ? (t('mayor.setInitialBudget') || 'Set Initial Budget') : (t('mayor.addToBudget') || 'Add to Budget')}</label>
               <div class="flex gap-2 items-center justify-center">
                 <input id="overall-available" type="text" inputmode="numeric" class="input-field h-9 w-32" value="0" />
-                <button id="distribute-overall-btn" class="btn-primary h-9 px-4 inline-flex items-center justify-center text-center">${summary.total_budget === 0 ? (t('mayor.setBudget') || 'Set Budget') : (t('mayor.addBudget') || 'Add Budget')}</button>
+                <button id="distribute-overall-btn" class="btn-primary h-10 px-4 inline-flex items-center justify-center text-center">${summary.total_budget === 0 ? (t('mayor.setBudget') || 'Set Budget') : (t('mayor.addBudget') || 'Add Budget')}</button>
               </div>
               <div id="overall-alert" class="mt-2 text-xs text-center"></div>
               <div id="overall-last-updated" class="mt-2 text-xs text-gray-600 text-center"></div>
@@ -225,8 +225,8 @@ export class MayorBudget {
               <input id="edit-allocated" type="text" inputmode="numeric" placeholder="0" class="border rounded w-full px-2 h-10" />
             </div>
             <div class="flex gap-2 justify-end">
-              <button type="button" id="edit-cancel" class="btn-secondary">${t('common.cancel') || 'Annuler'}</button>
-              <button type="submit" id="edit-save" class="btn-primary">${t('mayor.allocate') || 'Allouer'}</button>
+              <button type="button" id="edit-cancel" class="btn-secondary h-10">${t('common.cancel') || 'Annuler'}</button>
+              <button type="submit" id="edit-save" class="btn-primary h-10">${t('mayor.allocate') || 'Allouer'}</button>
             </div>
           </form>
         </div>
@@ -540,6 +540,12 @@ export class MayorBudget {
             let noteLabel = '';
             if (item.note) {
               if (item.note.includes('Increment via mayor')) noteLabel = i18next.t('mayor.incrementViaMayor');
+              else if (item.note.includes('resolution - standard cost')) {
+                // Extract case ID from note like "Incident TUN-2026-01110930-5FAF6D resolution - standard cost"
+                const caseIdMatch = item.note.match(/Incident ([^-]+-[^-]+-[^-]+-[^-]+) resolution - standard cost/);
+                const caseId = caseIdMatch ? caseIdMatch[1] : '';
+                noteLabel = `${i18next.t('mayor.incidentResolution')} ${caseId} - ${i18next.t('mayor.standardCost')}`;
+              }
               else noteLabel = item.note;
             }
 
@@ -595,12 +601,20 @@ export class MayorBudget {
         const deptName = this.getDepartmentDisplayName(item.department_name || item.department || 'Unknown Department');
         description = `${this.safeT('mayor.allocatedToDepartment') || 'Alloué'} ${amount} ${this.safeT('mayor.toDepartment') || 'au département'} ${deptName}`;
         iconColor = 'bg-green-500';
+      } else if (item.type === 'incident_spent') {
+        description = `${this.safeT('mayor.incidentConsumption') || 'Consommation d\'incident'}${item.created_by ? ` ${this.safeT('mayor.by') || 'par'} ${item.created_by}` : ''}`;
+        iconColor = 'bg-red-500';
       }
       
       // Handle note localization
       let note = item.note;
       if (note && (note.includes('Increment via mayor') || note === 'Increment via mayor overall endpoint' || note === 'Increment via mayor endpoint')) {
         note = this.safeT('mayor.incrementViaMayor') || note;
+      } else if (note && note.includes('resolution - standard cost')) {
+        // Extract case ID from note like "Incident TUN-2026-01110930-5FAF6D resolution - standard cost"
+        const caseIdMatch = note.match(/Incident ([^-]+-[^-]+-[^-]+-[^-]+) resolution - standard cost/);
+        const caseId = caseIdMatch ? caseIdMatch[1] : '';
+        note = `${this.safeT('mayor.incidentResolution')} ${caseId} - ${this.safeT('mayor.standardCost')}`;
       }
       
       return `

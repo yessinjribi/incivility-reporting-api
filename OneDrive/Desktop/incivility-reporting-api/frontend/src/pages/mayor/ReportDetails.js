@@ -7,6 +7,8 @@ import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { formatDate, getRelativeTime, getDaysHours } from '../../utils/dateFormatter';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { categorizeAndDedupPhotos } from '../../utils/photoUtils';
 
 const t = i18next.t.bind(i18next);
 
@@ -31,6 +33,7 @@ export class MayorReportDetails {
     this.report = null;
     this.map = null;
     this.categoriesMap = {};
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   async render() {
@@ -64,13 +67,15 @@ export class MayorReportDetails {
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-6xl mx-auto px-4">
           <!-- Header -->
-          <div class="mb-6">
-            <button onclick="window.router.navigateTo('/mayor/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
-              ← Retour au tableau de bord
+          <div class="mb-6 flex items-center justify-between">
+            <button onclick="window.router.navigateTo('/mayor/dashboard')" class="text-primary-blue hover:text-blue-700">
+              ← ${t('reports.details.backToDashboard')}
             </button>
-            <div class="flex justify-between items-start">
-              <div>
-                <h1 class="text-3xl font-bold text-dark-gray">Informations du signalement</h1>
+            <div id="mayor-report-details-lang-switcher-container"></div>
+          </div>
+          <div class="flex justify-between items-start">
+            <div>
+              <h1 class="text-3xl font-bold text-dark-gray">Informations du signalement</h1>
                 <p class="text-neutral-gray-600 mt-2">
                   ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
                 </p>
@@ -88,25 +93,7 @@ export class MayorReportDetails {
               </div>
 
               <!-- Photos Card -->
-              ${this.report.photos && this.report.photos.length > 0 ? `
-                <div class="card">
-                  <h2 class="text-xl font-semibold text-dark-gray mb-4">
-                    ${t('reports.details.photos')} (${this.report.photos.length})
-                  </h2>
-                  <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    ${this.report.photos.map((photo, index) => {
-                      const photoSrc = (this.photoSrcs && this.photoSrcs[index]) || (typeof photo === 'string' ? (photo.startsWith('http') ? photo : `${config.apiBaseUrl.replace(/\/api\/v1$/, '')}${photo}`) : (photo.url || ''));
-                      return `
-                      <div class="cursor-pointer" onclick="window.openPhotoLightbox(${index})">
-                        <div class="rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
-                          <img src="${photoSrc}" alt="Photo ${index + 1}" class="w-full h-40 md:h-48 object-cover" />
-                        </div>
-                        <p class="text-center text-sm text-neutral-gray-600 mt-2">Photo ${index + 1}</p>
-                      </div>
-                    `}).join('')}
-                  </div>
-                </div>
-              ` : ''}
+              ${this.renderPhotosSection()}
 
               <!-- Location Card -->
               <div class="card">
@@ -302,7 +289,7 @@ export class MayorReportDetails {
     return sortedEvents.map(event => {
       const abs = formatDate(event.time, 'short');
       const dh = getDaysHours(event.time);
-      const composite = dh ? `${abs} · ${dh}` : abs;
+      const composite = dh ? `<span dir="auto">${abs}</span> · <span dir="auto">${dh}</span>` : `<span dir="auto">${abs}</span>`;
       return `
         <div class="flex gap-3">
           <div class="text-2xl">${event.icon}</div>
@@ -354,6 +341,15 @@ export class MayorReportDetails {
 
       const app = document.getElementById('app');
       app.innerHTML = await this.render();
+
+      // Mount language switcher
+      const langContainer = document.getElementById('mayor-report-details-lang-switcher-container');
+      if (langContainer) {
+        langContainer.innerHTML = this.langSwitcher.render();
+        setTimeout(() => {
+          this.langSwitcher.mount();
+        }, 0);
+      }
 
       // Add event listeners
       const boostBtn = document.getElementById('mayor-boost-priority-btn');
@@ -447,6 +443,12 @@ export class MayorReportDetails {
       
       // Reload report details to show updated status
       await this.loadReportDetails();
+      // Notify other dashboards that incidents/reports changed
+      try { localStorage.setItem('incidents_updated', String(Date.now())); } catch (e) { /* ignore */ }
+      try { localStorage.setItem('reports_updated', String(Date.now())); } catch (e) { /* ignore */ }
+      // Dispatch internal events to update dashboards in same tab
+      try { window.dispatchEvent(new Event('incidents_updated_internal')); } catch (e) { /* ignore */ }
+      try { window.dispatchEvent(new Event('reports_updated_internal')); } catch (e) { /* ignore */ }
       
     } catch (error) {
       console.error('Failed to boost priority:', error);
@@ -481,6 +483,12 @@ export class MayorReportDetails {
         showToast(t('mayor.allocateSuccess') || 'Ressources allouées avec succès', 'success');
         // Reload report details to show updated status
         await this.loadReportDetails();
+        // Notify other dashboards that incidents/reports changed
+        try { localStorage.setItem('incidents_updated', String(Date.now())); } catch (e) { /* ignore */ }
+        try { localStorage.setItem('reports_updated', String(Date.now())); } catch (e) { /* ignore */ }
+        // Dispatch internal events for same-tab updates
+        try { window.dispatchEvent(new Event('incidents_updated_internal')); } catch (e) { /* ignore */ }
+        try { window.dispatchEvent(new Event('reports_updated_internal')); } catch (e) { /* ignore */ }
       }
     } catch (error) {
       console.error('Failed to allocate resources:', error);
@@ -489,6 +497,149 @@ export class MayorReportDetails {
     } finally {
       hideLoading();
     }
+  }
+
+  renderPhotosSection() {
+    const t = i18next.t.bind(i18next);
+    if (!this.report) return '';
+
+    // Use the shared photo categorization utility
+    const categorizedPhotos = categorizeAndDedupPhotos(this.report, this.report.citizen_confirmations || []);
+
+    const allPhotos = [...categorizedPhotos.originalPhotos, ...categorizedPhotos.validationPhotos, ...categorizedPhotos.resolutionPhotos];
+    if (!allPhotos.length) return '';
+
+    const resolveSrc = (p) => {
+      if (!p) return '';
+      if (typeof p === 'string') return p;
+      const src = p.url || p.path || p.filename || '';
+      if (!src) return '';
+      if (src.startsWith('http')) return src;
+      const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '');
+      return `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
+    };
+
+    const section = (title, items, showMetadata = false) => {
+      if (!items || items.length === 0) return '';
+      
+      const grid = document.createElement('div');
+      grid.style.display = 'grid';
+      grid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(120px, 1fr))';
+      grid.style.gap = '8px';
+      grid.style.marginTop = '8px';
+
+      items.forEach(it => {
+        const src = resolveSrc(it);
+        if (!src) return;
+        
+        const container = document.createElement('div');
+        container.style.width = '100%';
+        container.style.position = 'relative';
+        
+        // Photo container
+        const photoContainer = document.createElement('div');
+        photoContainer.style.paddingTop = '100%';
+        photoContainer.style.position = 'relative';
+        photoContainer.style.overflow = 'hidden';
+        photoContainer.style.borderRadius = '6px';
+        photoContainer.style.background = '#f5f5f5';
+
+        const img = document.createElement('img');
+        img.src = src;
+        img.style.position = 'absolute';
+        img.style.top = '0';
+        img.style.left = '0';
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        img.style.display = 'block';
+        img.style.cursor = 'zoom-in';
+        img.addEventListener('click', () => this.showImageViewer(src));
+        photoContainer.appendChild(img);
+        container.appendChild(photoContainer);
+        
+        // Metadata for validation and resolution photos
+        if (showMetadata && it.metadata) {
+          const metadataDiv = document.createElement('div');
+          metadataDiv.style.marginTop = '4px';
+          metadataDiv.style.padding = '4px';
+          metadataDiv.style.background = '#f8f9fa';
+          metadataDiv.style.borderRadius = '4px';
+          metadataDiv.style.fontSize = '10px';
+          metadataDiv.style.lineHeight = '1.2';
+          
+          const authorSpan = document.createElement('div');
+          authorSpan.style.fontWeight = '600';
+          authorSpan.style.color = '#2563eb';
+          authorSpan.textContent = it.metadata.author;
+          
+          const dateSpan = document.createElement('div');
+          dateSpan.style.color = '#666';
+          dateSpan.style.marginTop = '1px';
+          const date = new Date(it.metadata.created_at);
+          const dateText = isNaN(date.getTime()) ? t('photos.dateUnavailable') : date.toLocaleString(i18next.language || 'fr');
+          dateSpan.textContent = dateText;
+          
+          const commentDiv = document.createElement('div');
+          commentDiv.style.marginTop = '2px';
+          commentDiv.style.color = '#333';
+          const commentText = (it.metadata.comment || '').trim();
+          const displayComment = commentText && !commentText.includes('=') && commentText.length < 100 ? commentText : t('photos.noComment');
+          commentDiv.textContent = displayComment;
+          
+          metadataDiv.appendChild(authorSpan);
+          metadataDiv.appendChild(dateSpan);
+          metadataDiv.appendChild(commentDiv);
+          
+          container.appendChild(metadataDiv);
+        }
+        
+        grid.appendChild(container);
+      });
+
+      const wrap = document.createElement('div');
+      wrap.style.marginTop = '12px';
+      const h = document.createElement('h4');
+      h.textContent = title;
+      h.style.margin = '0 0 8px 0';
+      h.style.fontSize = '14px';
+      h.style.fontWeight = '600';
+      wrap.appendChild(h);
+      wrap.appendChild(grid);
+      return wrap.outerHTML;
+    };
+
+    return `
+      <div class="card">
+        <h2 class="text-xl font-semibold text-dark-gray mb-4">
+          ${t('reports.details.photos')} (${allPhotos.length})
+        </h2>
+        ${section(t('photos.original') || 'Photos originales', categorizedPhotos.originalPhotos, true)}
+        ${section(t('photos.validation') || 'Photos de validation', categorizedPhotos.validationPhotos, true)}
+        ${section(t('photos.resolution') || 'Photos de résolution', categorizedPhotos.resolutionPhotos, true)}
+      </div>
+    `;
+  }
+
+  showImageViewer(src) {
+    const existing = document.getElementById('mayor-image-viewer');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'mayor-image-viewer';
+    overlay.className = 'fixed inset-0 bg-black/80 flex items-center justify-center';
+    overlay.style.zIndex = '23000';
+    overlay.style.cursor = 'zoom-out';
+    
+    const img = document.createElement('img');
+    img.src = src;
+    img.style.maxWidth = '90%';
+    img.style.maxHeight = '90%';
+    img.style.objectFit = 'contain';
+    
+    overlay.appendChild(img);
+    overlay.addEventListener('click', () => overlay.remove());
+    document.body.appendChild(overlay);
   }
 }
 

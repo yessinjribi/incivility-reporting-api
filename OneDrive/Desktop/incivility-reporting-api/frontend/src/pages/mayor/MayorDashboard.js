@@ -16,6 +16,7 @@ import { formatDate } from '../../utils/dateFormatter';
 import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { authService } from '../../services/auth';
 import { router } from '../../router/index';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 // Safe translation helper: returns fallback when key missing
 function local(key, fallback, vars) {
@@ -51,6 +52,7 @@ export class MayorDashboard {
     this.recentReports = [];
     this.aiSuggestions = [];
     this.locallyAllocatedCases = new Set();
+    this.langSwitcher = new LanguageSwitcher();
     try {
       const json = localStorage.getItem('mayor_allocated_cases');
       if (json) JSON.parse(json).forEach(id => this.locallyAllocatedCases.add(id));
@@ -86,7 +88,11 @@ export class MayorDashboard {
               <p class="text-neutral-gray-600 mt-2">${t('mayor.welcome')}</p>
             </div>
             <div class="flex items-center gap-3">
-              <button id="create-official-in-header" class="btn-primary h-10 inline-flex items-center justify-center text-sm font-semibold">➕ ${t('mayor.createOfficial') || 'Create Official'}</button>
+              <div id="mayor-lang-switcher-container"></div>
+              <button id="create-official-in-header" class="btn-primary h-10 inline-flex items-center justify-center text-sm font-semibold w-full sm:w-auto px-4 gap-2">
+                <span class="hidden sm:inline">➕</span>
+                <span class="truncate">${t('mayor.createOfficial') || 'Create Official'}</span>
+              </button>
               <button id="manage-budget-btn" class="btn-secondary h-10 px-4 text-sm font-semibold inline-flex items-center justify-center text-center" style="min-width:140px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t('mayor.manageBudgetTitle') || t('mayor.manageBudget') || 'Gérer le budget'}</button>
               <button id="mayor-dashboard-logout" class="btn-outline h-10 inline-flex items-center justify-center text-sm font-semibold">
                 <span class="text-center w-full">${t('nav.logout')}</span>
@@ -125,7 +131,7 @@ export class MayorDashboard {
 
           <!-- Centered More Analytics Button (same color as Appliquer) -->
             <div class="mb-6 flex justify-center">
-              <button id="more-analytics-btn" onclick="window.router.navigateTo('/mayor/analytics')" class="btn-secondary h-12 w-56 inline-flex items-center justify-center text-base whitespace-nowrap">
+              <button id="more-analytics-btn" onclick="window.router.navigateTo('/mayor/analytics')" class="btn-secondary h-10 w-56 inline-flex items-center justify-center text-base whitespace-nowrap">
                 ${t('mayor.moreAnalytic') || 'Plus de statistiques'}
               </button>
             </div>
@@ -145,13 +151,16 @@ export class MayorDashboard {
                   <div class="flex justify-between items-center mb-4">
                     <h2 class="text-xl font-semibold text-dark-gray">${t('mayor.recentReports')}</h2>
                     <div class="flex items-center gap-3">
-                      <select id="recent-department-filter" class="input-field text-sm w-1/2 h-10 text-center">
-                        <option value="">${t('mayor.allDepartments') || 'All departments'}</option>
-                        <option value="parks_green_spaces">${t('departments.parks_green_spaces')}</option>
-                        <option value="urban_planning">${t('departments.urban_planning')}</option>
-                        <option value="sanitation_health">${t('departments.sanitation_health')}</option>
-                        <option value="shared_services">${t('departments.shared_services')}</option>
-                      </select>
+                      <div>
+                        <label for="recent-department-filter" class="sr-only">${t('mayor.departmentKey') || 'Department'}</label>
+                        <select id="recent-department-filter" class="input-field text-sm w-1/2 h-10 text-center">
+                          <option value="">${t('mayor.allDepartments') || 'All departments'}</option>
+                          <option value="parks_green_spaces">${t('departments.parks_green_spaces')}</option>
+                          <option value="urban_planning">${t('departments.urban_planning')}</option>
+                          <option value="sanitation_health">${t('departments.sanitation_health')}</option>
+                          <option value="shared_services">${t('departments.shared_services')}</option>
+                        </select>
+                      </div>
                       <div id="recent-quick-range" class="flex items-center gap-2">
                         <button id="recent-last-7" class="inline-flex items-center justify-center h-10 px-3 text-sm btn-outline">7j</button>
                         <button id="recent-last-30" class="inline-flex items-center justify-center h-10 px-3 text-sm btn-outline">30j</button>
@@ -172,18 +181,13 @@ export class MayorDashboard {
               </div>
             </div>
 
-            <!-- Sidebar widgets below: Resources and Pending approvals split the screen with scrollable content -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            <!-- Sidebar widgets below: Resources section -->
+            <div class="grid grid-cols-1 gap-6 mt-6">
               <div class="bg-white rounded-lg shadow-sm p-6 h-96 flex flex-col">
                 <div class="flex items-center justify-between mb-2">
                   <h3 class="font-semibold text-dark-gray">🚛 ${t('mayor.quickActions')}</h3>
                 </div>
                 <div id="quickResourcesContainer" class="flex-1 overflow-auto mt-2 space-y-2"></div>
-              </div>
-
-              <div class="bg-white rounded-lg shadow-sm p-6 h-96 flex flex-col">
-                <h3 class="font-semibold text-dark-gray mb-4">⏳ ${t('mayor.pendingApprovals')}</h3>
-                <div id="approvalsContainer" class="flex-1 overflow-auto"></div>
               </div>
             </div>
         </div>
@@ -221,8 +225,8 @@ export class MayorDashboard {
               <label class="text-sm">${t('mayor.isDepartmentHead') || 'Is department head'}</label>
             </div>
             <div class="flex gap-3">
-              <button type="button" id="create-cancel" class="btn-secondary flex-1">${t('common.cancel') || 'Cancel'}</button>
-              <button type="submit" id="create-submit" class="btn-primary flex-1">${t('mayor.create') || 'Create'}</button>
+              <button type="button" id="create-cancel" class="btn-secondary flex-1 h-10">${t('common.cancel') || 'Cancel'}</button>
+              <button type="submit" id="create-submit" class="btn-primary flex-1 h-10">${t('mayor.create') || 'Create'}</button>
             </div>
           </form>
         </div>
@@ -238,8 +242,8 @@ export class MayorDashboard {
                 <input type="number" id="set-resource-quantity" class="input-field" min="0" step="1" />
               </div>
               <div class="flex gap-3 justify-end">
-                <button type="button" id="set-resource-cancel" class="btn-secondary">${i18next.t('common.cancel') || 'Cancel'}</button>
-                <button type="submit" id="set-resource-save" class="btn-primary">${i18next.t('common.save') || 'Save'}</button>
+                <button type="button" id="set-resource-cancel" class="btn-secondary h-10">${i18next.t('common.cancel') || 'Cancel'}</button>
+                <button type="submit" id="set-resource-save" class="btn-primary h-10">${i18next.t('common.save') || 'Save'}</button>
               </div>
             </form>
           </div>
@@ -255,8 +259,8 @@ export class MayorDashboard {
                 <select id="assign-incident-select" class="input-field w-full"></select>
               </div>
               <div class="flex gap-3 justify-end">
-                <button type="button" id="assign-resource-cancel" class="btn-secondary">${i18next.t('common.cancel') || 'Cancel'}</button>
-                <button type="submit" id="assign-resource-save" class="btn-primary">${i18next.t('common.confirm') || 'Confirm'}</button>
+                <button type="button" id="assign-resource-cancel" class="btn-secondary h-10">${i18next.t('common.cancel') || 'Cancel'}</button>
+                <button type="submit" id="assign-resource-save" class="btn-primary h-10">${i18next.t('common.confirm') || 'Confirm'}</button>
               </div>
             </form>
           </div>
@@ -269,8 +273,8 @@ export class MayorDashboard {
             <h3 id="allocationErrorsTitle" class="text-lg font-semibold mb-4">${local('mayor.allocationErrors','Allocation issues')}</h3>
             <div id="allocationErrorsList" class="text-sm text-neutral-gray-700 mb-4 max-h-48 overflow-auto"></div>
             <div class="flex gap-3 justify-end">
-              <button id="allocationErrorsDismiss" class="btn-secondary">${local('common.dismiss','Dismiss')}</button>
-              <button id="allocationErrorsTopup" class="btn-primary">${local('mayor.openSetLevel','Top-up inventory')}</button>
+              <button id="allocationErrorsDismiss" class="btn-secondary h-10">${local('common.dismiss','Dismiss')}</button>
+              <button id="allocationErrorsTopup" class="btn-primary h-10">${local('mayor.openSetLevel','Top-up inventory')}</button>
             </div>
           </div>
         </div>
@@ -282,6 +286,15 @@ export class MayorDashboard {
     app.innerHTML = await this.render();
     const t = i18next.t.bind(i18next);
 
+    // Mount language switcher
+    const langContainer = document.getElementById('mayor-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
+
     const logoutBtn = document.getElementById('mayor-dashboard-logout');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', () => {
@@ -291,11 +304,34 @@ export class MayorDashboard {
       });
     }
 
+    // Listen for external updates to incidents/reports and reload stats/reports
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key) return;
+      if (e.key === 'incidents_updated' || e.key === 'reports_updated') {
+        console.log('Detected incidents/reports update, reloading stats and recent reports');
+        try { this.loadStats(); } catch (err) { console.warn('Failed to reload stats on external update', err); }
+        try { this.loadRecentReports(); } catch (err) { console.warn('Failed to reload recent reports on external update', err); }
+      }
+    });
+
+    // Also listen for internal in-tab signals so the current page updates immediately
+    window.addEventListener('incidents_updated_internal', () => {
+      console.log('Detected internal incidents update, reloading stats and recent reports');
+      try { this.loadStats(); } catch (err) { console.warn('Failed to reload stats on internal update', err); }
+      try { this.loadRecentReports(); } catch (err) { console.warn('Failed to reload recent reports on internal update', err); }
+    });
+
+    // Also listen for internal report updates
+    window.addEventListener('reports_updated_internal', () => {
+      console.log('Detected internal reports update, reloading recent reports and stats');
+      try { this.loadRecentReports(); } catch (err) { console.warn('Failed to reload recent reports on internal update', err); }
+      try { this.loadStats(); } catch (err) { console.warn('Failed to reload stats on internal reports update', err); }
+    });
+
     // Update department option labels (modal + recent filter) and subscribe to language changes
     const updateDepartmentOptions = () => {
       try {
         const lang = i18next.language || (i18next.options && i18next.options.lng) || 'fr';
-        console.log('updateDepartmentOptions: running for lang=', lang);
         const selIds = ['create-department-key','recent-department-filter'];
         selIds.forEach(id => {
           const sel = document.getElementById(id);
@@ -315,18 +351,14 @@ export class MayorDashboard {
                 // Prefer explicit lookup in the current language (avoid fallback to 'fr')
                 if (i18next.exists && i18next.exists(key, { lng: lang })) {
                   name = i18next.t(key, { lng: lang });
-                  console.log('updateDepartmentOptions: use i18next key', key, '->', name);
                 } else if (i18next.exists && i18next.exists(key2, { lng: lang })) {
                   name = i18next.t(key2, { lng: lang });
-                  console.log('updateDepartmentOptions: use i18next key', key2, '->', name);
                 } else {
                   // Try static translations object for exact language
                   name = translations[lang] && translations[lang].translation && (translations[lang].translation.departments && translations[lang].translation.departments[opt.value] || translations[lang].translation.department && translations[lang].translation.department[opt.value]);
-                  if (name) console.log('updateDepartmentOptions: use static translations', opt.value, '->', name);
                 }
               } catch (e) { /* ignore */ }
               if (!name) name = opt.textContent || opt.value;
-              console.log('updateDepartmentOptions: set', id, opt.value, '->', name);
               opt.textContent = name;
             } catch (e) { /* ignore per-option errors */ }
           });
@@ -373,7 +405,6 @@ export class MayorDashboard {
       this.loadRecentReports(),
       this.loadAISuggestions(),
       this.loadBudget(),
-      this.loadPendingApprovals(),
       this.loadQuickResources()
     ]);
 
@@ -409,21 +440,42 @@ export class MayorDashboard {
     const container = document.getElementById('quickResourcesContainer');
     if (!container) return;
 
-    if (!resources || resources.length === 0) {
+    // Filter to only show approved resources for this municipality
+    const approvedResourceNames = [
+      'Trash Cans/Bins',
+      'Protective Gloves',
+      'Face Masks',
+      'Detergent (Industrial)',
+      'Disinfectant',
+      'Trash Bags',
+      'Garbage Truck - 5 Tons',
+      'Shovels',
+      'Brooms',
+      'Wheelbarrows',
+      'Safety Vests',
+      'Uniforms'
+    ];
+
+    const filteredResources = resources.filter(r => {
+      const resourceName = r.name || r.name_fr || r.name_en || r.name_ar;
+      return approvedResourceNames.includes(resourceName);
+    });
+
+    if (!filteredResources || filteredResources.length === 0) {
       container.innerHTML = `<p class="text-neutral-gray-500 text-sm text-center py-4">${t('common.noResources') || 'No available resources'}</p>`;
       return;
     }
 
     container.innerHTML = `
       <div class="space-y-2">
-        ${resources.map(r => `
+        ${filteredResources.map(r => `
           <div class="flex items-center justify-between p-2 border rounded bg-white">
             <div class="flex-1 min-w-0">
               <p class="text-sm font-medium text-dark-gray truncate">${this.getLocalizedName(r)}</p>
               <p class="text-xs text-neutral-gray-500">${r.department || ''}</p>
             </div>
               <div class="flex items-center gap-3 ml-3">
-              <span class="text-sm font-medium ${ (r.quantity_on_hand || 0) > 0 ? 'text-green-600' : 'text-red-600'}">${r.quantity_on_hand || 0}</span>
+              <span class="text-sm font-medium ${ (r.quantity_available || 0) > 0 ? 'text-green-600' : 'text-red-600'}">${r.quantity_available || 0}</span>
               <button data-resource-id="${r.resource_id}" class="btn-secondary btn-set-level flex items-center justify-center text-center text-xs h-8 px-2">${i18next.t('mayor.setLevel') || 'Set Level'}</button>
             </div>
           </div>
@@ -434,9 +486,10 @@ export class MayorDashboard {
 
   getLocalizedName(item) {
     if (!item) return '';
-    // First try to use our translation mapping
-    const translatedName = i18next.t(`common.resources.${item.name}`, item.name);
-    if (translatedName !== item.name) {
+    // First try to use our resourceNames translation mapping
+    const resourceName = item.name || item.name_fr || item.name_en || item.name_ar;
+    const translatedName = i18next.t(`resourceNames.${resourceName}`, resourceName);
+    if (translatedName !== resourceName) {
       return translatedName;
     }
     // Fallback to the original logic
@@ -647,11 +700,7 @@ export class MayorDashboard {
         const municipalityFieldContainer = document.getElementById('municipality-field-container');
         const container = document.getElementById('create-work-municipality-container');
         
-        console.log('Debug - User role:', me?.role, 'Municipality ID:', me?.work_municipality_id);
-        console.log('Debug - Container found:', !!municipalityFieldContainer);
-        
         if (me && me.role && me.role.toUpperCase() === 'MAYOR' && me.work_municipality_id) {
-          console.log('Debug - Hiding municipality field for mayor');
           // Hide entire municipality field for mayors
           if (municipalityFieldContainer) {
             municipalityFieldContainer.style.display = 'none';
@@ -662,7 +711,6 @@ export class MayorDashboard {
           // Set hidden value to mayor's municipality
           if (hidden) hidden.value = String(me.work_municipality_id);
         } else {
-          console.log('Debug - Showing municipality field for non-mayor');
           // Show municipality field for non-mayors
           if (municipalityFieldContainer) {
             municipalityFieldContainer.style.display = 'block';
@@ -852,10 +900,8 @@ export class MayorDashboard {
     try {
       const defaultParams = { per_page: 100, page: 1 };
       const merged = Object.assign({}, defaultParams, params);
-      console.log('MayorDashboard: loading recent reports with', merged);
       const response = await apiService.mayor.getRecentReports(merged);
       this.recentReports = response.reports || [];
-      console.log('MayorDashboard: received', (response.reports || []).length, 'reports');
       this.renderRecentReports();
       // Re-attach handlers in case DOM was updated elsewhere
       this.attachRecentFiltersHandlers();
@@ -873,7 +919,6 @@ export class MayorDashboard {
   }
 
   attachRecentFiltersHandlers() {
-    console.log('MayorDashboard: attachRecentFiltersHandlers invoked');
     const tryAttach = () => {
       try {
         const quickRangeContainer = document.getElementById('recent-quick-range');
@@ -884,22 +929,18 @@ export class MayorDashboard {
             const btn = e.target.closest('button');
             if (!btn) return;
             const id = btn.id;
-            console.log('MayorDashboard: quick-range clicked', id);
             if (id === 'recent-last-7') return this.applyRecentRange(7);
             if (id === 'recent-last-30') return this.applyRecentRange(30);
             if (id === 'recent-last-90') return this.applyRecentRange(90);
           });
           quickRangeContainer.__mayorAttached = true;
-          console.log('MayorDashboard: attached quick-range handler');
         }
 
         if (recentDept && !recentDept.__mayorDeptAttached) {
           recentDept.addEventListener('change', (e) => {
-            console.debug('MayorDashboard: department select changed', recentDept.value);
             return this.applyRecentRange(7);
           });
           recentDept.__mayorDeptAttached = true;
-          console.log('MayorDashboard: attached department select handler');
         }
 
         // Return true if either element was found/attached
@@ -927,14 +968,12 @@ export class MayorDashboard {
               if (!btn) return;
               const id = btn.id;
               if (id === 'recent-last-7' || id === 'recent-last-30' || id === 'recent-last-90') {
-                      console.log('MayorDashboard: fallback quick-range clicked', id);
                 if (id === 'recent-last-7') return this.applyRecentRange(7);
                 if (id === 'recent-last-30') return this.applyRecentRange(30);
                 if (id === 'recent-last-90') return this.applyRecentRange(90);
               }
             });
             document.__mayorQuickRangeAttached = true;
-            console.log('MayorDashboard: attached fallback quick-range handler');
           }
         }
       }
@@ -950,7 +989,6 @@ export class MayorDashboard {
       const params = { start_date: toISODate(prior), end_date: toISODate(now), per_page: 100 };
       const deptVal = recentDept?.value;
       if (deptVal) params.department_key = deptVal;
-      console.log('MayorDashboard: applyRecentRange', days, params);
       this._recentTriggeredByQuickRange = true;
       await this.loadRecentReports(params);
     } catch (err) {
@@ -986,18 +1024,7 @@ export class MayorDashboard {
       const muni = this.getLocalizedMunicipalityName(report.municipality_name);
       const date = formatDate(report.created_at);
       const colorClass = this.getSeverityColorClass(report.severity);
-      const caseId = report.case_id || report.id;
-      // Debug: log allocation-related flags for problematic reports
-      if (caseId === 'TUN-2026-01031203-BD045B') {
-        console.log('MayorDashboard: report debug', {
-          caseId,
-          resources_allocated: report.resources_allocated,
-          allocated: report.allocated,
-          resources_array_length: report.resources ? report.resources.length : undefined,
-          allocations_length: report.allocations ? report.allocations.length : undefined,
-          report
-        });
-      }
+      const caseId = (report.case_id || report.id || '').replace(/:\d+$/, '');
       const boostedExists = Boolean(
         report.is_boosted ||
         (Array.isArray(report.status_history) && report.status_history.some(s => s.action === 'priority_boosted')) ||
@@ -1048,7 +1075,7 @@ export class MayorDashboard {
     container.innerHTML = '<div class="space-y-3">' + items + '</div>';
 
     container.querySelectorAll('[data-report-card]').forEach(card => {
-      const caseId = card.getAttribute('data-case-id');
+      const caseId = (card.getAttribute('data-case-id') || '').replace(/:\d+$/, '');
       card.addEventListener('click', () => {
         if (caseId) {
           // Redirect to the department-head incident details page for full incident view
@@ -1061,7 +1088,7 @@ export class MayorDashboard {
     container.querySelectorAll('.allocate-resources-btn').forEach(btn => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const caseId = btn.getAttribute('data-case-id');
+        const caseId = (btn.getAttribute('data-case-id') || '').replace(/:\d+$/, '');
         if (!caseId) return;
         try {
           showLoading();
@@ -1124,7 +1151,7 @@ export class MayorDashboard {
     container.querySelectorAll('.boost-priority-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const id = btn.getAttribute('data-case-id');
+        const id = (btn.getAttribute('data-case-id') || '').replace(/:\d+$/, '');
         if (!id) return;
         try {
           btn.disabled = true;
@@ -1363,8 +1390,8 @@ export class MayorDashboard {
 
   async loadPendingApprovals() {
     try {
-      const response = await apiService.mayor.getPendingApprovals();
-      const approvals = response.approvals || [];
+      // Resource requests removed — no pending approvals
+      const approvals = [];
       // Enrich approvals: if title missing, try fetching the report by case id
       const enriched = await Promise.all(approvals.map(async (a) => {
         try {
@@ -1553,32 +1580,11 @@ export class MayorDashboard {
 
     // Attach delegated handlers for the rendered buttons
     if (!container.__approvalsHandlersAttached) {
-      container.addEventListener('click', async (e) => {
+      container.addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-approval-action');
         if (!btn) return;
         e.stopPropagation();
-        const action = btn.getAttribute('data-action');
-        const reqId = btn.getAttribute('data-request-id');
-        if (!reqId || !action) return;
-        try {
-          showLoading();
-          if (action === 'approve' || action === 'accept') {
-            await apiService.mayor.approveRequest(reqId, { notes: 'Approved by mayor UI' });
-            showToast(t('mayor.requestApproved') || 'Request approved', 'success');
-          } else {
-            await apiService.mayor.denyRequest(reqId, { notes: 'Denied by mayor UI' });
-            showToast(t('mayor.requestDenied') || 'Request denied', 'success');
-          }
-          // Notify other tabs/components that requests changed
-          try { localStorage.setItem('requests_updated', String(Date.now())); } catch (e) {}
-          // Refresh local panels
-          await this.loadPendingApprovals();
-          await this.loadQuickResources();
-        } catch (err) {
-          console.error('Approval action failed', err);
-          const msg = err?.response?.data?.message || t('common.error') || 'Failed';
-          showToast(msg, 'error');
-        } finally { hideLoading(); }
+        showToast(t('mayor.requestsDisabled') || 'Resource requests are disabled', 'warning');
       });
       container.__approvalsHandlersAttached = true;
     }

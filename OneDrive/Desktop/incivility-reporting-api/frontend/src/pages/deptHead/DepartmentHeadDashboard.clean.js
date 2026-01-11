@@ -66,7 +66,24 @@ export class DepartmentHeadDashboard {
           <div class="flex items-center justify-between mb-6">
             <h1 class="text-2xl font-bold">${safeTranslate('deptHead.dashboard','Tableau de bord - Chef de département')}</h1>
             <div class="flex items-center gap-3">
-              <button id="dept-head-add-worker" data-action="add-worker" class="btn-primary h-10 text-sm inline-flex items-center justify-center">${headerAdd}</button>
+              <div class="relative inline-block">
+                <button id="dept-head-lang-switcher-btn" class="h-10 px-6 py-3 text-secondary-600 hover:text-secondary-700 font-medium transition-colors border border-secondary-300 rounded-lg hover:bg-secondary-50 flex items-center space-x-2 rtl:space-x-reverse">
+                  <span>${i18next.language === 'en' ? 'English' : i18next.language === 'fr' ? 'Français' : 'العربية'}</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                  </svg>
+                </button>
+                
+                <div id="dept-head-lang-menu" class="hidden absolute right-0 rtl:right-auto rtl:left-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-[1000] border border-secondary-300">
+                  <button class="lang-option w-full text-left px-4 py-2 text-secondary-600 hover:text-secondary-700 hover:bg-secondary-50 transition font-medium ${i18next.language === 'en' ? 'bg-primary-50 text-primary-600 border-l-4 border-primary-600' : ''}" data-lang="en">English</button>
+                  <button class="lang-option w-full text-left px-4 py-2 text-secondary-600 hover:text-secondary-700 hover:bg-secondary-50 transition font-medium ${i18next.language === 'fr' ? 'bg-primary-50 text-primary-600 border-l-4 border-primary-600' : ''}" data-lang="fr">Français</button>
+                  <button class="lang-option w-full text-left px-4 py-2 text-secondary-600 hover:text-secondary-700 hover:bg-secondary-50 transition font-medium ${i18next.language === 'ar' ? 'bg-primary-50 text-primary-600 border-l-4 border-primary-600' : ''}" data-lang="ar">العربية</button>
+                </div>
+              </div>
+              <button id="dept-head-add-worker" data-action="add-worker" class="btn-primary h-10 text-sm inline-flex items-center justify-center w-full sm:w-auto px-4 gap-2">
+                <span class="hidden sm:inline">➕</span>
+                <span>${headerAdd}</span>
+              </button>
               <button id="dept-head-dashboard-logout" class="btn-outline h-10 text-sm inline-flex items-center justify-center self-center">${headerLogout}</button>
             </div>
           </div>
@@ -81,7 +98,8 @@ export class DepartmentHeadDashboard {
                 <div class="flex justify-between items-center mb-4">
                   <h2 class="text-xl font-semibold text-dark-gray">${incidentsLabel}</h2>
                 </div>
-                <div id="incidentsContainer"></div>
+                <!-- Scrollable incidents list -->
+                <div id="incidentsContainer" class="max-h-[60vh] overflow-y-auto pr-2"></div>
               </div>
             </div>
 
@@ -236,7 +254,7 @@ export class DepartmentHeadDashboard {
             <div class="flex items-center gap-2 mb-2">${boosted}</div>
             <div class="flex gap-3 text-xs text-neutral-gray-500">
               <span>${typeof incident.location === 'object' ? (incident.location.address || incident.location.name || '') : (incident.location || '')}</span>
-              <span>${formatDate(incident.created_at)} · ${getDaysHours(incident.created_at)}</span>
+              <span><span dir="auto">${formatDate(incident.created_at)}</span> · <span dir="auto">${getDaysHours(incident.created_at)}</span></span>
               ${incident.assigned_to ? `<span>${(this.isActiveStatus(incident.status) ? incident.assigned_to_name || incident.assigned_to : (safeTranslate('deptHead.na','N/A')))}</span>` : ''}
             </div>
           </div>
@@ -483,6 +501,15 @@ export class DepartmentHeadDashboard {
 
     // Initialize stats controls and load data
     this.initStatsControls();
+
+    // Listen for internal in-tab update events to refresh immediately
+    window.addEventListener('incidents_updated_internal', () => {
+      console.log('DeptHead detected internal incidents update (global listener), reloading incidents/workers/stats');
+      try { this.loadIncidents(); } catch (err) { console.warn('Failed to reload incidents on internal update', err); }
+      try { this.loadWorkers(); } catch (err) { console.warn('Failed to reload workers on internal update', err); }
+      try { this.loadStats && this.loadStats(); } catch (err) { console.warn('Failed to reload stats on internal update', err); }
+    });
+
     await Promise.all([
       this.loadStats(),
       this.loadIncidents(),
@@ -530,6 +557,38 @@ export class DepartmentHeadDashboard {
       });
     }
 
+    // Language selector
+    const langBtn = document.getElementById('dept-head-lang-switcher-btn');
+    const langMenu = document.getElementById('dept-head-lang-menu');
+    if (langBtn && langMenu) {
+      // Toggle menu on button click
+      langBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        langMenu.classList.toggle('hidden');
+      });
+      
+      // Handle language selection
+      langMenu.addEventListener('click', async (e) => {
+        const option = e.target.closest('.lang-option');
+        if (option) {
+          const lang = option.getAttribute('data-lang');
+          await i18next.changeLanguage(lang);
+          // Re-render the dashboard to update all labels
+          const app = document.getElementById('app');
+          app.innerHTML = await this.render();
+          // Re-attach all handlers
+          await this.init();
+        }
+      });
+      
+      // Close menu when clicking outside
+      document.addEventListener('click', (e) => {
+        if (!langBtn.contains(e.target) && !langMenu.contains(e.target)) {
+          langMenu.classList.add('hidden');
+        }
+      });
+    }
+
     // Add worker button and handlers
     const addWorkerBtn = document.getElementById('dept-head-add-worker');
     let addWorkerModal = document.getElementById('addWorkerModal');
@@ -548,8 +607,12 @@ export class DepartmentHeadDashboard {
             <h3 class="text-lg font-semibold mb-4">${safe('deptHead.addWorker','Add Worker')}</h3>
             <form id="add-worker-form" class="space-y-4">
               <div>
-                <label class="block text-sm font-medium text-neutral-700 mb-2">${safe('deptHead.workerEmail','Email')}</label>
-                <input type="email" id="add-worker-email" class="input-field" required />
+                <label for="add-worker-email" class="block text-sm font-medium text-neutral-700 mb-2">${safe('deptHead.workerEmail','Email')}</label>
+                <input type="email" id="add-worker-email" placeholder="${safe('deptHead.workerEmailPlaceholder','name@example.com')}" class="input-field" required />
+              </div>
+              <div>
+                <label for="add-worker-fullname" class="block text-sm font-medium text-neutral-700 mb-2">${safe('deptHead.workerFullName','Full name')}</label>
+                <input type="text" id="add-worker-fullname" placeholder="${safe('deptHead.workerFullNamePlaceholder','John Doe')}" class="input-field" required />
               </div>
               <div class="flex gap-3">
                 <button type="button" id="add-worker-cancel" class="btn-secondary">${safe('common.cancel','Cancel')}</button>
@@ -1563,11 +1626,8 @@ export class DepartmentHeadDashboard {
       return;
     }
 
-    // resources here is an array of aggregated allocations when built from incidents
-    // Pre-compute unit labels to ensure proper context
+    // Simplified rendering: requests and request buttons removed because request flows were disabled server-side.
     const self = this;
-    const allRequests = this.resourceRequests || [];
-    
     container.innerHTML = `
       <div class="space-y-3">
         ${resources.map(res => {
@@ -1576,74 +1636,20 @@ export class DepartmentHeadDashboard {
           const translatedResource = (i18next && i18next.t) ? i18next.t('resourceNames.' + resourceSlug) : null;
           const resourceName = (translatedResource && !translatedResource.startsWith('resourceNames.')) ? translatedResource : resourceNameRaw;
           const totalLabel = safe('deptHead.totalAllocated','Total allocated');
+
           return `
           <div class="border p-3 rounded">
             <div class="flex items-center justify-between mb-2">
               <div class="font-medium text-sm text-dark-gray">${resourceName}</div>
-              <div class="text-sm font-medium text-neutral-gray-600">${totalLabel}: ${res.total_allocated}</div>
+              <div class="text-sm font-medium text-neutral-gray-600">${totalLabel}: ${res.total_allocated || 0}</div>
             </div>
             <div class="space-y-2">
-                  ${(res.allocations || []).map(a => {
-                    // Localize unit and status
-                    const unitLabel = self.formatUnit(a.quantity, a.unit);
-                    const statusLabel = safe('reports.status.'+((a.incident_status||'').toString()), a.incident_status || '');
-                const normalizedStatus = (a.incident_status || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
-                const isActionable = ['assigned', 'inprogress', 'validated'].includes(normalizedStatus);
-                const isResolved = normalizedStatus === 'resolved' || normalizedStatus === 'archived';
-                // detect consumed allocations via explicit flag or allocation status text
+              ${ (res.allocations || []).map(a => {
+                const unitLabel = self.formatUnit(a.quantity, a.unit);
+                const statusLabel = safe('reports.status.'+((a.incident_status||'').toString()), a.incident_status || '');
+                const isResolved = ((a.incident_status||'').toString().toLowerCase().replace(/[^a-z0-9]/g,'')) === 'resolved' || ((a.incident_status||'').toString().toLowerCase().replace(/[^a-z0-9]/g,'')) === 'archived';
                 const allocStatus = (a.status || a.allocation_status || '').toString().toLowerCase();
                 const isConsumed = !!a.consumed || /consum|consomm|مستهلك/.test(allocStatus);
-                
-                // Filter resource requests for this resource and incident
-                const incidentRequests = allRequests.filter(req => {
-                  const matchesResource = req.resource_id ? (req.resource_id === res.resource_id) : (req.resource === (res.resource_name || res.name));
-                  // Match by case id included in description, or description equal
-                  const desc = (req.description || '');
-                  const matchesIncident = desc.includes(a.case_id) || desc.includes(a.case_id.replace(/-/g,''));
-                  return matchesResource && matchesIncident;
-                });
-                if (incidentRequests.length > 0) {
-                  console.log('Found requests for', res.resource_id, a.case_id, incidentRequests);
-                }
-                
-                // Build requests HTML
-                const requestsHtml = incidentRequests.length > 0 ? `
-                  <div class="mt-2 pl-4 space-y-1">
-                    ${incidentRequests.map(req => {
-                      const statusColors = {
-                        pending: 'bg-yellow-100 text-yellow-800',
-                        approved: 'bg-green-100 text-green-800',
-                        rejected: 'bg-red-100 text-red-800',
-                        denied: 'bg-red-100 text-red-800'
-                      };
-                      const statusColor = statusColors[req.status] || 'bg-gray-100 text-gray-800';
-                      // Try exact status key, fallback to common synonyms
-                      let statusText = i18next.t('deptHead.requestStatus.'+req.status);
-                      if (!statusText || statusText === ('deptHead.requestStatus.'+req.status)) {
-                        // map common server values to translation keys
-                        const map = { denied: 'rejected' };
-                        const key = map[req.status] || req.status;
-                        statusText = i18next.t('deptHead.requestStatus.'+key) || req.status;
-                      }
-                      const reqQty = req.quantity || req.requested_quantity || 0;
-                      const reqUnitLabel = self.formatUnit(reqQty, a.unit);
-                      const ts = self.formatRequestDate(req.created_at);
-                      return `
-                        <div class="text-xs text-neutral-gray-600 flex items-center gap-2">
-                          <span>${i18next.t('deptHead.requested') || 'Demandé'}: ${reqQty} ${reqUnitLabel}</span>
-                          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColor}">${statusText}</span>
-                          <span class="text-neutral-gray-500">— ${ts}</span>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                ` : '';
-                
-                // Try to localize the resource name via translations.resourceNames.<slug>
-                const resourceNameRaw = res.resource_name || res.name || safe('deptHead.unknownResource','Ressource inconnue');
-                const slug = (resourceNameRaw || '').toString().toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g,'_').replace(/^_|_$/g,'');
-                const localizedResourceName = (i18next && i18next.t) ? i18next.t('resourceNames.'+slug) : null;
-                const displayResourceName = (localizedResourceName && !localizedResourceName.startsWith('resourceNames.')) ? localizedResourceName : resourceNameRaw;
 
                 return `
                 <div class="flex items-start justify-between text-sm bg-gray-50 p-2 rounded">
@@ -1651,40 +1657,17 @@ export class DepartmentHeadDashboard {
                     <div class="font-medium">${a.case_id}${a.incident_title ? ' — ' + a.incident_title : ''}</div>
                     <div class="text-xs text-neutral-gray-600">${safe('mayor.quantityLabel','Quantité')}: ${a.quantity} ${unitLabel}${a.raw_quantity !== a.quantity ? ' ('+safe('deptHead.original','original')+' '+a.raw_quantity+')' : ''}</div>
                     <div class="text-xs text-neutral-gray-500">${safe('reports.statusLabel','Statut')}: ${statusLabel}</div>
-                    ${requestsHtml}
                   </div>
                   <div class="ml-3 flex flex-col items-end gap-2">
-                    ${isActionable && !isConsumed && !isResolved ?
-                      `<button type="button" class="btn-outline btn-request-resource-case" data-resource-id="${res.resource_id}" data-case-id="${a.case_id}" data-resource-name="${displayResourceName}">${safe('deptHead.requestMore','Request +')}</button>` :
-                      (isResolved || isConsumed ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-neutral-gray-600">${safe('deptHead.resourceConsumed','Consumed')}</span>` : '')
-                    }
+                    ${isResolved || isConsumed ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-neutral-gray-600">${safe('deptHead.resourceConsumed','Consumed')}</span>` : ''}
                   </div>
                 </div>
-              `;}).join('')}
+              `; }).join('') }
             </div>
           </div>
-        `;}).join('')}
+        `; }).join('') }
       </div>
     `;
-
-    // Attach delegated event handlers for request buttons to prevent duplicates
-    if (!container.__resourceHandlersAttached) {
-      container.addEventListener('click', async (e) => {
-        const btn = e.target.closest('.btn-request-resource-case');
-        if (!btn) return;
-        e.stopPropagation();
-        // Prevent multiple rapid clicks
-        if (this.__openingResourceModal) return;
-        this.__openingResourceModal = true;
-        setTimeout(() => this.__openingResourceModal = false, 500);
-        const resourceId = btn.getAttribute('data-resource-id');
-        const caseId = btn.getAttribute('data-case-id');
-        this.requestingResourceId = resourceId;
-        this.requestingCase = caseId;
-        this.openSimpleResourceRequestModal();
-      });
-      container.__resourceHandlersAttached = true;
-    }
   }
 
   async openSimpleResourceRequestModal() {
@@ -1744,10 +1727,14 @@ export class DepartmentHeadDashboard {
         const selectLabel = modal.querySelector('label[class*="text-sm"]');
         const cancelBtn = modal.querySelector('#assign-cancel');
         const assignBtn = modal.querySelector('button[type="submit"]');
-        
-        if (modalTitle) modalTitle.textContent = safe('deptHead.assignModalTitle', 'Assign Workers');
-        if (selectLabel) selectLabel.textContent = safe('deptHead.selectWorkers', 'Select worker(s)');
-        if (cancelBtn) cancelBtn.textContent = safe('common.cancel', 'Cancel');
+
+        // Listen for in-tab updates to refresh UI immediately
+        window.addEventListener('incidents_updated_internal', () => {
+          console.log('DeptHead detected internal incidents update, reloading incidents/workers/stats');
+          try { this.loadIncidents(); } catch (err) { console.warn('Failed to reload incidents on internal update', err); }
+          try { this.loadWorkers(); } catch (err) { console.warn('Failed to reload workers on internal update', err); }
+          try { this.loadStats && this.loadStats(); } catch (err) { console.warn('Failed to reload stats on internal update', err); }
+        });
         if (assignBtn) assignBtn.textContent = safe('deptHead.assign', 'Assign');
         
         // Populate worker select now that modal is attached
@@ -1962,6 +1949,7 @@ export class DepartmentHeadDashboard {
 
       await this.loadIncidents();
       try { localStorage.setItem('incidents_updated', String(Date.now())); } catch (e) {}
+      try { window.dispatchEvent(new Event('incidents_updated_internal')); } catch (e) {}
     } catch (error) {
       console.error('Failed to assign incident:', error);
       showToast(i18next.t('deptHead.errors.assignFailed'), 'error');

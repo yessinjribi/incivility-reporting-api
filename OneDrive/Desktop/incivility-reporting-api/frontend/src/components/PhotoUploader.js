@@ -26,9 +26,11 @@ export class PhotoUploader {
           <div class="text-5xl mb-4">📷</div>
           <p class="text-neutral-gray-700 mb-2">${i18next.t('reports.create.dragDropPhotos')}</p>
           <p class="text-sm text-neutral-gray-500 mb-4">${i18next.t('reports.create.or')}</p>
-          <button type="button" class="btn-primary" id="selectPhotosBtn">
-            ${i18next.t('reports.create.selectPhotos')}
-          </button>
+          <div class="flex justify-center">
+            <button type="button" class="btn-primary" id="selectPhotosBtn">
+              ${i18next.t('reports.create.selectPhotos')}
+            </button>
+          </div>
           <input type="file" id="photoInput" accept="image/jpeg,image/jpg,image/png,image/webp" multiple class="hidden">
           <p class="text-xs text-neutral-gray-500 mt-4">
             ${i18next.t('reports.create.photoLimits', { max: this.maxPhotos })}

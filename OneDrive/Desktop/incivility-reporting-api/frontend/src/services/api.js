@@ -119,12 +119,11 @@ export const apiService = {
     getCategories: () => api.get('/reports/public/categories'),
     getPublicMunicipalities: () => api.get('/reports/public/municipalities'),
     confirm: (caseId, data) => api.post(`/reports/${caseId}/confirm`, data),
-    resolve: (caseId, data) => api.post(`/reports/${caseId}/resolve`, data),
     getHeatmap: (params) => api.get('/reports/heatmap', { params }),
     	getPublicStatuses: () => api.get('/reports/public/statuses'),
     getStatistics: (params) => api.get('/reports/statistics', { params }),
     getMyValidations: () => api.get('/reports/citizen/my-validations'),
-    getMyComments: () => api.get('/reports/citizen/my-resolution-comments'),
+    getMyComments: () => api.get('/reports/citizen/my-comments'),
     getPublicMunicipalities: () => api.get('/reports/public/municipalities')
   },
 
@@ -164,12 +163,21 @@ export const apiService = {
     getBudget: async () => {
       const resp = await api.get('/mayors/budget');
       const data = resp.data || resp;
-      // Return clean structure directly from backend
+      const budgets = data.budgets || [];
+      // compute a legacy `budget` summary object for backwards compatibility with the dashboard
+      const total_spent = budgets.reduce((s, b) => s + (b.spent || 0), 0);
+      const total_remaining = (data.total_budget || 0) - (data.total_allocated || 0);
       return {
         total_budget: data.total_budget || 0,
         total_allocated: data.total_allocated || 0,
         total_budget_last_updated: data.total_budget_last_updated,
-        budgets: data.budgets || []
+        budgets: budgets,
+        // legacy shaped summary expected by older UI components
+        budget: {
+          total: data.total_budget || 0,
+          used: total_spent,
+          remaining: total_remaining
+        }
       };
     },
     incrementOverallBudget: (amount) => api.post('/mayors/budget/overall', { amount }),
@@ -193,9 +201,8 @@ export const apiService = {
     incrementDepartmentBudget: (deptKey, amount) => api.post(`/mayors/budget/departments/${deptKey}/increment`, { amount }),
     getDepartmentBudgetAlerts: (deptKey) => api.get(`/mayors/budget/departments/${deptKey}/alerts`),
     getPendingApprovals: async () => {
-      const resp = await api.get('/mayors/requests', { params: { status: 'pending' } });
-      const data = resp.data || resp;
-      return { approvals: data.requests || [], summary: data.summary || {} };
+      // Resource request approvals removed from API
+      return { approvals: [], summary: {} };
     },
     getDashboard: (params) => api.get('/mayors/dashboard', { params }),
     getAnalytics: (params) => api.get('/mayors/analytics/details', { params }),
@@ -204,9 +211,9 @@ export const apiService = {
     getResources: (params) => api.get('/mayors/resources', { params }),
     updateResource: (resourceId, data) => api.put(`/mayors/resources/${resourceId}`, data),
     allocateResources: (data) => api.post('/mayors/resources/allocate', data),
-    getRequests: (params) => api.get('/mayors/requests', { params }),
-    approveRequest: (requestId, data) => api.post(`/mayors/requests/${requestId}/approve`, data),
-    denyRequest: (requestId, data) => api.post(`/mayors/requests/${requestId}/deny`, data)
+    getRequests: (params) => Promise.reject(new Error('Resource requests disabled')),
+    approveRequest: (requestId, data) => Promise.reject(new Error('Resource requests disabled')),
+    denyRequest: (requestId, data) => Promise.reject(new Error('Resource requests disabled'))
   },
 
   // Department Head endpoints
@@ -251,14 +258,13 @@ export const apiService = {
     },
     getAnalytics: (params) => api.get('/dept-heads/analytics/department', { params }),
     getResourceRequests: async (params = {}) => {
-      const resp = await api.get('/dept-heads/resource-requests', { params });
-      const data = resp.data || resp;
-      return { requests: data.requests || [], count: data.count || 0 };
+      // Resource requests removed — return empty set
+      return { requests: [], count: 0 };
     }
   },
   // Create resource requests
   deptHeadCreate: {
-    createResourceRequest: (data) => api.post('/dept-heads/resource-requests', data)
+    createResourceRequest: (data) => Promise.reject(new Error('Resource requests disabled'))
   },
 
   // Worker endpoints

@@ -1,4 +1,5 @@
 from datetime import datetime
+from utils.time import to_isoutc
 from database import db
 
 
@@ -33,6 +34,6 @@ class ResourceAllocation(db.Model):
             "resource_id": self.resource_id,
             "municipality_id": self.municipality_id,
             "quantity_allocated": self.quantity_allocated,
-            "allocation_date": self.allocation_date.isoformat(),
+            "allocation_date": to_isoutc(self.allocation_date),
             "is_active": self.is_active
         }

@@ -7,6 +7,8 @@ import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { formatDate, getRelativeTime, getDaysHours } from '../../utils/dateFormatter';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { categorizeAndDedupPhotos } from '../../utils/photoUtils';
 
 const t = i18next.t.bind(i18next);
 
@@ -31,6 +33,7 @@ export class DeptHeadIncidentDetails {
     this.report = null;
     this.map = null;
     this.categoriesMap = {};
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   // Normalize text into a slug suitable for translation namespace lookups
@@ -172,57 +175,47 @@ export class DeptHeadIncidentDetails {
     return `
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-6xl mx-auto px-4">
-          <!-- Header -->
-          <div class="mb-6">
-            <button onclick="window.router.navigateTo(authService.getUserRole() === 'mayor' ? '/mayor/dashboard' : '/dept-head/dashboard')" class="text-primary-blue hover:text-blue-700 mb-4">
-              ${t('reports.details.backToDashboard') || 'Retour au tableau de bord'} ↩
+          <!-- Top row: back button (left) + language switcher (right) -->
+          <div class="mb-6 flex items-center justify-between">
+            <button onclick="window.router.navigateTo(authService.getUserRole() === 'mayor' ? '/mayor/dashboard' : '/dept-head/dashboard')" class="text-primary-blue hover:text-blue-700">
+              ← ${t('reports.details.backToDashboard') || 'Retour au tableau de bord'}
             </button>
-            <div class="flex justify-between items-start">
-              <div>
-                <h1 class="text-3xl font-bold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h1>
-                <p class="text-neutral-gray-600 mt-2">
-                  ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
-                </p>
-              </div>
-            </div>
+            <div id="dept-head-incident-details-lang-switcher-container" class="inline-block"></div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-2 space-y-6">
-              <div class="card">
-                <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.description')}</h2>
-                <div class="text-neutral-gray-700 whitespace-pre-wrap max-h-60 overflow-auto break-words py-1">${this.report.description || ''}</div>
-              </div>
-
-              ${this.report.photos && this.report.photos.length > 0 ? `
-                <div class="card">
-                  <h2 class="text-xl font-semibold text-dark-gray mb-4">
-                    ${t('reports.details.photos')} (${this.report.photos.length})
-                  </h2>
-                  <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    ${this.report.photos.map((photo, index) => {
-                      const photoSrc = (this.photoSrcs && this.photoSrcs[index]) || (typeof photo === 'string' ? (photo.startsWith('http') ? photo : `${config.apiBaseUrl.replace(/\/api\/v1$/, '')}${photo}`) : (photo.url || ''));
-                      return `
-                      <div class="cursor-pointer" onclick="window.openPhotoLightbox(${index})">
-                        <div class="rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
-                          <img src="${photoSrc}" alt="Photo ${index + 1}" class="w-full h-40 md:h-48 object-cover" />
-                        </div>
-                        <p class="text-center text-sm text-neutral-gray-600 mt-2">Photo ${index + 1}</p>
-                      </div>
-                    `}).join('')}
-                  </div>
+            <!-- Main Content (narrowed with inner padding) -->
+            <div class="lg:col-span-2">
+              <div class="max-w-3xl mx-auto space-y-6 px-4">
+                <!-- Title section -->
+                <div class="mb-6">
+                  <h1 class="text-3xl font-bold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h1>
+                  <p class="text-neutral-gray-600 mt-2">
+                    ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
+                  </p>
                 </div>
-              ` : ''}
 
-              <div class="card">
-                <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.location')}</h2>
-                <div id="reportMap" class="w-full h-80 rounded-lg"></div>
-                <p class="text-sm text-neutral-gray-600 mt-2">📍 ${this.report.location?.latitude ? this.report.location.latitude.toFixed(6) : ''}, ${this.report.location?.longitude ? this.report.location.longitude.toFixed(6) : ''}</p>
+                <!-- Description -->
+                <div class="card">
+                  <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.description')}</h2>
+                  <div class="text-neutral-gray-700 whitespace-pre-wrap max-h-60 overflow-auto break-words py-1">${this.report.description || ''}</div>
+                </div>
+
+                <!-- Photos -->
+                ${this.renderPhotosSection()}
+
+                <!-- Map -->
+                <div class="card">
+                  <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.location')}</h2>
+                  <div id="reportMap" class="w-full h-80 rounded-lg"></div>
+                  <p class="text-sm text-neutral-gray-600 mt-2">📍 ${this.report.location?.latitude ? this.report.location.latitude.toFixed(6) : ''}, ${this.report.location?.longitude ? this.report.location.longitude.toFixed(6) : ''}</p>
+                </div>
+
               </div>
-
             </div>
 
-            <div class="space-y-6">
+            <!-- Sidebar -->
+            <div class="space-y-6 lg:mx-auto lg:max-w-sm">
               <div class="card">
                 <div class="flex items-center justify-between mb-4">
                   <h3 class="font-semibold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h3>
@@ -372,7 +365,7 @@ export class DeptHeadIncidentDetails {
     return sortedEvents.map(event => {
       const abs = formatDate(event.time, 'short');
       const dh = getDaysHours(event.time);
-      const composite = dh ? `${abs} · ${dh}` : abs;
+      const composite = dh ? `<span dir="auto">${abs}</span> · <span dir="auto">${dh}</span>` : `<span dir="auto">${abs}</span>`;
       return `
         <div class="flex gap-3">
           <div class="text-2xl">${event.icon}</div>
@@ -453,6 +446,24 @@ export class DeptHeadIncidentDetails {
       const app = document.getElementById('app');
       app.innerHTML = await this.render();
 
+      // Mount language switcher
+      const langContainer = document.getElementById('dept-head-incident-details-lang-switcher-container');
+      if (langContainer) {
+        langContainer.innerHTML = this.langSwitcher.render();
+        setTimeout(() => {
+          this.langSwitcher.mount();
+        }, 0);
+      }
+
+      // Attach photo click handlers
+      setTimeout(() => {
+        document.querySelectorAll('.dept-head-photo').forEach(img => {
+          img.addEventListener('click', (e) => {
+            this.showImageViewer(e.target.src);
+          });
+        });
+      }, 10);
+
       // Add event listeners
       const assignBtn = document.getElementById('dept-head-assign-workers-incident');
       console.log('Looking for assign button, canAssignWorker():', this.canAssignWorker());
@@ -523,6 +534,21 @@ export class DeptHeadIncidentDetails {
         }
       }
       
+      // Ensure the container is clean
+      if (mapContainer && mapContainer._leaflet_id) {
+        // Container still has a map, force cleanup
+        try {
+          const existingMap = Object.values(L.Util.stamp).find(obj => obj._container === mapContainer);
+          if (existingMap) {
+            existingMap.remove();
+          }
+          // Clear the container
+          mapContainer.innerHTML = '';
+        } catch (e) {
+          console.warn('Error cleaning map container:', e);
+        }
+      }
+      
       this.map = L.map('reportMap').setView([lat, lng], 15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(this.map);
       L.marker([lat, lng]).addTo(this.map);
@@ -587,8 +613,8 @@ export class DeptHeadIncidentDetails {
             </form>
             
             <div class="flex gap-3">
-              <button id="cancel-assign" type="button" class="btn-secondary flex-1">${t('common.cancel') || 'Annuler'}</button>
-              <button id="confirm-assign" type="submit" form="assign-worker-form" class="btn-primary flex-1" disabled>${t('deptHead.assign') || 'Assigner'}</button>
+              <button id="cancel-assign" type="button" class="btn-secondary flex-1 h-10">${t('common.cancel') || 'Annuler'}</button>
+              <button id="confirm-assign" type="submit" form="assign-worker-form" class="btn-primary flex-1 h-10" disabled>${t('deptHead.assign') || 'Assigner'}</button>
             </div>
           </div>
         </div>
@@ -652,6 +678,128 @@ export class DeptHeadIncidentDetails {
   canAssignWorker() {
     // Can assign worker if status is 'validated' and no worker is assigned yet
     return this.report && this.report.status === 'validated' && !this.report.assigned_to;
+  }
+
+  renderPhotosSection() {
+    const t = i18next.t.bind(i18next);
+    if (!this.report) return '';
+
+    // Helper function to build photo grid HTML
+    const buildPhotoGrid = (items, showMetadata = false) => {
+      if (!items || items.length === 0) return '';
+
+      const resolveSrc = (p) => {
+        if (!p) return '';
+        if (typeof p === 'string') return p;
+        const src = p.url || p.path || p.filename || '';
+        if (!src) return '';
+        if (src.startsWith('http')) return src;
+        const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '') || window.location.origin;
+        return `${backendOrigin}${src}`;
+      };
+
+      let html = '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px;">';
+
+      items.forEach(it => {
+        const src = resolveSrc(it);
+        if (!src) return;
+
+        let itemHtml = '<div style="width: 100%; position: relative;">';
+        itemHtml += '<div style="padding-top: 100%; position: relative; overflow: hidden; border-radius: 6px; background: #f5f5f5;">';
+        itemHtml += `<img src="${src}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in;" class="dept-head-photo" />`;
+        itemHtml += '</div>';
+
+        if (showMetadata && it.metadata) {
+          itemHtml += '<div style="margin-top: 4px; padding: 4px; background: #f8f9fa; border-radius: 4px; font-size: 10px; line-height: 1.2;">';
+          itemHtml += `<div style="font-weight: 600; color: #2563eb;">${it.metadata.author}</div>`;
+
+          const date = new Date(it.metadata.created_at);
+          const dateText = isNaN(date.getTime()) ? t('photos.dateUnavailable') : date.toLocaleString(i18next.language || 'fr');
+          itemHtml += `<div style="color: #666; margin-top: 1px;">${dateText}</div>`;
+
+          const commentText = (it.metadata.comment || '').trim();
+          const displayComment = commentText && !commentText.includes('=') && commentText.length < 100 ? commentText : t('photos.noComment');
+          itemHtml += `<div style="margin-top: 2px; color: #333;">${displayComment}</div>`;
+          itemHtml += '</div>';
+        }
+
+        itemHtml += '</div>';
+        html += itemHtml;
+      });
+
+      html += '</div>';
+      return html;
+    };
+    const originalPhotos = (this.report.photos || []).filter(p => !p.type || p.type === 'report').map(photo => ({
+      ...photo,
+      metadata: {
+        author: this.report.reporter?.name || 'Anonymous',
+        comment: this.report.description || '',
+        created_at: this.report.created_at,
+        action_id: 'original'
+      }
+    }));
+    
+    // Validation photos with metadata
+    const validationPhotos = [];
+    (this.report.citizen_confirmations || []).forEach(conf => {
+      const metadata = {
+        author: conf.validator_full_name || 'Anonymous',
+        comment: conf.comment || conf.description || '',
+        created_at: conf.created_at,
+        action_id: conf.action_id
+      };
+      (conf.proof_photos || []).forEach(pp => {
+        validationPhotos.push({
+          ...pp,
+          metadata
+        });
+      });
+    });
+    
+    // Use shared photo categorization to include resolution submissions with metadata
+    const categorized = categorizeAndDedupPhotos ? categorizeAndDedupPhotos(this.report, this.report.citizen_confirmations || []) : null;
+    const resolutionPhotos = categorized ? categorized.resolutionPhotos : [];
+    const originalPhotosFull = categorized ? categorized.originalPhotos : originalPhotos;
+    const validationPhotosFull = categorized ? categorized.validationPhotos : validationPhotos;
+
+    const allPhotos = [...originalPhotosFull, ...validationPhotosFull, ...resolutionPhotos];
+    if (!allPhotos.length) return '';
+
+    return `
+      <div class="card">
+        <h2 class="text-xl font-semibold text-dark-gray mb-4">
+          ${t('reports.details.photos')} (${allPhotos.length})
+        </h2>
+        ${originalPhotos.length > 0 ? `<h4 style="margin: 12px 0 8px 0; font-size: 14px; font-weight: 600;">${t('photos.original') || 'Photos originales'}</h4>` : ''}
+        ${buildPhotoGrid(originalPhotos, true)}
+        ${validationPhotos.length > 0 ? `<h4 style="margin: 12px 0 8px 0; font-size: 14px; font-weight: 600;">${t('photos.validation') || 'Photos de validation'}</h4>` : ''}
+        ${buildPhotoGrid(validationPhotos, true)}
+        ${resolutionPhotos.length > 0 ? `<h4 style="margin: 12px 0 8px 0; font-size: 14px; font-weight: 600;">${t('photos.resolution') || 'Photos de résolution'}</h4>` : ''}
+        ${buildPhotoGrid(resolutionPhotos, true)}
+      </div>
+    `;
+  }
+
+  showImageViewer(src) {
+    const existing = document.getElementById('depthead-image-viewer');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'depthead-image-viewer';
+    overlay.className = 'fixed inset-0 bg-black/80 flex items-center justify-center';
+    overlay.style.zIndex = '23000';
+    overlay.style.cursor = 'zoom-out';
+    
+    const img = document.createElement('img');
+    img.src = src;
+    img.style.maxWidth = '90%';
+    img.style.maxHeight = '90%';
+    img.style.objectFit = 'contain';
+    
+    overlay.appendChild(img);
+    overlay.addEventListener('click', () => overlay.remove());
+    document.body.appendChild(overlay);
   }
 }
 

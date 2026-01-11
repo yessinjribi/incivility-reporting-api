@@ -37,7 +37,9 @@ export const translations = {
           authenticationError: 'Erreur d\'authentification',
           permissionDenied: 'Permission refusée',
           fileTypeNotAllowed: 'Type de fichier non autorisé. Veuillez télécharger des images JPG, PNG ou WebP.',
-          fileSizeExceeded: 'La taille du fichier ({{size}}MB) dépasse la limite de {{limit}}MB.'
+          fileSizeExceeded: 'La taille du fichier ({{size}}MB) dépasse la limite de {{limit}}MB.',
+          imageCompressionFailed: 'Échec de la compression de l\'image',
+          imageLoadFailed: 'Échec du chargement de l\'image'
         },
         resources: {
           'Trash Cans/Bins': 'Poubelles/Bacs',
@@ -170,6 +172,8 @@ export const translations = {
         official_access_notice: 'Espace réservé aux responsables municipaux. Utilisez votre adresse e-mail professionnelle pour vous connecter.',
         first_time: 'Première connexion?',
         first_time_button: 'Première connexion',
+        first_time_instructions: 'Définissez votre mot de passe',
+        back_to_citizen_login: 'Retour à la connexion citoyen',
         verify_code_title: 'Saisir le code de vérification',
         verification_code: 'Code de vérification',
         verify: 'Vérifier',
@@ -242,6 +246,12 @@ export const translations = {
           minutesAgo_plural: '{{count}} minutes',
           hoursAgo: '{{count}} heure',
           hoursAgo_plural: '{{count}} heures',
+          unit_day: 'jour',
+          unit_day_plural: 'jours',
+          unit_hour: 'heure',
+          unit_hour_plural: 'heures',
+          unit_minute: 'minute',
+          unit_minute_plural: 'minutes',
           daysAgo: '{{count}} jour',
           daysAgo_plural: '{{count}} jours',
           unit_day: 'jour',
@@ -299,7 +309,6 @@ export const translations = {
           department: 'Département',
           all: 'Tous'
         },
-        photos: 'Photos',
         photos: 'Photos',
         status: {
           pending: 'En attente',
@@ -366,7 +375,7 @@ export const translations = {
           descriptionPlaceholder: 'Décrivez le problème en détail...',
           descriptionHint: 'Plus de détails aident à résoudre le problème rapidement',
           addPhotos: 'Ajoutez des photos',
-          photosHint: 'Les photos aident à mieux comprendre le problème (optionnel)',
+          photosHint: 'Les photos aident à mieux comprendre le problème',
           dragDropPhotos: 'Glissez-déposez vos photos ici',
           or: 'ou',
           selectPhotos: 'Sélectionner des photos',
@@ -376,6 +385,7 @@ export const translations = {
           privacyAnonymousHint: 'Vous ne pourrez pas suivre ce signalement dans votre tableau de bord. Pour consulter son évolution, recherchez-le dans le tableau public des signalements.',
           privacyLoginLabel: 'Se connecter pour suivre ce signalement',
           privacyLoginHint: 'Connectez-vous ou créez un compte pour retrouver automatiquement ce signalement dans votre tableau de bord citoyen.',
+          modeLockNotice: 'Cette option ne peut plus être modifiée à cette étape.',
           privacyLoginCta: 'Se connecter',
           privacyAccountNotice: 'Ce signalement sera associé à votre compte citoyen.',
           loginRedirecting: 'Redirection vers la page de connexion...',
@@ -505,25 +515,23 @@ export const translations = {
           loadFailed: 'Échec du chargement des signalements',
           photosRequired: 'Veuillez ajouter au moins une photo',
           commentRequired: 'Veuillez saisir un commentaire',
-          submitFailed: 'Échec de l\'envoi, veuillez réessayer'
+          submitFailed: 'Échec de l\'envoi, veuillez réessayer',
+          selfValidation: 'Vous ne pouvez pas valider vos propres signalements'
         },
         validateReport: 'Valider le signalement',
         validateHint: 'Fournissez des preuves (photos) et une description courte pour confirmer cet incident.',
         description: 'Description (optionnelle)',
-        proposeResolution: 'Commenter une résolution',
-        popupPropose: 'Commenter résolution',
-        proposeResolutionHint: 'Fournissez des photos et un commentaire décrivant la résolution proposée.',
         comment: 'Commentaire',
-        submitResolution: 'Soumettre la proposition',
         success: {
-          confirmed: 'Merci — votre confirmation a été enregistrée',
-          resolved: 'Merci — votre proposition de résolution a été soumise'
+          confirmed: 'Merci — votre confirmation a été enregistrée'
         },
       },
       photos: {
         original: 'Photos originales',
-        validation: 'Photos de validation',
-        resolution: 'Photos de résolution'
+        validation: 'Photos de validation par citoyens',
+        resolution: 'Photos de résolution par travailleurs',
+        dateUnavailable: 'Date indisponible',
+        noComment: 'Aucun commentaire'
       },
       
       // Heatmap
@@ -533,6 +541,10 @@ export const translations = {
         reset: 'Réinitialiser',
         filters: 'Filtres',
         filtersTitle: 'Filtrer les signalements',
+        governorate: 'Gouvernorat',
+        allGovernorates: 'Tous les gouvernorats',
+        municipality: 'Municipalité',
+        allMunicipalities: 'Toutes les municipalités',
         status: 'Statut',
         category: 'Catégorie',
         severity: 'Gravité',
@@ -673,6 +685,8 @@ export const translations = {
         spendingHistory: 'Historique des opérations',
         allocationByMayor: 'Allocation par le maire',
         incidentConsumption: 'Consommation d\'incident',
+        incidentResolution: 'Résolution d\'incident',
+        standardCost: 'coût standard',
         reportedSpend: 'Dépense signalée',
         by: 'par',
         more: 'autres',
@@ -691,6 +705,12 @@ export const translations = {
           normal: 'Normal',
           warning: 'Avertissement',
           critical: 'Critique'
+        },
+        departments: {
+          parks_green_spaces: 'Parcs et espaces verts',
+          urban_planning: 'Urbanisme',
+          sanitation_health: 'Assainissement et santé',
+          shared_services: 'Services partagés'
         }
       },
       noDepartmentHead: 'Aucun chef de département',
@@ -735,6 +755,7 @@ export const translations = {
         selectWorker: 'Sélectionner un agent',
         selectWorkers: 'Sélectionner un ou plusieurs agent(s)',
         assignedAt: 'Assigné le',
+        resolutionSinceAssigned: 'Temps de résolution depuis l\'assignation',
         priority: 'Priorité',
         notes: 'Notes',
         notesPlaceholder: 'Ajouter des notes pour l\'agent...',
@@ -743,6 +764,7 @@ export const translations = {
         requestMoreForCase: 'Demander + pour l\'incident',
         requestSubmitted: 'Demande soumise avec succès',
         resource: 'Ressource',
+        resourceConsumed: 'Consommé',
         requestStatus: {
           pending: 'En attente',
           approved: 'Accepté',
@@ -754,7 +776,8 @@ export const translations = {
           missingFields: 'Veuillez fournir l\'email et le nom complet',
           addWorkerFailed: 'Échec de l\'invitation de l\'agent',
           selectWorker: 'Veuillez sélectionner un agent',
-          assignFailed: 'Échec de l\'assignation'
+          assignFailed: 'Échec de l\'assignation',
+          noIncidentSelected: 'Veuillez sélectionner un incident'
         }
         ,
         na: 'N/A'
@@ -789,15 +812,23 @@ export const translations = {
         noTasks: 'Aucune tâche',
         location: 'Localisation',
         updateStatus: 'Mettre à jour le statut',
+        newStatus: 'Nouveau statut',
+        progressNotes: 'Notes de progression',
+        filterByStatus: 'Filtrer par statut',
         addNotes: 'Ajouter des notes...',
         completionPhotos: 'Photos d\'achèvement',
         reportPhotos: 'Photos du signalement',
+        originalPhotos: 'Photos originales',
+        validationPhotos: 'Photos de validation',
+        resolutionPhotos: 'Photos de résolution',
         instructions: 'Instructions',
         updateSuccess: 'Mise à jour réussie',
         errors: {
           loadFailed: 'Échec du chargement des tâches',
           updateFailed: 'Échec de la mise à jour'
-        }      },
+        },
+        noPhotos: 'Aucune photo disponible'
+      },
       units: {
         unit: 'unité',
         unit_plural: 'unités',
@@ -811,10 +842,18 @@ export const translations = {
       ,
       // localized resource names (fallbacks to provided resource_name when missing)
       resourceNames: {
-        gants_de_protection: 'Gants de protection',
-        balais: 'Balais',
-        pelles: 'Pelles',
-        gilets_de_securite: 'Gilets de sécurité'
+        'Trash Cans/Bins': 'Poubelles/Bacs',
+        'Protective Gloves': 'Gants de protection',
+        'Face Masks': 'Masques de protection',
+        'Detergent (Industrial)': 'Détergent (Industriel)',
+        'Disinfectant': 'Désinfectant',
+        'Trash Bags': 'Sacs à ordures',
+        'Garbage Truck - 5 Tons': 'Camion à ordures - 5 tonnes',
+        'Shovels': 'Pelles',
+        'Brooms': 'Balais',
+        'Wheelbarrows': 'Brouettes',
+        'Safety Vests': 'Gilets de sécurité',
+        'Uniforms': 'Uniformes'
       }
     }
   },
@@ -842,6 +881,7 @@ export const translations = {
         hero_subtitle: 'Report civic issues. Track actions. Improve your city.',
         hero_description: 'Reporty allows Tunisian citizens to easily report urban issues (waste, roads, lighting, disturbances…) and enables municipalities to act efficiently.',
            btn_report: 'Report an incident now',
+           btn_signup: 'Create an account',
            noAlerts: 'No alerts',
            refresh: 'Refresh',
            btn_guest: 'Continue as guest',
@@ -939,6 +979,8 @@ export const translations = {
         official_access_notice: 'This area is for municipal officials. Please use your official email to sign in.',
         first_time: 'First time?',
         first_time_button: 'First-time connection',
+        first_time_instructions: 'Set your password',
+        back_to_citizen_login: 'Back to citizen login',
         verify_code_title: 'Enter verification code',
         verification_code: 'Verification code',
         verify: 'Verify',
@@ -1019,7 +1061,9 @@ export const translations = {
           unit_day: 'day',
           unit_day_plural: 'days',
           unit_hour: 'hour',
-          unit_hour_plural: 'hours'
+          unit_hour_plural: 'hours',
+          unit_minute: 'minute',
+          unit_minute_plural: 'minutes'
         },
         errors: {
           generic: 'An error occurred',
@@ -1031,7 +1075,9 @@ export const translations = {
           authenticationError: 'Authentication error',
           permissionDenied: 'Permission denied',
           fileTypeNotAllowed: 'File type not allowed. Please upload JPG, PNG, or WebP images.',
-          fileSizeExceeded: 'File size ({{size}}MB) exceeds {{limit}}MB limit.'
+          fileSizeExceeded: 'File size ({{size}}MB) exceeds {{limit}}MB limit.',
+          imageCompressionFailed: 'Failed to compress image',
+          imageLoadFailed: 'Failed to load image'
         },
         resources: {
           'Trash Cans/Bins': 'Trash Cans/Bins',
@@ -1150,11 +1196,23 @@ export const translations = {
           descriptionPlaceholder: 'Describe the problem in detail...',
           descriptionHint: 'More details help solve the problem faster',
           addPhotos: 'Add Photos',
-          photosHint: 'Photos help better understand the issue (optional)',
+          photosHint: 'Photos help better understand the issue',
           dragDropPhotos: 'Drag and drop your photos here',
           or: 'or',
           selectPhotos: 'Select Photos',
           photoLimits: 'Maximum {{max}} photos (JPG, PNG, WebP - 5 MB max each)',
+          privacyTitle: 'Report Visibility',
+          privacyAnonymousLabel: 'Submit anonymously',
+          privacyAnonymousHint: 'You will not be able to track this report in your dashboard. To check its progress, search for it in the public reports list.',
+          privacyLoginLabel: 'Sign in to track this report',
+          privacyLoginHint: 'Sign in or create an account to automatically retrieve this report in your citizen dashboard.',
+          privacyLoginCta: 'Sign in',
+          privacyAccountNotice: 'This report will be associated with your citizen account.',
+          loginRedirecting: 'Redirecting to login page...',
+          captchaTitle: 'Security Verification',
+          captchaHint: 'Confirm you are human before submitting the report.',
+          captchaMissing: 'Captcha unavailable. Please try again later.',
+          anonymousSubmitInfo: 'Report submitted to municipality. Note the number to find it in the public list.',
           submit: 'Submit Report',
           submitting: 'Submitting...',
           success: 'Report created successfully!',
@@ -1231,8 +1289,10 @@ export const translations = {
       },
       photos: {
         original: 'Original photos',
-        validation: 'Validation photos',
-        resolution: 'Resolution photos'
+        validation: 'Validation photos by citizens',
+        resolution: 'Resolution photos by workers',
+        dateUnavailable: 'Date unavailable',
+        noComment: 'No comment'
       },
       
       // Citizen Dashboard
@@ -1270,13 +1330,26 @@ export const translations = {
         noReportsHint: 'Great! No unvalidated reports in your area',
         validate: 'Comment to confirm incident',
         popupConfirm: 'Comment validation',
+        validateReport: 'Validate Report',
+        validateHint: 'Provide evidence (photos) and a short description to confirm this incident.',
+        description: 'Description (optional)',
         proposeResolution: 'Comment on resolution',
         popupPropose: 'Comment resolution',
         proposeResolutionHint: 'Provide photos and a short comment describing the proposed resolution.',
+        comment: 'Comment',
+        submitResolution: 'Submit proposal',
+        success: {
+          confirmed: 'Thank you — your confirmation has been recorded',
+          resolved: 'Thank you — your resolution proposal has been submitted'
+        },
         errors: {
           geolocationNotSupported: 'Geolocation not supported',
           locationFailed: 'Failed to detect location',
-          loadFailed: 'Failed to load reports'
+          loadFailed: 'Failed to load reports',
+          photosRequired: 'Please add at least one photo',
+          commentRequired: 'Please enter a comment',
+          submitFailed: 'Submission failed, please try again',
+          selfValidation: 'You cannot validate your own reports'
         }
       },
       
@@ -1287,6 +1360,10 @@ export const translations = {
         reset: 'Reset',
         filters: 'Filters',
         filtersTitle: 'Filter reports',
+        governorate: 'Governorate',
+        allGovernorates: 'All governorates',
+        municipality: 'Municipality',
+        allMunicipalities: 'All municipalities',
         status: 'Status',
         category: 'Category',
         severity: 'Severity',
@@ -1406,6 +1483,8 @@ export const translations = {
         spendingHistory: 'Spending history',
         allocationByMayor: 'Allocation (mayor)',
         incidentConsumption: 'Incident consumption',
+        incidentResolution: 'Incident resolution',
+        standardCost: 'standard cost',
         reportedSpend: 'Reported spend',
         by: 'by',
         more: 'more',
@@ -1439,6 +1518,12 @@ export const translations = {
             action: 'Share best practices with other departments',
             category: 'Waste'
           }
+        },
+        departments: {
+          parks_green_spaces: 'Parks & Green Spaces',
+          urban_planning: 'Urban Planning',
+          sanitation_health: 'Sanitation & Health',
+          shared_services: 'Shared Services'
         }
       },
       departments: {
@@ -1504,6 +1589,12 @@ export const translations = {
         notes: 'Notes',
         notesPlaceholder: 'Add notes for worker...',
         assignmentSuccess: 'Assignment successful',
+        resolutionSinceAssigned: 'Resolution time since assignment',
+        errors: {
+          selectWorker: 'Please select at least one worker',
+          assignFailed: 'Failed to assign worker',
+          noIncidentSelected: 'Please select an incident'
+        },
         requested: 'Requested',
         requestMoreForCase: 'Request more for case',
         requestSubmitted: 'Request submitted',
@@ -1549,9 +1640,15 @@ export const translations = {
         noTasks: 'No tasks',
         location: 'Location',
         updateStatus: 'Update status',
+        newStatus: 'New status',
+        progressNotes: 'Progress notes',
+        filterByStatus: 'Filter by status',
         addNotes: 'Add notes...',
         completionPhotos: 'Completion photos',
         reportPhotos: 'Report photos',
+        originalPhotos: 'Original photos',
+        validationPhotos: 'Validation photos',
+        resolutionPhotos: 'Resolution photos',
         instructions: 'Instructions',
         updateSuccess: 'Update successful',
         errors: {
@@ -1571,10 +1668,18 @@ export const translations = {
       }
       ,
       resourceNames: {
-        gants_de_protection: 'Protective gloves',
-        balais: 'Brooms',
-        pelles: 'Shovels',
-        gilets_de_securite: 'Safety vests'
+        'Trash Cans/Bins': 'Trash Cans/Bins',
+        'Protective Gloves': 'Protective Gloves',
+        'Face Masks': 'Face Masks',
+        'Detergent (Industrial)': 'Detergent (Industrial)',
+        'Disinfectant': 'Disinfectant',
+        'Trash Bags': 'Trash Bags',
+        'Garbage Truck - 5 Tons': 'Garbage Truck - 5 Tons',
+        'Shovels': 'Shovels',
+        'Brooms': 'Brooms',
+        'Wheelbarrows': 'Wheelbarrows',
+        'Safety Vests': 'Safety Vests',
+        'Uniforms': 'Uniforms'
       }
     }
   },
@@ -1685,10 +1790,18 @@ export const translations = {
           piece_plural: 'قطع'
         },
         resourceNames: {
-          gants_de_protection: 'قفازات حماية',
-          balais: 'مكانس',
-          pelles: 'مجارف',
-          gilets_de_securite: 'سترات أمان'
+          'Trash Cans/Bins': 'حاويات القمامة/الصناديق',
+          'Protective Gloves': 'قفازات حماية',
+          'Face Masks': 'أقنعة واقية',
+          'Detergent (Industrial)': 'منظف صناعي',
+          'Disinfectant': 'مطهر',
+          'Trash Bags': 'أكياس القمامة',
+          'Garbage Truck - 5 Tons': 'شاحنة القمامة - 5 أطنان',
+          'Shovels': 'مجارف',
+          'Brooms': 'مكانس',
+          'Wheelbarrows': 'عربات يدوية',
+          'Safety Vests': 'سترات أمان',
+          'Uniforms': 'الزي الرسمي'
         },
       
       auth: {
@@ -1715,6 +1828,8 @@ export const translations = {
         official_access_notice: 'هذه المساحة مخصصة للمسؤولين البلديين. يرجى استخدام بريدك الرسمي للدخول.',
         first_time: 'المرة الأولى؟',
         first_time_button: 'الاتصال لأول مرة',
+        first_time_instructions: 'حدد كلمة مرورك',
+        back_to_citizen_login: 'العودة إلى تسجيل دخول المواطن',
         verify_code_title: 'أدخل رمز التفعيل',
         verification_code: 'رمز التفعيل',
         verify: 'تحقق',
@@ -1790,12 +1905,13 @@ export const translations = {
           hoursAgo: 'منذ {{count}} ساعة',
           hoursAgo_plural: 'منذ {{count}} ساعات',
           daysAgo: 'منذ {{count}} يوم',
-          daysAgo_plural: 'منذ {{count}} أيام'
-          ,
+          daysAgo_plural: 'منذ {{count}} أيام',
           unit_day: 'يوم',
           unit_day_plural: 'أيام',
           unit_hour: 'ساعة',
-          unit_hour_plural: 'ساعات'
+          unit_hour_plural: 'ساعات',
+          unit_minute: 'دقيقة',
+          unit_minute_plural: 'دقائق'
         },
         errors: {
           generic: 'حدث خطأ',
@@ -1807,7 +1923,9 @@ export const translations = {
           authenticationError: 'خطأ في المصادقة',
           permissionDenied: 'تم رفض الإذن',
           fileTypeNotAllowed: 'نوع الملف غير مسموح. يرجى رفع صور JPG أو PNG أو WebP.',
-          fileSizeExceeded: 'حجم الملف ({{size}}MB) يتجاوز الحد الأقصى {{limit}}MB.'
+          fileSizeExceeded: 'حجم الملف ({{size}}MB) يتجاوز الحد الأقصى {{limit}}MB.',
+          imageCompressionFailed: 'فشل في ضغط الصورة',
+          imageLoadFailed: 'فشل في تحميل الصورة'
         },
         resources: {
           'Trash Cans/Bins': 'حاويات القمامة/الصناديق',
@@ -1927,11 +2045,23 @@ export const translations = {
           descriptionPlaceholder: 'صف المشكلة بالتفصيل...',
           descriptionHint: 'المزيد من التفاصيل تساعد في حل المشكلة بشكل أسرع',
           addPhotos: 'أضف صوراً',
-          photosHint: 'الصور تساعد على فهم المشكلة بشكل أفضل (اختياري)',
+          photosHint: 'الصور تساعد على فهم المشكلة بشكل أفضل',
           dragDropPhotos: 'اسحب وأفلت صورك هنا',
           or: 'أو',
           selectPhotos: 'اختر الصور',
           photoLimits: 'الحد الأقصى {{max}} صور (JPG, PNG, WebP - 5 ميجابايت كحد أقصى لكل صورة)',
+          privacyTitle: 'رؤية البلاغ',
+          privacyAnonymousLabel: 'إرسال بشكل مجهول',
+          privacyAnonymousHint: 'لن تتمكن من تتبع هذا البلاغ في لوحة التحكم الخاصة بك. للتحقق من تقدمه، ابحث عنه في قائمة البلاغات العامة.',
+          privacyLoginLabel: 'تسجيل الدخول لتتبع هذا البلاغ',
+          privacyLoginHint: 'سجّل الدخول أو أنشئ حساباً لاسترجاع هذا البلاغ تلقائياً في لوحة تحكم المواطن.',
+          privacyLoginCta: 'تسجيل الدخول',
+          privacyAccountNotice: 'سيتم ربط هذا البلاغ بحسابك كمواطن.',
+          loginRedirecting: 'جارٍ التحويل إلى صفحة تسجيل الدخول...',
+          captchaTitle: 'التحقق الأمني',
+          captchaHint: 'أكد أنك إنسان قبل إرسال البلاغ.',
+          captchaMissing: 'التحقق الأمني غير متوفر. يرجى المحاولة لاحقاً.',
+          anonymousSubmitInfo: 'تم إرسال البلاغ إلى البلدية. سجّل رقمه للعثور عليه في القائمة العامة.',
           submit: 'إرسال البلاغ',
           submitting: 'جارٍ الإرسال...',
           success: 'تم إنشاء البلاغ بنجاح!',
@@ -1956,6 +2086,13 @@ export const translations = {
           }
         },
         
+        photos: {
+          original: 'الصور الأصلية',
+          validation: 'صور التحقق من قبل المواطنين',
+          resolution: 'صور الحل من قبل العمال',
+          dateUnavailable: 'التاريخ غير متوفر',
+          noComment: 'لا تعليق'
+        },
         myReports: {
           title: 'بلاغاتي',
           subtitle: 'تتبع حالة بلاغاتك',
@@ -2041,21 +2178,41 @@ export const translations = {
         noReports: 'لا توجد بلاغات قريبة',
         noReportsHint: 'رائع! لا توجد بلاغات غير محققة في منطقتك',
         validate: 'التعليق لتأكيد الحادث',
+        popupConfirm: 'التعليق لتأكيد الحادث',
+        validateReport: 'التحقق من البلاغ',
+        validateHint: 'قدم أدلة (صور) ووصفًا قصيرًا لتأكيد هذا الحادث.',
+        description: 'الوصف (اختياري)',
         proposeResolution: 'التعليق على حل',
+        popupPropose: 'التعليق على حل',
         proposeResolutionHint: 'قدّم صورًا وتعليقًا يصف الحل المقترح.',
+        comment: 'التعليق',
+        submitResolution: 'إرسال الاقتراح',
+        success: {
+          confirmed: 'شكرًا لك — تم تسجيل تأكيدك',
+          resolved: 'شكرًا لك — تم إرسال اقتراح الحل الخاص بك'
+        },
         errors: {
           geolocationNotSupported: 'الموقع الجغرافي غير مدعوم',
           locationFailed: 'فشل تحديد الموقع',
-          loadFailed: 'فشل تحميل البلاغات'
+          loadFailed: 'فشل تحميل البلاغات',
+          photosRequired: 'يرجى إضافة صورة واحدة على الأقل',
+          commentRequired: 'يرجى إدخال تعليق',
+          submitFailed: 'فشل الإرسال، يرجى المحاولة مرة أخرى',
+          selfValidation: 'لا يمكنك التحقق من بلاغاتك الخاصة'
         }
       },
       
       // Heatmap
       heatmap: {
         title: 'خريطة البلاغات',
+        viewPhotos: 'عرض الصور',
         reset: 'إعادة التعيين',
         filters: 'الفلاتر',
         filtersTitle: 'تصفية البلاغات',
+        governorate: 'الولاية',
+        allGovernorates: 'جميع الولايات',
+        municipality: 'البلدية',
+        allMunicipalities: 'جميع البلديات',
         status: 'الحالة',
         category: 'الفئة',
         severity: 'الخطورة',
@@ -2151,6 +2308,8 @@ export const translations = {
         spendingHistory: 'تاريخ العمليات',
         allocationByMayor: 'تخصيص (العمدة)',
         incidentConsumption: 'استهلاك الحادث',
+        incidentResolution: 'حل الحادث',
+        standardCost: 'التكلفة القياسية',
         reportedSpend: 'نفقات مُبلغ عنها',
         by: 'بواسطة',
         more: 'المزيد',
@@ -2218,6 +2377,12 @@ export const translations = {
             action: 'مشاركة أفضل الممارسات مع الأقسام الأخرى',
             category: 'النفايات'
           }
+        },
+        departments: {
+          parks_green_spaces: 'الحدائق والمساحات الخضراء',
+          urban_planning: 'التخطيط العمراني',
+          sanitation_health: 'الصحة والتطهير',
+          shared_services: 'الخدمات المشتركة'
         }
       },
       departments: {
@@ -2272,6 +2437,7 @@ export const translations = {
         selectWorker: 'اختر عامل',
         selectWorkers: 'اختر عامل أو أكثر',
         assignedAt: 'تم التعيين في',
+        resolutionSinceAssigned: 'وقت الحل منذ التعيين',
         priority: 'الأولوية',
         notes: 'ملاحظات',
         notesPlaceholder: 'أضف ملاحظات للعامل...',
@@ -2281,7 +2447,8 @@ export const translations = {
           missingFields: 'يرجى توفير البريد الإلكتروني والاسم الكامل',
           addWorkerFailed: 'فشل في دعوة العامل',
           selectWorker: 'يرجى اختيار عامل',
-          assignFailed: 'فشل التعيين'
+          assignFailed: 'فشل التعيين',
+          noIncidentSelected: 'الرجاء تحديد إشعار'
         },
         na: 'غير متوفر',
         noAgentsAvailable: 'لا يوجد عمال متاحون',
@@ -2312,9 +2479,15 @@ export const translations = {
         noTasks: 'لا توجد مهام',
         location: 'الموقع',
         updateStatus: 'تحديث الحالة',
+        newStatus: 'الحالة الجديدة',
+        progressNotes: 'ملاحظات التقدم',
+        filterByStatus: 'تصفية حسب الحالة',
         addNotes: 'أضف ملاحظات...',
         completionPhotos: 'صور الإنجاز',
         reportPhotos: 'صور البلاغ',
+        originalPhotos: 'الصور الأصلية',
+        validationPhotos: 'صور التحقق',
+        resolutionPhotos: 'صور الحل',
         instructions: 'التعليمات',
         updateSuccess: 'تم التحديث بنجاح',
         errors: {

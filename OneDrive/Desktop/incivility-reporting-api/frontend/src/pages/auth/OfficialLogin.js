@@ -58,9 +58,9 @@ export class OfficialLoginPage {
               </div>
 
               <!-- Submit Button -->
-              <button type="submit" id="submit-btn" class="w-full btn-secondary">
+              <button type="submit" id="submit-btn" class="w-full btn-secondary h-10">
                 🔐 ${t('auth.official_login_btn')}
-              </button>
+              </button> 
 
               <!-- Help Text -->
               <p class="text-center text-xs text-neutral-500">
@@ -87,9 +87,9 @@ export class OfficialLoginPage {
                     <input type="text" id="verify-code" class="input-field" required maxlength="6" />
                   </div>
                   <div class="flex gap-3">
-                    <button type="button" id="verify-cancel" class="btn-secondary flex-1">${t('common.cancel') || 'Cancel'}</button>
-                    <button type="submit" id="verify-submit" class="btn-primary flex-1">${t('auth.verify') || 'Verify'}</button>
-                  </div>
+                    <button type="button" id="verify-cancel" class="btn-secondary h-10 flex-1">${t('common.cancel') || 'Cancel'}</button>
+                    <button type="submit" id="verify-submit" class="btn-primary h-10 flex-1">${t('auth.verify') || 'Verify'}</button>
+                  </div> 
                 </form>
               </div>
             </div>
@@ -133,6 +133,10 @@ export class OfficialLoginPage {
 
         // Store tokens and role
         authService.login(access_token, refresh_token, role, department_key);
+
+        // Reset button state before redirect
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `🔐 ${t('auth.official_login_btn')}`;
 
         showToast(t('auth.login_success'), 'success');
 
@@ -181,6 +185,11 @@ export class OfficialLoginPage {
   }
 
   destroy() {
-    // Cleanup
+    // Reset button state if component is destroyed during loading
+    const submitBtn = document.getElementById('submit-btn');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `🔐 ${t('auth.official_login_btn')}`;
+    }
   }
 }

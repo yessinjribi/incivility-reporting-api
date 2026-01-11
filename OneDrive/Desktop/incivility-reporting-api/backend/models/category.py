@@ -12,6 +12,7 @@ class Category(db.Model):
 
     department_key = db.Column(db.Enum(DepartmentKey), nullable=False)
     severity_default = db.Column(db.Integer, nullable=False, default=1)
+    standard_resolution_cost = db.Column(db.Float, nullable=False, default=0.0)
 
     name_ar = db.Column(db.String(150), nullable=False)
     name_fr = db.Column(db.String(150), nullable=False)

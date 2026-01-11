@@ -3,6 +3,7 @@ from models.enums import ReportStatus, ReportReporterType
 from datetime import datetime
 import uuid
 from sqlalchemy.orm.attributes import flag_modified
+from utils.time import to_isoutc
 
 
 class Report(db.Model):
@@ -41,12 +42,13 @@ class Report(db.Model):
         default=list
     )
     # Structure: [{"action_id": "...", "validator_citizen_id": "...", "validator_full_name": "...", "proof_photos": [{"url": "...", "type": "..."}], "comment": "...", "description": "...", "previous_priority": 1.2, "new_priority": 2.3, "created_at": "..."}]
-
-    resolution_submissions = db.Column(db.JSON, nullable=False, default=list)
-    # Structure: [{"citizen_id": "...", "citizen_full_name": "...", "photos": [{"url": "...", "type": "..."}], "comment": "...", "previous_priority": 5.0, "new_priority": 0.0, "created_at": "..."}]
     
     status_history = db.Column(db.JSON, nullable=False, default=list)
     # Structure: [{"from_status": "...", "to_status": "...", "changed_by_official_id": "...", "role": "...", "notes": "...", "timestamp": "..."}]
+
+    # Resolution submissions: historical worker submissions including photos and comments
+    resolution_submissions = db.Column(db.JSON, nullable=False, default=list)
+    # Structure: [{"worker_id": "...", "worker_name": "...", "comment": "...", "photos": [{...}], "created_at": "..."}]
     
     # Timestamps
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -110,13 +112,17 @@ class Report(db.Model):
             "url": url,
             "type": photo_type,
             "storage_provider": storage_provider,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": to_isoutc(datetime.utcnow())
         }
         self.photos.append(photo)
         flag_modified(self, "photos")
     
     def add_citizen_confirmation(self, validator_citizen_id, validator_full_name, proof_photos, comment=None, description=None, previous_priority=None, new_priority=None):
         """Record a citizen confirmation of the report"""
+        # Prevent self-validation: citizens cannot validate their own reports
+        if self.reporter_citizen_id == validator_citizen_id:
+            raise ValueError("Citizens cannot validate their own reports")
+        
         if self.citizen_confirmations is None:
             self.citizen_confirmations = []
         confirmation = {
@@ -128,28 +134,11 @@ class Report(db.Model):
             "description": description,
             "previous_priority": previous_priority,
             "new_priority": new_priority,
-            "created_at": datetime.utcnow().isoformat() + "Z"
+            "created_at": to_isoutc(datetime.utcnow())
         }
         self.citizen_confirmations.append(confirmation)
         flag_modified(self, "citizen_confirmations")
 
-    def add_resolution_submission(self, citizen_id, citizen_full_name, photos, comment, previous_priority=None, new_priority=None):
-        """Record a citizen resolution submission"""
-        if self.resolution_submissions is None:
-            self.resolution_submissions = []
-        submission = {
-            "action_id": str(uuid.uuid4()),
-            "citizen_id": citizen_id,
-            "citizen_full_name": citizen_full_name,
-            "photos": photos,
-            "comment": comment,
-            "previous_priority": previous_priority,
-            "new_priority": new_priority,
-            "created_at": datetime.utcnow().isoformat() + "Z"
-        }
-        self.resolution_submissions.append(submission)
-        flag_modified(self, "resolution_submissions")
-    
     def add_status_change(self, from_status, to_status, changed_by_official_id, role, notes=None):
         """Add a status change to history"""
         if self.status_history is None:
@@ -160,10 +149,24 @@ class Report(db.Model):
             "changed_by_official_id": changed_by_official_id,
             "role": role,
             "notes": notes,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": to_isoutc(datetime.utcnow())
         }
         self.status_history.append(change)
         flag_modified(self, "status_history")
+
+    def add_resolution_submission(self, worker_id, worker_name, comment=None, photos=None):
+        """Record a worker resolution submission on the report."""
+        if self.resolution_submissions is None:
+            self.resolution_submissions = []
+        submission = {
+            "worker_id": worker_id,
+            "worker_name": worker_name,
+            "comment": comment,
+            "photos": photos or [],
+            "created_at": to_isoutc(datetime.utcnow())
+        }
+        self.resolution_submissions.append(submission)
+        flag_modified(self, "resolution_submissions")
     
     def __repr__(self):
         return f"<Report {self.case_id}>"

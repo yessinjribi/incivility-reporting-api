@@ -21,6 +21,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
 import { config } from '../../config/index.js';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 export class IncidentHeatmap {
   constructor() {
@@ -34,6 +35,7 @@ export class IncidentHeatmap {
     };
     this.categories = [];
     this.municipalities = [];
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   async render() {
@@ -52,16 +54,19 @@ export class IncidentHeatmap {
     return `
       <div class="fixed inset-0 bg-light-gray">
         <!-- Header Bar -->
-        <div class="bg-white shadow-sm px-4 py-3 flex items-center justify-between">
+        <div class="bg-white shadow-sm px-4 py-3 flex items-center justify-between" style="z-index: 13000; position: relative;">
           <div class="flex items-center gap-4">
             <button onclick="history.back()" class="text-primary-blue hover:text-blue-700">
               ← ${t('common.back')}
             </button>
             <h1 class="text-xl font-bold text-dark-gray">${t('heatmap.title')}</h1>
           </div>
-          <button id="toggleFiltersBtn" class="btn-secondary text-sm">
-            🔍 ${t('heatmap.filters')}
-          </button>
+          <div class="flex items-center gap-3">
+            <div id="heatmap-lang-switcher-container"></div>
+            <button id="toggleFiltersBtn" class="btn-secondary text-sm h-10">
+              🔍 ${t('heatmap.filters')}
+            </button>
+          </div>
         </div>
 
         <!-- Main Content -->
@@ -71,7 +76,10 @@ export class IncidentHeatmap {
 
           <!-- Filters Sidebar -->
           <div id="filtersSidebar" class="hidden absolute top-4 right-4 bg-white rounded-lg shadow-lg p-6 w-80 max-h-[calc(100vh-100px)] overflow-y-auto" style="z-index:12000;">
-            <h3 class="font-semibold text-dark-gray mb-4">${t('heatmap.filtersTitle')}</h3>
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="font-semibold text-dark-gray">${t('heatmap.filtersTitle')}</h3>
+              <button id="closeFiltersBtn" class="text-neutral-gray-500 hover:text-dark-gray text-xl">&times;</button>
+            </div>
 
             <!-- Governorate Filter -->
             <div class="mb-4">
@@ -107,10 +115,10 @@ export class IncidentHeatmap {
 
             <!-- Apply + Reset Buttons -->
             <div class="flex gap-3">
-              <button id="applyFiltersBtn" class="btn-primary flex-1">
+              <button id="applyFiltersBtn" class="btn-primary flex-1 h-10">
                 ${t('common.filter')}
               </button>
-              <button id="resetFiltersBtn" class="btn-secondary">
+              <button id="resetFiltersBtn" class="btn-secondary h-10">
                 ${t('heatmap.reset') || 'Réinitialiser'}
               </button>
             </div>
@@ -139,6 +147,15 @@ export class IncidentHeatmap {
   async init() {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
+
+    // Mount language switcher
+    const langContainer = document.getElementById('heatmap-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
 
     // Event listeners
     const toggleBtn = document.getElementById('toggleFiltersBtn');
@@ -169,6 +186,23 @@ export class IncidentHeatmap {
       });
     } else {
       console.warn('[Heatmap] toggleFiltersBtn not found in DOM');
+    }
+
+    // Close filters button
+    const closeBtn = document.getElementById('closeFiltersBtn');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        console.log('[Heatmap] closeFiltersBtn clicked');
+        const sidebar = document.getElementById('filtersSidebar');
+        if (sidebar) {
+          sidebar.classList.add('hidden');
+          sidebar.style.display = '';
+          document.getElementById('toggleFiltersBtn')?.setAttribute('aria-expanded', 'false');
+          console.log('[Heatmap] filtersSidebar closed');
+          // Ensure map resizes after sidebar hide
+          try { if (this.map) this.map.invalidateSize(); } catch (e) { console.warn('[Heatmap] invalidateSize failed', e); }
+        }
+      });
     }
 
     document.getElementById('applyFiltersBtn')?.addEventListener('click', () => {
@@ -643,7 +677,34 @@ export class IncidentHeatmap {
 
   
   // Photos modal for heatmap
-  showPhotosModal(report) {
+  async showPhotosModal(report) {
+    const t = i18next.t.bind(i18next);
+    
+    // Fetch detailed report data including confirmations
+    let detailedReport = report;
+    try {
+      const response = await apiService.reports.getById(report.case_id || report.id);
+      const payload = response?.data ?? response;
+      console.log('[Heatmap] API response payload:', payload);
+      if (payload && payload.original_report) {
+        detailedReport = { ...report, ...payload.original_report };
+        if (payload.confirmations) {
+          detailedReport.citizen_confirmations = payload.confirmations;
+          console.log('[Heatmap] Mapped confirmations:', payload.confirmations);
+        }
+      } else if (payload) {
+        // If API returned a flat report shape, merge that instead
+        const direct = payload.original_report || payload;
+        detailedReport = { ...report, ...direct };
+        console.log('[Heatmap] Using direct response as report');
+      }
+      console.log('[Heatmap] Detailed report:', detailedReport);
+      console.log('[Heatmap] Confirmations:', detailedReport.citizen_confirmations);
+      console.log('[Heatmap] Photos:', detailedReport.photos);
+    } catch (err) {
+      console.warn('Failed to fetch detailed report data, using cached data', err);
+    }
+    
     // Remove existing modal if present
     const existing = document.getElementById('heatmap-photos-modal');
     if (existing) existing.remove();
@@ -672,54 +733,282 @@ export class IncidentHeatmap {
     header.style.alignItems = 'center';
     header.innerHTML = `<h3 style="margin:0">${report.title || ''}</h3>`;
     const closeBtn = document.createElement('button');
-    closeBtn.textContent = 'Close';
+    closeBtn.textContent = i18next.t('common.close') || 'Close';
     closeBtn.className = 'btn-secondary';
     closeBtn.addEventListener('click', () => modal.remove());
     header.appendChild(closeBtn);
 
     content.appendChild(header);
 
-    const photosWrap = document.createElement('div');
-    photosWrap.style.display = 'grid';
-    photosWrap.style.gridTemplateColumns = 'repeat(auto-fit, minmax(200px, 1fr))';
-    photosWrap.style.gap = '12px';
-    photosWrap.style.marginTop = '12px';
+    // Helpers to resolve photo URLs
+    const resolveSrc = (p) => {
+      if (!p) return '';
+      if (typeof p === 'string') return p;
+      const src = p.url || p.path || p.filename || '';
+      if (!src) return '';
+      if (src.startsWith('http')) return src;
+      const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '');
+      return `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
+    };
 
-    const photos = (report.photos || []).map(p => {
-      let src = (typeof p === 'string') ? p : (p.url || '');
-      if (src && !src.startsWith('http')) {
-        const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '');
-        src = `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
-      }
-      return src;
-    });
-    if (!photos.length) {
-      const p = document.createElement('p');
-      p.textContent = 'No photos available';
-      photosWrap.appendChild(p);
-    } else {
-      // If there's only one photo, show a smaller centered image
-      if (photos.length === 1) {
-        photosWrap.style.gridTemplateColumns = 'minmax(200px, 420px)';
-        photosWrap.style.justifyContent = 'center';
+    // Categorize and deduplicate photos using shared util
+    let originalPhotos, validationPhotos, resolutionPhotos;
+    try {
+      const { categorizeAndDedupPhotos } = await import('../../utils/photoUtils');
+      const categorized = categorizeAndDedupPhotos(detailedReport, detailedReport.citizen_confirmations || []);
+      originalPhotos = categorized.originalPhotos;
+      validationPhotos = categorized.validationPhotos;
+      resolutionPhotos = categorized.resolutionPhotos;
+      console.log('[Heatmap] Categorized photos (deduped):');
+      console.log('  - Original:', originalPhotos.length, originalPhotos);
+      console.log('  - Validation:', validationPhotos.length, validationPhotos);
+      console.log('  - Resolution:', resolutionPhotos.length, resolutionPhotos);
+      console.log('[Heatmap] detailedReport.photos types:', (detailedReport.photos || []).map(p => ({ url: p.url, type: p.type, comment: p.comment })));
+      console.log('[Heatmap] detailedReport.resolution_submissions:', detailedReport.resolution_submissions);
+
+      // Fallback: if categorizer found no validation photos, scan citizen_confirmations
+      if ((!validationPhotos || validationPhotos.length === 0) && (detailedReport.citizen_confirmations || []).length) {
+        (detailedReport.citizen_confirmations || []).forEach(conf => {
+          const meta = {
+            author: conf.validator_full_name || t('photos.anonymous') || 'Anonymous',
+            comment: conf.comment || conf.description || '',
+            created_at: conf.created_at,
+            action_id: conf.action_id
+          };
+          (conf.proof_photos || []).forEach(pp => {
+            validationPhotos.push({ ...(pp || {}), metadata: meta });
+          });
+        });
+        console.log('[Heatmap] Fallback added validationPhotos from citizen_confirmations:', validationPhotos.length);
       }
 
-      photos.forEach(src => {
-        const img = document.createElement('img');
-        img.src = src;
-        img.style.width = '100%';
-        img.style.aspectRatio = '1/1';
-        img.style.objectFit = 'cover';
-        img.style.borderRadius = '6px';
-        if (photos.length === 1) {
-          img.style.maxWidth = '420px';
-          img.style.maxHeight = '420px';
+      // Fallback: if categorizer found no resolution photos, scan resolution_submissions
+      if ((!resolutionPhotos || resolutionPhotos.length === 0) && (detailedReport.resolution_submissions || []).length) {
+        (detailedReport.resolution_submissions || []).forEach(sub => {
+          const meta = {
+            author: sub.worker_name || sub.worker_id || 'Worker',
+            comment: sub.comment || '',
+            created_at: sub.created_at
+          };
+          (sub.photos || []).forEach(ph => {
+            resolutionPhotos.push({ ...(ph || {}), metadata: meta });
+          });
+        });
+        console.log('[Heatmap] Fallback added resolutionPhotos from resolution_submissions:', resolutionPhotos.length);
+      }
+    } catch (err) {
+      console.error('[Heatmap] Failed to load photoUtils:', err);
+      originalPhotos = (detailedReport.photos || []).filter(p => !p.type || p.type === 'report').map(photo => ({
+        ...photo,
+        metadata: {
+          author: detailedReport.reporter?.name || t('photos.anonymous') || 'Anonymous',
+          comment: detailedReport.description || '',
+          created_at: detailedReport.created_at
         }
-        photosWrap.appendChild(img);
+      }));
+      validationPhotos = [];
+      (detailedReport.citizen_confirmations || []).forEach(conf => {
+        const metadata = {
+          author: conf.validator_full_name || t('photos.anonymous') || 'Anonymous',
+          comment: conf.comment || conf.description || '',
+          created_at: conf.created_at,
+          action_id: conf.action_id
+        };
+        (conf.proof_photos || []).forEach(pp => {
+          validationPhotos.push({
+            ...pp,
+            metadata
+          });
+        });
+      });
+      resolutionPhotos = (detailedReport.photos || []).filter(p => p.type === 'resolution').map(photo => ({
+        ...photo,
+        metadata: {
+          author: photo.worker_name || (photo.resolution_submission && photo.resolution_submission.worker_name) || 'Worker',
+          comment: photo.comment || (photo.resolution_submission && photo.resolution_submission.comment) || '',
+          created_at: photo.resolution_created_at || photo.created_at || detailedReport.resolved_at
+        }
+      }));
+      // Also check resolution_submissions for additional photos
+      (detailedReport.resolution_submissions || []).forEach(sub => {
+        const meta = {
+          author: sub.worker_name || sub.worker_id || 'Worker',
+          comment: sub.comment || '',
+          created_at: sub.created_at
+        };
+        (sub.photos || []).forEach(ph => {
+          resolutionPhotos.push({
+            ...ph,
+            metadata: meta
+          });
+        });
       });
     }
 
-    content.appendChild(photosWrap);
+    const section = (title, items, showMetadata = false) => {
+      const wrap = document.createElement('div');
+      wrap.style.marginTop = '16px';
+      const h = document.createElement('h4');
+      h.textContent = title;
+      h.style.margin = '0 0 8px';
+      h.style.fontSize = '16px';
+      h.style.fontWeight = '600';
+      wrap.appendChild(h);
+
+      if (!items || items.length === 0) {
+        const p = document.createElement('div');
+        p.textContent = '—';
+        p.style.color = '#666';
+        wrap.appendChild(p);
+        return wrap;
+      }
+      
+      const grid = document.createElement('div');
+      grid.style.display = 'grid';
+      if (items.length === 1) {
+        grid.style.gridTemplateColumns = 'repeat(1, minmax(180px, 320px))';
+      } else if (items.length <= 2) {
+        grid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(90px, 1fr))';
+      } else {
+        grid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(120px, 1fr))';
+      }
+      grid.style.gap = '8px';
+
+      items.forEach(it => {
+        const src = resolveSrc(it);
+        if (!src) return;
+        
+        const container = document.createElement('div');
+        container.style.width = '100%';
+        
+        const imgWrap = document.createElement('div');
+        imgWrap.style.paddingTop = '100%';
+        imgWrap.style.position = 'relative';
+        imgWrap.style.overflow = 'hidden';
+        imgWrap.style.borderRadius = '6px';
+        imgWrap.style.background = '#f5f5f5';
+
+        const img = document.createElement('img');
+        img.src = src;
+        img.style.position = 'absolute';
+        img.style.top = '0';
+        img.style.left = '0';
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        img.style.cursor = 'zoom-in';
+        img.addEventListener('click', () => {
+          const overlay = document.createElement('div');
+          overlay.style.position = 'fixed';
+          overlay.style.inset = '0';
+          overlay.style.background = 'rgba(0,0,0,0.9)';
+          overlay.style.display = 'flex';
+          overlay.style.alignItems = 'center';
+          overlay.style.justifyContent = 'center';
+          overlay.style.zIndex = '13000';
+          overlay.style.cursor = 'zoom-out';
+          overlay.addEventListener('click', () => overlay.remove());
+          const fullImg = document.createElement('img');
+          fullImg.src = src;
+          fullImg.style.maxWidth = '95%';
+          fullImg.style.maxHeight = '95%';
+          fullImg.style.objectFit = 'contain';
+          overlay.appendChild(fullImg);
+          document.body.appendChild(overlay);
+        });
+        imgWrap.appendChild(img);
+        container.appendChild(imgWrap);
+        
+        // Metadata for validation and resolution photos
+        if (showMetadata && it.metadata) {
+          const metadataDiv = document.createElement('div');
+          metadataDiv.style.marginTop = '4px';
+          metadataDiv.style.padding = '6px';
+          metadataDiv.style.background = '#f8f9fa';
+          metadataDiv.style.borderRadius = '4px';
+          metadataDiv.style.fontSize = '11px';
+          metadataDiv.style.lineHeight = '1.3';
+          metadataDiv.style.wordWrap = 'break-word';
+          metadataDiv.style.overflowWrap = 'break-word';
+          
+          const authorSpan = document.createElement('div');
+          authorSpan.style.fontWeight = '600';
+          authorSpan.style.color = '#2563eb';
+          authorSpan.style.wordWrap = 'break-word';
+          authorSpan.style.overflowWrap = 'break-word';
+          authorSpan.textContent = it.metadata.author;
+          
+          const dateSpan = document.createElement('div');
+          dateSpan.style.color = '#666';
+          dateSpan.style.marginTop = '2px';
+          dateSpan.style.wordWrap = 'break-word';
+          dateSpan.style.overflowWrap = 'break-word';
+          // Parse date more robustly - handle ISO strings
+          let dateText = 'Date unavailable';
+          try {
+            const dateValue = it.metadata.created_at;
+            console.log('[Heatmap] Parsing date:', dateValue, 'type:', typeof dateValue);
+            if (dateValue) {
+              // Handle ISO string format like "2026-01-10T14:22:08.397480Z"
+              let date;
+              if (typeof dateValue === 'string') {
+                // Parse ISO string directly
+                date = new Date(dateValue);
+                console.log('[Heatmap] Parsed from string:', date, 'valid:', !isNaN(date.getTime()));
+              } else if (dateValue instanceof Date) {
+                date = dateValue;
+                console.log('[Heatmap] Already a Date object:', date);
+              } else {
+                date = new Date(dateValue);
+                console.log('[Heatmap] Parsed from unknown type:', date);
+              }
+              
+              if (!isNaN(date.getTime())) {
+                dateText = date.toLocaleString(i18next.language || 'fr', {
+                  year: 'numeric',
+                  month: '2-digit',
+                  day: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                });
+                console.log('[Heatmap] Formatted date:', dateText);
+              }
+            }
+          } catch (e) {
+            console.error('[Heatmap] Date parsing error:', e, 'for value:', it.metadata.created_at);
+          }
+          dateSpan.textContent = dateText;
+          
+          metadataDiv.appendChild(authorSpan);
+          metadataDiv.appendChild(dateSpan);
+          
+          const commentText = (it.metadata.comment || '').trim();
+          if (commentText && !commentText.includes('=')) {
+            const commentDiv = document.createElement('div');
+            commentDiv.style.marginTop = '2px';
+            commentDiv.style.color = '#333';
+            commentDiv.style.wordWrap = 'break-word';
+            commentDiv.style.overflowWrap = 'break-word';
+            commentDiv.style.whiteSpace = 'normal';
+            commentDiv.textContent = commentText;
+            metadataDiv.appendChild(commentDiv);
+          }
+          
+          container.appendChild(metadataDiv);
+        }
+        
+        grid.appendChild(container);
+      });
+
+      wrap.appendChild(grid);
+      return wrap;
+    };
+
+    // Render all photo categories
+    content.appendChild(section(t('photos.original') || 'Photos originales', originalPhotos, true));
+    content.appendChild(section(t('photos.validation') || 'Photos de validation', validationPhotos, true));
+    content.appendChild(section(t('photos.resolution') || 'Photos de résolution', resolutionPhotos, true));
+
     modal.appendChild(content);
     document.body.appendChild(modal);
   }
@@ -853,9 +1142,8 @@ export class IncidentHeatmap {
         <div class="text-sm text-neutral-gray-600 mb-3">${municipalityName}${governorateName ? ' — ' + governorateName : ''}</div>
 
           <div style="display:flex;gap:8px;justify-content:space-between;align-items:center">
-            <button class="heatmap-view-photos-btn btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;height:44px" ${!(report.photos && report.photos.length) ? 'disabled style="opacity:0.6;pointer-events:none"' : ''}>${t('heatmap.viewPhotos')}</button>
+            <button class="heatmap-view-photos-btn btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;height:44px" ${!((report.photos && report.photos.length) || (report.resolution_submissions && report.resolution_submissions.length)) ? 'disabled style="opacity:0.6;pointer-events:none"' : ''}>${t('heatmap.viewPhotos')}</button>
               <button class="heatmap-validate-btn btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;height:44px">${t('validation.popupConfirm')}</button>
-              <button class="heatmap-resolve-btn btn-secondary text-sm" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;height:44px">${t('validation.popupPropose')}</button>
           </div>
       </div>
     `;

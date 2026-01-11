@@ -16,16 +16,6 @@ class DepartmentBudget(db.Model):
     allocated_budget = db.Column(db.Float, nullable=False, default=0.0)  # Total allocated by mayor
     spent_budget = db.Column(db.Float, default=0.0)  # Cumulative spending
     
-    # Quarterly breakdown (for tracking)
-    q1_allocated = db.Column(db.Float, default=0.0)
-    q1_spent = db.Column(db.Float, default=0.0)
-    q2_allocated = db.Column(db.Float, default=0.0)
-    q2_spent = db.Column(db.Float, default=0.0)
-    q3_allocated = db.Column(db.Float, default=0.0)
-    q3_spent = db.Column(db.Float, default=0.0)
-    q4_allocated = db.Column(db.Float, default=0.0)
-    q4_spent = db.Column(db.Float, default=0.0)
-    
     # Alerts & Status
     is_active = db.Column(db.Boolean, default=True)
     notes = db.Column(db.Text, nullable=True)
@@ -74,11 +64,5 @@ class DepartmentBudget(db.Model):
             "remaining_budget": self.remaining_budget,
             "budget_usage_percentage": round(self.budget_usage_percentage, 2),
             "alert_level": self.get_budget_alert_level(),
-            "is_active": self.is_active,
-            "quarterly": {
-                "q1": {"allocated": self.q1_allocated, "spent": self.q1_spent},
-                "q2": {"allocated": self.q2_allocated, "spent": self.q2_spent},
-                "q3": {"allocated": self.q3_allocated, "spent": self.q3_spent},
-                "q4": {"allocated": self.q4_allocated, "spent": self.q4_spent}
-            }
+            "is_active": self.is_active
         }

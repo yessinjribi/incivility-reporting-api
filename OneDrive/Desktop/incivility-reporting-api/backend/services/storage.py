@@ -9,6 +9,7 @@ from io import BytesIO
 from pathlib import Path
 
 from flask import current_app
+from flask_smorest import abort
 from marshmallow import ValidationError
 from PIL import Image
 from werkzeug.utils import secure_filename
@@ -46,7 +47,7 @@ def persist_report_photos(photo_payloads):
             "filename": filename,
             "type": normalized.get("type", "report"),
             "storage_provider": storage_provider,
-            "created_at": datetime.utcnow().isoformat() + "Z",
+            "created_at": to_isoutc(datetime.utcnow()),
             "size_bytes": len(decoded),
             "hash": hashlib.sha256(decoded).hexdigest()
         })
@@ -59,9 +60,9 @@ def _normalize_payload(value):
         return {"data": value}
     if isinstance(value, dict):
         if "data" not in value:
-            raise ValidationError("Each photo entry needs a data field.")
+            abort(400, message="Each photo entry needs a data field.")
         return value
-    raise ValidationError("Photo payloads must be objects or base64 strings.")
+    abort(400, message="Photo payloads must be objects or base64 strings.")
 
 
 def _decode_image(payload: str):
@@ -71,30 +72,30 @@ def _decode_image(payload: str):
     try:
         decoded = base64.b64decode(payload)
     except (binascii.Error, ValueError):
-        raise ValidationError("Invalid base64 content for the image.")
+        abort(400, message="Invalid base64 content for the image.")
 
     try:
         with Image.open(BytesIO(decoded)) as image:
             image_format = image.format
     except (OSError, ValueError):
-        raise ValidationError("The provided file is not a valid image.")
+        abort(400, message="The provided file is not a valid image.")
 
     if not image_format:
-        raise ValidationError("Unable to determine the image format.")
+        abort(400, message="Unable to determine the image format.")
 
     extension = image_format.lower()
     if extension == "jpeg":
         extension = "jpg"
 
     if extension not in current_app.config["ALLOWED_IMAGE_EXTENSIONS"]:
-        raise ValidationError("Unsupported image format.")
+        abort(400, message="Unsupported image format.")
 
     return decoded, extension
 
 
 def _ensure_size(data, max_size):
     if len(data) > max_size:
-        raise ValidationError("Image exceeds maximum permitted size.")
+        abort(400, message="Image exceeds maximum permitted size.")
 
 
 def _build_filename(provided=None):

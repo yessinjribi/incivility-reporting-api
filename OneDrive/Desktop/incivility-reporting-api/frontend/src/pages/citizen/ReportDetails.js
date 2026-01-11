@@ -12,6 +12,8 @@ import { StatusBadge, SeverityBadge } from '../../components/StatusBadge';
 import { formatDate, getRelativeTime, getDaysHours } from '../../utils/dateFormatter';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { categorizeAndDedupPhotos } from '../../utils/photoUtils';
 
 export class ReportDetails {
   constructor(reportId) {
@@ -19,6 +21,7 @@ export class ReportDetails {
     this.report = null;
     this.map = null;
     this.categoriesMap = {};
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   async render() {
@@ -91,70 +94,39 @@ export class ReportDetails {
     return `
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-6xl mx-auto px-4">
-          <!-- Header -->
-          <div class="mb-6">
-            <button onclick="window.router.navigateTo('${authService.getUserRole && authService.getUserRole() === 'mayor' ? '/mayor/dashboard' : '/citizen/dashboard'}')" class="text-primary-blue hover:text-blue-700 mb-4">
-              Retour au tableau de bord ↩
+          <!-- Top row: back button (left) + language switcher (right) -->
+          <div class="mb-6 flex items-center justify-between">
+            <button onclick="window.router.navigateTo('${authService.getUserRole && authService.getUserRole() === 'mayor' ? '/mayor/dashboard' : '/citizen/dashboard'}')" class="text-primary-blue hover:text-blue-700">
+              ← ${t('reports.details.backToDashboard')}
             </button>
-            <div class="flex justify-between items-start">
-              <div>
-                
-                <h1 class="text-3xl font-bold text-dark-gray">Informations du signalement</h1>
-                <p class="text-neutral-gray-600 mt-2">
-                  ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
-                </p>
-              </div>
-                  ${this.report.status === 'pending' ? `
-                    <button class="btn-secondary text-sm">
-                      ${t('reports.details.editReport')}
-                    </button>
-                  ` : ''}
-            </div>
+            <div id="report-details-lang-switcher-container" class="inline-block"></div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Main Content -->
-            <div class="lg:col-span-2 space-y-6">
-              <!-- Description -->
-              <div class="card">
-                <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.description')}</h2>
-                <div class="text-neutral-gray-700 whitespace-pre-wrap max-h-60 overflow-auto break-words py-1">${this.report.description}</div>
-              </div>
-
-              <!-- Photos -->
-              ${this.report.photos && this.report.photos.length > 0 ? `
-                <div class="card">
-                  <h2 class="text-xl font-semibold text-dark-gray mb-4">
-                    ${t('reports.details.photos')} (${this.report.photos.length})
-                  </h2>
-                  <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    ${this.report.photos.map((photo, index) => {
-                      const photoSrc = (this.photoSrcs && this.photoSrcs[index])
-                        || (typeof photo === 'string'
-                          ? (photo.startsWith('http') ? photo : `${config.apiBaseUrl.replace(/\/api\/v1$/, '')}${photo}`)
-                          : (photo.url || ''));
-                      return `
-                      <div class="cursor-pointer" onclick="window.openPhotoLightbox(${index})">
-                        <div class="rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
-                          <img
-                            src="${photoSrc}"
-                            alt="Photo ${index + 1}"
-                            class="w-full h-40 md:h-48 object-cover"
-                            style="display:block"
-                            onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'300\'><rect width=\'100%\' height=\'100%\' fill=\'%23e5e7eb\'/><text x=\'50%\' y=\'50%\' dominant-baseline=\'middle\' text-anchor=\'middle\' fill=\'%23737474\' font-size=\'20\'>Image unavailable</text></svg>' ; console.warn('Failed to load image', this.src);"
-                          />
-                        </div>
-                        <p class="text-center text-sm text-neutral-gray-600 mt-2">Photo ${index + 1}</p>
-                      </div>
-                    `}).join('')}
-                  </div>
+            <!-- Main Content (narrowed with inner padding) -->
+            <div class="lg:col-span-2">
+              <div class="max-w-3xl mx-auto space-y-6 px-4">
+                <!-- Title section -->
+                <div class="mb-6">
+                  <h1 class="text-3xl font-bold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h1>
+                  <p class="text-neutral-gray-600 mt-2">
+                    ${t('reports.reportedOn')} ${formatDate(this.report.created_at, 'long')}
+                  </p>
                 </div>
-              ` : ''}
 
-              <!-- Map -->
+                <!-- Description -->
+                <div class="card">
+                  <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.description')}</h2>
+                  <div class="text-neutral-gray-700 whitespace-pre-wrap max-h-60 overflow-auto break-words py-1">${this.report.description}</div>
+                </div>
+
+                <!-- Photos -->
+                ${this.renderPhotosSection()}
+
+                <!-- Map -->
               <div class="card">
                 <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.location')}</h2>
-                <div id="reportMap" class="w-full h-80 rounded-lg"></div>
+                <div id="reportMap" class="w-full h-80 rounded-lg" style="height: 320px;"></div>
                 <p class="text-sm text-neutral-gray-600 mt-2">
                   📍 ${this.report.latitude.toFixed(6)}, ${this.report.longitude.toFixed(6)}
                 </p>
@@ -187,6 +159,7 @@ export class ReportDetails {
                   ` : ''}
                 </div>
               ` : ''}
+              </div>
             </div>
 
             <!-- Sidebar -->
@@ -194,33 +167,33 @@ export class ReportDetails {
               <!-- Report Info -->
               <div class="card">
                 <div class="flex items-center justify-between mb-4">
-                  <h3 class="font-semibold text-dark-gray">Informations du signalement</h3>
+                  <h3 class="font-semibold text-dark-gray">${t('reports.details.reportInfo') || 'Informations du signalement'}</h3>
                 </div>
                 <div class="space-y-3 text-sm">
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">N° de signalement</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.reportId') || 'N° de signalement'}</span>
                     <span class="font-medium text-dark-gray">${this.report.case_id}</span>
                   </div>
                   ${governorateName ? `
                     <div class="flex justify-between">
-                      <span class="text-neutral-gray-600">Gouvernorat</span>
+                      <span class="text-neutral-gray-600">${t('reports.create.governorateLabel') || t('mayor.governorateLabel') || 'Gouvernorat'}</span>
                       <span class="font-medium text-dark-gray">${governorateName}</span>
                     </div>
                   ` : ''}
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">Municipalité</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.municipality') || 'Municipalité'}</span>
                     <span class="font-medium text-dark-gray">${municipalityName}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">Catégorie</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.category') || 'Catégorie'}</span>
                     <span class="font-medium text-dark-gray">${categoryName}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">Priorité</span>
+                    <span class="text-neutral-gray-600">${t('reports.details.priority') || 'Priorité'}</span>
                     <span class="font-medium text-dark-gray">${priorityDisplay}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-neutral-gray-600">État</span>
+                    <span class="text-neutral-gray-600">${t('reports.statusLabel') || 'État'}</span>
                     <span class="font-medium text-dark-gray">${statusLabel}</span>
                   </div>
                   ${this.report.assigned_to ? `
@@ -265,14 +238,7 @@ export class ReportDetails {
           ×
         </button>
         <img id="lightboxImage" src="" alt="" class="max-w-full max-h-full object-contain">
-        <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2">
-          <button onclick="window.prevPhoto()" class="bg-white bg-opacity-20 text-white px-4 py-2 rounded hover:bg-opacity-30">
-            ← ${t('common.previous')}
-          </button>
-          <button onclick="window.nextPhoto()" class="bg-white bg-opacity-20 text-white px-4 py-2 rounded hover:bg-opacity-30">
-            ${t('common.next')} →
-          </button>
-        </div>
+        <div id="lightboxMetadata" class="absolute bottom-4 left-4 right-4 bg-black bg-opacity-50 p-3 rounded hidden"></div>
       </div>
     `;
   }
@@ -361,7 +327,7 @@ export class ReportDetails {
     return events.map(event => {
       const abs = formatDate(event.time, 'short');
       const dh = getDaysHours(event.time);
-      const composite = dh ? `${abs} · ${dh}` : abs;
+      const composite = dh ? `<span dir="auto">${abs}</span> · <span dir="auto">${dh}</span>` : `<span dir="auto">${abs}</span>`;
       return `
         <div class="flex gap-3">
           <div class="text-2xl">${event.icon}</div>
@@ -413,6 +379,15 @@ export class ReportDetails {
       // Render page
       const app = document.getElementById('app');
       app.innerHTML = await this.render();
+
+      // Mount language switcher
+      const langContainer = document.getElementById('report-details-lang-switcher-container');
+      if (langContainer) {
+        langContainer.innerHTML = this.langSwitcher.render();
+        setTimeout(() => {
+          this.langSwitcher.mount();
+        }, 0);
+      }
 
       // Listen for external updates to incidents and reload if necessary
       window.addEventListener('storage', (e) => {
@@ -469,11 +444,49 @@ export class ReportDetails {
 
     let currentPhotoIndex = 0;
 
-    window.openPhotoLightbox = (index) => {
-      currentPhotoIndex = index;
+    window.openPhotoLightbox = (src, type, metadata) => {
       const lightbox = document.getElementById('photoLightbox');
       const image = document.getElementById('lightboxImage');
-      image.src = (this.photoSrcs && this.photoSrcs[currentPhotoIndex]) || this.report.photos[currentPhotoIndex];
+      const metadataDiv = document.getElementById('lightboxMetadata');
+      
+      image.src = src;
+      // If metadata was passed as an encoded string, decode and parse it
+      try {
+        if (typeof metadata === 'string' && metadata.length) {
+          const decoded = decodeURIComponent(metadata);
+          metadata = JSON.parse(decoded);
+        }
+      } catch (e) {
+        try { metadata = JSON.parse(metadata); } catch (e2) { metadata = metadata; }
+      }
+      
+      // Update metadata display
+      if (metadata && metadataDiv) {
+        const t = i18next.t.bind(i18next);
+        const date = new Date(metadata.created_at);
+        const dateText = isNaN(date.getTime()) ? (t('photos.dateUnavailable') || 'Date unavailable') : date.toLocaleString(i18next.language || 'fr');
+        
+        let typeLabel = '';
+        switch(type) {
+          case 'original': typeLabel = t('photos.original') || 'Original'; break;
+          case 'validation': typeLabel = t('photos.validation') || 'Validation'; break;
+          case 'resolution': typeLabel = t('photos.resolution') || 'Resolution'; break;
+          default: typeLabel = type || 'Unknown';
+        }
+        
+        metadataDiv.innerHTML = `
+          <div class="text-sm text-white/90">
+            <div class="font-semibold text-white mb-1">${typeLabel}</div>
+            <div class="mb-1"><strong>${t('photos.author') || 'Author'}:</strong> ${metadata.author || (t('photos.anonymous') || 'Anonymous')}</div>
+            <div class="mb-1"><strong>${t('photos.date') || 'Date'}:</strong> ${dateText}</div>
+            ${metadata.comment ? `<div class="mb-1"><strong>${t('photos.comment') || 'Comment'}:</strong> ${metadata.comment}</div>` : ''}
+          </div>
+        `;
+        metadataDiv.style.display = 'block';
+      } else if (metadataDiv) {
+        metadataDiv.style.display = 'none';
+      }
+      
       lightbox.classList.remove('hidden');
     };
 
@@ -482,21 +495,93 @@ export class ReportDetails {
     };
 
     window.prevPhoto = () => {
-      currentPhotoIndex = (currentPhotoIndex - 1 + this.report.photos.length) % this.report.photos.length;
-      document.getElementById('lightboxImage').src = this.report.photos[currentPhotoIndex];
+      // For now, just close since we don't have navigation in the new format
+      window.closePhotoLightbox();
     };
 
     window.nextPhoto = () => {
-      currentPhotoIndex = (currentPhotoIndex + 1) % this.report.photos.length;
-      document.getElementById('lightboxImage').src = this.report.photos[currentPhotoIndex];
+      // For now, just close since we don't have navigation in the new format
+      window.closePhotoLightbox();
     };
 
     // Close on Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') window.closePhotoLightbox();
-      if (e.key === 'ArrowLeft') window.prevPhoto();
-      if (e.key === 'ArrowRight') window.nextPhoto();
     });
+  }
+
+  renderPhotosSection() {
+    const t = i18next.t.bind(i18next);
+    
+    if (!this.report.photos || this.report.photos.length === 0) {
+      return '';
+    }
+
+    // Helper to resolve photo URLs
+    const resolveSrc = (p) => {
+      if (!p) return '';
+      if (typeof p === 'string') return p;
+      const src = p.url || p.path || p.filename || '';
+      if (!src) return '';
+      if (src.startsWith('http')) return src;
+      const backendOrigin = (config.apiBaseUrl || '').replace(/\/api\/v1$/, '') || window.location.origin;
+      return `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
+    };
+
+    // Use the shared photo categorization utility
+    const categorizedPhotos = categorizeAndDedupPhotos(this.report, this.report.citizen_confirmations || []);
+
+    const renderPhotoSection = (title, photos, showMetadata = false) => {
+      if (!photos || photos.length === 0) return '';
+      
+      return `
+        <div class="mb-6">
+          <h3 class="text-lg font-semibold text-dark-gray mb-3">${title} (${photos.length})</h3>
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            ${photos.map((photo, index) => {
+              const src = resolveSrc(photo);
+              if (!src) return '';
+              
+              return `
+                <div class="cursor-pointer group" onclick="window.openPhotoLightbox('${src}', '${photo.metadata?.type || 'unknown'}', '${encodeURIComponent(JSON.stringify(photo.metadata || {}))}')">
+                  <div class="rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center border-2 border-transparent group-hover:border-primary-300 transition-colors">
+                    <img
+                      src="${src}"
+                      alt="${title} ${index + 1}"
+                      class="w-full h-32 md:h-40 object-cover"
+                      style="display:block"
+                      onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22300%22%3e%3crect width=%22100%25%22 height=%22100%25%22 fill=%22%23e5e7eb%22/%3e%3ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%23737474%22 font-size=%2220%22%3eImage unavailable%3c/text%3e%3c/svg%3e'; console.warn('Failed to load image', this.src);"
+                    />
+                  </div>
+                  ${showMetadata && photo.metadata ? `
+                    <div class="mt-2 p-2 bg-gray-50 rounded text-xs">
+                      <div class="font-medium text-primary-600">${photo.metadata.author}</div>
+                      <div class="text-gray-500 mt-1">
+                        ${new Date(photo.metadata.created_at).toLocaleDateString(i18next.language || 'fr')}
+                      </div>
+                      ${photo.metadata.comment ? `
+                        <div class="text-gray-700 mt-1 italic">
+                          "${(photo.metadata.comment || '').length > 50 ? (photo.metadata.comment || '').substring(0, 50) + '...' : (photo.metadata.comment || '')}"
+                        </div>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    return `
+      <div class="card">
+        <h2 class="text-xl font-semibold text-dark-gray mb-4">${t('reports.details.photos')}</h2>
+        ${renderPhotoSection(t('photos.original') || 'Photos originales', categorizedPhotos.originalPhotos, true)}
+        ${renderPhotoSection(t('photos.validation') || 'Photos de validation', categorizedPhotos.validationPhotos, true)}
+        ${renderPhotoSection(t('photos.resolution') || 'Photos de résolution', categorizedPhotos.resolutionPhotos, true)}
+      </div>
+    `;
   }
 
   destroy() {

@@ -1,4 +1,5 @@
 from datetime import datetime
+from utils.time import to_isoutc
 from database import db
 
 
@@ -38,7 +39,7 @@ class IncidentResourceUsage(db.Model):
             "quantity_used": self.quantity_used,
             "unit": self.unit,
             "cost": self.cost,
-            "usage_date": self.usage_date.isoformat(),
+            "usage_date": to_isoutc(self.usage_date),
             "notes": self.notes,
             "allocated_by": self.allocated_by.full_name if self.allocated_by else None
         }

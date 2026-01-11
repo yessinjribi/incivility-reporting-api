@@ -1,4 +1,5 @@
 from datetime import datetime
+from utils.time import to_isoutc
 from database import db
 
 
@@ -27,5 +28,5 @@ class DepartmentBudgetTransaction(db.Model):
             'amount': self.amount,
             'note': self.note,
             'created_by': self.created_by.full_name if self.created_by else None,
-            'created_at': self.created_at.isoformat() if self.created_at else None
+            'created_at': (to_isoutc(self.created_at) if self.created_at else None)
         }

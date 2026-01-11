@@ -5,6 +5,17 @@
 
 import i18next from 'i18next';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+// Ensure Leaflet default marker images load from local imports
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+});
 import apiService from '../../services/api';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
@@ -12,6 +23,7 @@ import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
 import { router } from '../../router/index';
 import { config } from '../../config/index.js';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 export class NearbyReports {
   constructor() {
@@ -19,6 +31,7 @@ export class NearbyReports {
     this.map = null;
     this._reportLayerGroup = null;
     this.categoriesMap = {};
+    this.langSwitcher = new LanguageSwitcher();
   }
 
   async render() {
@@ -33,8 +46,9 @@ export class NearbyReports {
               <h1 class="text-3xl font-bold text-dark-gray">${t('validation.title')}</h1>
               <p class="text-neutral-gray-600 mt-2">${t('validation.subtitle')}</p>
             </div>
-            <div>
-              <button id="nearby-back-btn" class="btn-secondary">◀ ${t('common.back')}</button>
+            <div class="flex items-center gap-3">
+              <div id="nearby-reports-lang-switcher-container"></div>
+              <button id="nearby-back-btn" class="btn-secondary h-10 flex items-center justify-center">◀ ${t('common.back')}</button>
             </div>
           </div>
 
@@ -56,6 +70,15 @@ export class NearbyReports {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
 
+    // Mount language switcher
+    const langContainer = document.getElementById('nearby-reports-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
+
     // Event listeners
     // (Removed distance selector and detect button listeners)
 
@@ -67,7 +90,6 @@ export class NearbyReports {
     await this.loadReports();
     // Expose modal openers for report cards
     window.openValidateModal = (caseId) => this.openValidateModal(caseId);
-    window.openResolveModal = (caseId) => this.openResolveModal(caseId);
     window.openReportPhotos = (caseId) => {
       const r = this.reports.find(x => (x.case_id || x.id || '') + '' === (caseId + ''));
       if (r) this.showPhotosModal(r);
@@ -119,8 +141,8 @@ export class NearbyReports {
       else if (payload && Array.isArray(payload.reports)) all = payload.reports;
       else all = [];
 
-      // Only include statuses relevant for citizen validation
-      const allowedStatuses = ['received', 'validated', 'assigned', 'in_progress'];
+      // Only include reports in 'received' status for citizen validation (citizens should only validate received reports)
+      const allowedStatuses = ['received'];
       this.reports = all.filter(r => allowedStatuses.includes(((r.status||'') + '').toString()));
 
       this.renderReports();
@@ -208,8 +230,7 @@ export class NearbyReports {
             ` : ''}
           </div>
           <div class="flex gap-2 items-center" style="min-width:200px">
-              <button onclick="window.openValidateModal('${report.case_id || report.id}')" class="btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;">${t('validation.popupConfirm')}</button>
-              <button onclick="window.openResolveModal('${report.case_id || report.id}')" class="btn-secondary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;">${t('validation.popupPropose')}</button>
+              <button onclick="window.openValidateModal('${report.case_id || report.id}')" class="btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;line-height:1.1;font-weight:600;text-align:center;white-space:normal;" ${report.status !== 'received' ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>${t('validation.popupConfirm')}</button>
           </div>
         </div>
       </div>
@@ -252,8 +273,7 @@ export class NearbyReports {
           <div class="text-sm text-neutral-gray-600" style="margin-bottom:8px">${(report.municipality_name||report.municipality||'')}${(report.municipality_governorate||report.governorate? ' — ' + (report.municipality_governorate||report.governorate) : '')}</div>
           <div style="display:flex;gap:8px;justify-content:space-between;align-items:center">
             <button class="nearby-view-photos-btn btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;line-height:1.1" ${!(report.photos && report.photos.length) ? 'disabled style="opacity:0.6;pointer-events:none"' : ''}>${i18next.t('heatmap.viewPhotos') || 'Voir photos'}</button>
-            <button onclick="window.openValidateModal('${report.case_id || report.id}')" class="btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;line-height:1.1">${i18next.t('validation.popupConfirm') || 'Confirmer'}</button>
-            <button onclick="window.openResolveModal('${report.case_id || report.id}')" class="btn-secondary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;line-height:1.1">${i18next.t('validation.popupPropose') || 'Proposer'}</button>
+            <button onclick="window.openValidateModal('${report.case_id || report.id}')" class="btn-primary text-sm" style="flex:1;min-width:0;padding:10px 12px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;line-height:1.1" ${report.status !== 'received' ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>${i18next.t('validation.popupConfirm') || 'Confirmer'}</button>
           </div>
         </div>
       `;
@@ -261,7 +281,7 @@ export class NearbyReports {
       const marker = L.marker([lat, lon], {
         icon: L.icon({
           iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
-          shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+          shadowUrl: markerShadow,
           iconSize: [25, 41],
           iconAnchor: [12, 41]
         })
@@ -296,7 +316,53 @@ export class NearbyReports {
   }
 
   // Photos modal for nearby reports
-  showPhotosModal(report) {
+  async showPhotosModal(report) {
+    const t = i18next.t.bind(i18next);
+    
+    // Fetch detailed report data including confirmations
+    let detailedReport = report;
+    try {
+      const response = await apiService.reports.getById(report.case_id || report.id);
+      console.log('[NearbyReports] API response:', response);
+      console.log('[NearbyReports] Response keys:', response ? Object.keys(response) : 'null');
+      console.log('[NearbyReports] Response.data:', response?.data);
+      console.log('[NearbyReports] Response structure check:', {
+        hasOriginalReport: !!response?.original_report,
+        hasConfirmations: !!response?.confirmations,
+        hasData: !!response?.data,
+        hasCitizenConfirmations: !!response?.citizen_confirmations,
+        hasCrowdValidations: !!response?.crowd_validations
+      });
+      
+      // Handle different response structures
+      const actualData = response?.data ?? response;
+      if (actualData && actualData.original_report) {
+        detailedReport = { ...report, ...actualData.original_report };
+        if (actualData.confirmations) {
+          detailedReport.citizen_confirmations = actualData.confirmations;
+          console.log('[NearbyReports] Mapped confirmations from actualData:', actualData.confirmations);
+        }
+      } else if (actualData) {
+        // Response is the report itself
+        detailedReport = { ...report, ...actualData };
+        // Check for confirmations in various possible field names
+        if (actualData.confirmations) {
+          detailedReport.citizen_confirmations = actualData.confirmations;
+        } else if (actualData.citizen_confirmations) {
+          detailedReport.citizen_confirmations = actualData.citizen_confirmations;
+        } else if (actualData.crowd_validations) {
+          detailedReport.citizen_confirmations = actualData.crowd_validations;
+        }
+        console.log('[NearbyReports] Using direct response as report');
+      }
+      console.log('[NearbyReports] Detailed report:', detailedReport);
+      console.log('[NearbyReports] Confirmations field:', detailedReport.citizen_confirmations);
+      console.log('[NearbyReports] Photos array:', detailedReport.photos);
+      console.log('[NearbyReports] Photos with type validation:', detailedReport.photos?.filter(p => p.type === 'validation'));
+    } catch (err) {
+      console.warn('Failed to fetch detailed report data, using cached data', err);
+    }
+    
     const existing = document.getElementById('nearby-photos-modal');
     if (existing) existing.remove();
     const modal = document.createElement('div');
@@ -342,20 +408,56 @@ export class NearbyReports {
       return `${backendOrigin}${src.startsWith('/') ? '' : '/'}${src}`;
     };
 
-    // Categorize photos
-    const originalPhotos = (report.photos || []).filter(p => !p.type || p.type === 'report');
-    // validations: from citizen_confirmations proof_photos
-    const validationPhotos = [];
-    (report.citizen_confirmations || []).forEach(conf => {
-      (conf.proof_photos || []).forEach(pp => validationPhotos.push(pp));
-    });
-    // resolutions: from resolution_submissions photos
-    const resolutionPhotos = [];
-    (report.resolution_submissions || []).forEach(res => {
-      (res.photos || []).forEach(p => resolutionPhotos.push(p));
-    });
+    // Categorize and deduplicate photos across report and confirmations
+    let originalPhotos, validationPhotos, resolutionPhotos;
+    try {
+      const { categorizeAndDedupPhotos } = await import('../../utils/photoUtils');
+      const categorized = categorizeAndDedupPhotos(detailedReport, detailedReport.citizen_confirmations || []);
+      originalPhotos = categorized.originalPhotos;
+      validationPhotos = categorized.validationPhotos;
+      resolutionPhotos = categorized.resolutionPhotos;
+      console.log('[NearbyReports] Categorized photos (deduped):');
+      console.log('  - Original:', originalPhotos.length, originalPhotos);
+      console.log('  - Validation:', validationPhotos.length, validationPhotos);
+      console.log('  - Resolution:', resolutionPhotos.length, resolutionPhotos);
+    } catch (err) {
+      console.error('[NearbyReports] Failed to load photoUtils:', err);
+      originalPhotos = (detailedReport.photos || []).filter(p => !p.type || p.type === 'report').map(photo => ({
+        ...photo,
+        metadata: {
+          author: detailedReport.reporter?.name || 'Anonymous',
+          comment: detailedReport.description || '',
+          created_at: detailedReport.created_at,
+          action_id: 'original'
+        }
+      }));
+      validationPhotos = [];
+      (detailedReport.citizen_confirmations || []).forEach(conf => {
+        const metadata = {
+          author: conf.validator_full_name || 'Anonymous',
+          comment: conf.comment || conf.description || '',
+          created_at: conf.created_at,
+          action_id: conf.action_id
+        };
+        (conf.proof_photos || []).forEach(pp => {
+          validationPhotos.push({
+            ...pp,
+            metadata
+          });
+        });
+      });
+      resolutionPhotos = (detailedReport.photos || []).filter(p => p.type === 'resolution').map(photo => ({
+        ...photo,
+        metadata: {
+          author: detailedReport.reporter?.name || 'Anonymous',
+          comment: photo.comment || '',
+          created_at: photo.created_at || detailedReport.resolved_at,
+          action_id: 'resolution'
+        }
+      }));
+    }
 
-    const section = (title, items) => {
+    const section = (title, items, showMetadata = false) => {
       const wrap = document.createElement('div');
       wrap.style.marginTop = '12px';
       const h = document.createElement('h4');
@@ -372,6 +474,7 @@ export class NearbyReports {
         wrap.appendChild(p);
         return wrap;
       }
+      
       const grid = document.createElement('div');
       grid.style.display = 'grid';
       // smaller thumbnails when there are 1-2 images
@@ -388,14 +491,19 @@ export class NearbyReports {
       items.forEach(it => {
         const src = resolveSrc(it);
         if (!src) return;
+        
         const container = document.createElement('div');
         container.style.width = '100%';
-        // slightly larger square when there's only one image
-        container.style.paddingTop = items.length === 1 ? '100%' : '100%';
         container.style.position = 'relative';
-        container.style.overflow = 'hidden';
-        container.style.borderRadius = '6px';
-        container.style.background = '#f5f5f5';
+        
+        // Photo container
+        const photoContainer = document.createElement('div');
+        // slightly larger square when there's only one image
+        photoContainer.style.paddingTop = items.length === 1 ? '100%' : '100%';
+        photoContainer.style.position = 'relative';
+        photoContainer.style.overflow = 'hidden';
+        photoContainer.style.borderRadius = '6px';
+        photoContainer.style.background = '#f5f5f5';
 
         const img = document.createElement('img');
         img.src = src;
@@ -408,7 +516,90 @@ export class NearbyReports {
         img.style.display = 'block';
         img.style.cursor = 'zoom-in';
         img.addEventListener('click', () => this.showImageViewer(src));
-        container.appendChild(img);
+        photoContainer.appendChild(img);
+        container.appendChild(photoContainer);
+        
+        // Metadata for validation and resolution photos
+        if (showMetadata && it.metadata) {
+          const metadataDiv = document.createElement('div');
+          metadataDiv.style.marginTop = '4px';
+          metadataDiv.style.padding = '6px';
+          metadataDiv.style.background = '#f8f9fa';
+          metadataDiv.style.borderRadius = '4px';
+          metadataDiv.style.fontSize = '11px';
+          metadataDiv.style.lineHeight = '1.3';
+          metadataDiv.style.wordWrap = 'break-word';
+          metadataDiv.style.overflowWrap = 'break-word';
+          
+          const authorSpan = document.createElement('div');
+          authorSpan.style.fontWeight = '600';
+          authorSpan.style.color = '#2563eb';
+          authorSpan.style.wordWrap = 'break-word';
+          authorSpan.style.overflowWrap = 'break-word';
+          authorSpan.textContent = it.metadata.author;
+          
+          const dateSpan = document.createElement('div');
+          dateSpan.style.color = '#666';
+          dateSpan.style.marginTop = '2px';
+          dateSpan.style.wordWrap = 'break-word';
+          dateSpan.style.overflowWrap = 'break-word';
+          // Parse date more robustly - handle both Date objects and ISO strings
+          let dateText = 'Date unavailable';
+          try {
+            const dateValue = it.metadata.created_at;
+            console.log('[NearbyReports] Parsing date:', dateValue, 'type:', typeof dateValue);
+            if (dateValue) {
+              // Handle ISO string format like "2026-01-10T14:22:08.397480Z"
+              let date;
+              if (typeof dateValue === 'string') {
+                // Parse ISO string directly - JavaScript can handle the Z suffix
+                date = new Date(dateValue);
+                console.log('[NearbyReports] Parsed from string:', date, 'valid:', !isNaN(date.getTime()));
+              } else if (dateValue instanceof Date) {
+                date = dateValue;
+                console.log('[NearbyReports] Already a Date object:', date);
+              } else {
+                date = new Date(dateValue);
+                console.log('[NearbyReports] Parsed from unknown type:', date);
+              }
+              
+              if (!isNaN(date.getTime())) {
+                dateText = date.toLocaleString(i18next.language || 'fr', {
+                  year: 'numeric',
+                  month: '2-digit',
+                  day: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                });
+                console.log('[NearbyReports] Formatted date:', dateText);
+              }
+            }
+          } catch (e) {
+            console.error('[NearbyReports] Date parsing error:', e, 'for value:', it.metadata.created_at);
+          }
+          dateSpan.textContent = dateText;
+          
+          const commentDiv = document.createElement('div');
+          commentDiv.style.marginTop = '2px';
+          commentDiv.style.color = '#333';
+          commentDiv.style.wordWrap = 'break-word';
+          commentDiv.style.overflowWrap = 'break-word';
+          commentDiv.style.whiteSpace = 'normal';
+          const commentText = (it.metadata.comment || '').trim();
+          const displayComment = commentText && !commentText.includes('=') ? commentText : '';
+          if (displayComment) {
+            commentDiv.textContent = displayComment;
+          }
+          
+          metadataDiv.appendChild(authorSpan);
+          metadataDiv.appendChild(dateSpan);
+          if (displayComment) {
+            metadataDiv.appendChild(commentDiv);
+          }
+          
+          container.appendChild(metadataDiv);
+        }
+        
         grid.appendChild(container);
       });
 
@@ -417,9 +608,9 @@ export class NearbyReports {
     };
 
     // Append categorized sections with clearer titles
-    content.appendChild(section(i18next.t('photos.original') || 'Photos originales', originalPhotos));
-    content.appendChild(section(i18next.t('photos.validation') || 'Photos de validation', validationPhotos));
-    content.appendChild(section(i18next.t('photos.resolution') || 'Photos de résolution', resolutionPhotos));
+    content.appendChild(section(i18next.t('photos.original') || 'Photos originales', originalPhotos, true));
+    content.appendChild(section(i18next.t('photos.validation') || 'Photos de validation', validationPhotos, true));
+    content.appendChild(section(i18next.t('photos.resolution') || 'Photos de résolution', resolutionPhotos, true));
 
     modal.appendChild(content);
     document.body.appendChild(modal);
@@ -488,7 +679,7 @@ export class NearbyReports {
 
     const toBase64 = (file) => new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
+      reader.onload = () => resolve(reader.result.split(',')[1]);
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
@@ -509,70 +700,12 @@ export class NearbyReports {
         await this.loadReports();
       } catch (err) {
         console.error('Validation failed', err);
-        showToast(t('validation.errors.submitFailed'), 'error');
-      } finally {
-        hideLoading();
-      }
-    });
-  }
-
-  async openResolveModal(caseId) {
-    const t = i18next.t.bind(i18next);
-    const modal = document.createElement('div');
-    modal.className = 'fixed inset-0 bg-black/40 flex items-center justify-center';
-    modal.style.zIndex = '20000';
-    modal.innerHTML = `
-      <div class="bg-white rounded-lg p-6 w-[520px] max-w-full">
-        <h3 class="text-lg font-semibold mb-2">${t('validation.proposeResolution')}</h3>
-        <p class="text-sm text-neutral-gray-600 mb-4">${t('validation.proposeResolutionHint')}</p>
-        <div class="mb-3">
-          <label class="block text-sm font-medium mb-1">${t('reports.photos')}</label>
-          <input id="resolvePhotosInput" type="file" accept="image/*" multiple />
-        </div>
-        <div class="mb-3">
-          <label class="block text-sm font-medium mb-1">${t('validation.comment')}</label>
-          <textarea id="resolveComment" class="input-field w-full" rows="4"></textarea>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button id="resolveCancel" class="btn-secondary">${t('common.cancel')}</button>
-          <button id="resolveSubmit" class="btn-primary">${t('validation.submitResolution')}</button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-    const cleanup = () => { try { modal.remove(); } catch (e) {} };
-    document.getElementById('resolveCancel').addEventListener('click', cleanup);
-
-    const toBase64 = (file) => new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-
-    document.getElementById('resolveSubmit').addEventListener('click', async () => {
-      const files = Array.from(document.getElementById('resolvePhotosInput').files || []);
-      const comment = document.getElementById('resolveComment').value || '';
-      if (!files.length) {
-        showToast(t('validation.errors.photosRequired'), 'error');
-        return;
-      }
-      if (!comment.trim()) {
-        showToast(t('validation.errors.commentRequired'), 'error');
-        return;
-      }
-      showLoading();
-      try {
-        const photos = await Promise.all(files.map(async (f) => ({ data: await toBase64(f), filename: f.name })));
-        const payload = { photos, comment };
-        const res = await apiService.reports.resolve(caseId, payload);
-        showToast(t('validation.success.resolved'), 'success');
-        cleanup();
-        await this.loadReports();
-      } catch (err) {
-        console.error('Resolution submit failed', err);
-        showToast(t('validation.errors.submitFailed'), 'error');
+        const errorMessage = err?.response?.data?.message || err?.message || '';
+        if (errorMessage.includes('cannot validate your own reports') || errorMessage.includes('cannot validate their own reports')) {
+          showToast(t('validation.errors.selfValidation'), 'error');
+        } else {
+          showToast(t('validation.errors.submitFailed'), 'error');
+        }
       } finally {
         hideLoading();
       }
@@ -585,7 +718,6 @@ export class NearbyReports {
       this.map = null;
     }
     delete window.openValidateModal;
-    delete window.openResolveModal;
   }
 }
 

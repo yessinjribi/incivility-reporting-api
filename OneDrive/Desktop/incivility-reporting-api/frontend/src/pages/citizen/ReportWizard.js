@@ -12,6 +12,7 @@ import apiService from '../../services/api.js';
 import { router } from '../../router/index.js';
 import { authService } from '../../services/auth.js';
 import { config } from '../../config/index.js';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher.js';
 import { saveWizardDraft, loadWizardDraft, clearWizardDraft, setWizardRedirect, hasWizardRedirect, consumeWizardRedirect } from '../../utils/wizardStorage.js';
 
 const GOVERNORATE_COORDINATES = {
@@ -118,6 +119,7 @@ export class ReportWizard {
     this.app = null;
     this.currentStep = 1;
     this.totalSteps = 6;
+    this.langSwitcher = new LanguageSwitcher();
     this.formData = {
       municipality_id: null,
       governorate_key: null,
@@ -234,6 +236,8 @@ export class ReportWizard {
   }
 
   async init() {
+    console.log('[ReportWizard] Initializing...');
+    
     this.app = document.getElementById('app');
     if (!this.app) {
       return;
@@ -289,6 +293,15 @@ export class ReportWizard {
     }
     this.app.innerHTML = await this.render();
 
+    // Mount language switcher
+    const langContainer = document.getElementById('report-wizard-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
+
     await Promise.all([this.loadMunicipalities(), this.loadCategories()]);
 
     this.renderStep();
@@ -301,12 +314,16 @@ export class ReportWizard {
     return `
       <div class="min-h-screen bg-light-gray py-8">
         <div class="max-w-4xl mx-auto px-4">
-          <div class="mb-8">
-            <button onclick="history.back()" class="text-primary-blue hover:text-blue-700 mb-4">
-              ← ${t('common.back')}
-            </button>
-            <h1 class="text-3xl font-bold text-dark-gray">${t('reports.create.title')}</h1>
-            <p class="text-neutral-gray-600 mt-2">${t('reports.create.subtitle')}</p>
+          <!-- Header with Language Selector -->
+          <div class="mb-8 flex items-center justify-between">
+            <div>
+              <button onclick="history.back()" class="text-primary-blue hover:text-blue-700 mb-4">
+                ← ${t('common.back')}
+              </button>
+              <h1 class="text-3xl font-bold text-dark-gray">${t('reports.create.title')}</h1>
+              <p class="text-neutral-gray-600 mt-2">${t('reports.create.subtitle')}</p>
+            </div>
+            <div id="report-wizard-lang-switcher-container"></div>
           </div>
 
           <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
@@ -912,7 +929,11 @@ export class ReportWizard {
     switch (this.currentStep) {
       case 1:
         stepContent.innerHTML = this.renderSubmissionModeStep();
-        this.attachSubmissionModeHandlers();
+        console.log('[DEBUG] Step 1 rendered, calling attachSubmissionModeHandlers');
+        // Use setTimeout to ensure DOM is ready
+        setTimeout(() => {
+          this.attachSubmissionModeHandlers();
+        }, 0);
         break;
       case 2:
         stepContent.innerHTML = this.renderMunicipalityStep();
@@ -1009,54 +1030,74 @@ export class ReportWizard {
                 <span class="block font-semibold text-dark-gray">${t('reports.create.privacyLoginLabel')}</span>
                 <span class="text-sm text-neutral-gray-600">${t('reports.create.privacyLoginHint')}</span>
                 ${!loggedIn && accountSelected ? `<span class="block text-xs text-red-600 mt-2">${t('reports.create.loginRedirecting')}</span>` : ''}
-                ${!loggedIn ? `<div class="mt-3"><button type="button" id="privacy-login-cta" class="px-3 py-2 bg-primary-500 text-white rounded text-sm">${t('reports.create.privacyLoginCta')}</button></div>` : ''}
               </div>
             </div>
           </button>
         </div>
-        ${!loggedIn ? `<p class="text-sm text-neutral-gray-600 mt-4">${t('reports.create.accountModeHint')}</p>` : ''}
       </div>
     `;
   }
 
   attachSubmissionModeHandlers() {
+    console.log('[DEBUG] attachSubmissionModeHandlers called');
     const anonymousBtn = document.getElementById('mode-choice-anonymous');
     const accountBtn = document.getElementById('mode-choice-account');
+    console.log('[DEBUG] anonymousBtn:', anonymousBtn);
+    console.log('[DEBUG] accountBtn:', accountBtn);
 
-    anonymousBtn?.addEventListener('click', () => {
-      this.isAnonymous = true;
-      if (this.currentStep < 2) {
-        this.currentStep = 2;
-      }
-      this.syncPathWithState();
-      this.persistDraft();
-      this.renderStep();
-      window.scrollTo(0, 0);
-    });
-
-    accountBtn?.addEventListener('click', () => {
-      this.isAnonymous = false;
-      // ensure we advance to step 2 when choosing account mode so resume goes to step 2
-      if (this.currentStep < 2) {
-        this.currentStep = 2;
-      }
-      this.syncPathWithState();
-      this.persistDraft({
-        targetMode: 'account',
-        currentStep: this.currentStep
-      });
-      this.updateNavigationButtons();
-      if (authService.isLoggedIn()) {
+    if (anonymousBtn) {
+      anonymousBtn.addEventListener('click', () => {
+        console.log('[DEBUG] Anonymous button clicked');
+        this.isAnonymous = true;
         if (this.currentStep < 2) {
           this.currentStep = 2;
         }
+        this.syncPathWithState();
+        this.persistDraft();
         this.renderStep();
         window.scrollTo(0, 0);
-        return;
-      }
+      });
+      console.log('[DEBUG] Anonymous button listener attached');
+    }
 
-      this.initiateLoginRedirect(2);
-    });
+    if (accountBtn) {
+      accountBtn.addEventListener('click', (e) => {
+        console.log('[DEBUG] Account button CLICKED!');
+        console.log('[DEBUG] Event:', e);
+        console.log('[DEBUG] this:', this);
+        console.log('[DEBUG] authService:', authService);
+        
+        this.isAnonymous = false;
+        // ensure we advance to step 2 when choosing account mode so resume goes to step 2
+        if (this.currentStep < 2) {
+          this.currentStep = 2;
+        }
+        this.syncPathWithState();
+        this.persistDraft({
+          targetMode: 'account',
+          currentStep: this.currentStep
+        });
+        this.updateNavigationButtons();
+        
+        console.log('[DEBUG] isLoggedIn result:', authService.isLoggedIn());
+        if (authService.isLoggedIn()) {
+          console.log('[DEBUG] User is logged in, proceeding to step 2');
+          if (this.currentStep < 2) {
+            this.currentStep = 2;
+          }
+          this.renderStep();
+          window.scrollTo(0, 0);
+          return;
+        }
+
+        console.log('[DEBUG] User not logged in, calling initiateLoginRedirect');
+        this.initiateLoginRedirect(2);
+        console.log('[DEBUG] initiateLoginRedirect returned');
+      });
+      console.log('[DEBUG] Account button listener attached');
+    } else {
+      console.error('[DEBUG] Account button NOT FOUND!');
+    }
 
     // CTA button inside the account card (explicit sign-in)
     const privacyLoginCta = document.getElementById('privacy-login-cta');
@@ -1197,27 +1238,36 @@ export class ReportWizard {
   }
 
   initiateLoginRedirect(resumeStep = this.currentStep) {
+    console.log('[REDIRECT] initiateLoginRedirect called with step:', resumeStep);
+    console.log('[REDIRECT] pendingLoginRedirect:', this.pendingLoginRedirect);
     if (this.pendingLoginRedirect) {
+      console.log('[REDIRECT] pendingLoginRedirect is true, returning');
       return;
     }
     const t = i18next.t.bind(i18next);
     this.pendingLoginRedirect = true;
     this.preserveDraftOnLeave = true;
-    setWizardRedirect('/citizen/reports/new', {
-      currentStep: resumeStep,
-      wizardResume: true,
-      isAnonymous: false
-    });
-    showToast(t('reports.create.loginRedirecting'), 'info');
-    setTimeout(() => {
-      try {
-        router.navigate('/auth/login');
-      } catch (error) {
-        console.warn('Router navigation to login failed, using hard redirect.', error);
-      } finally {
-        window.location.assign('/auth/login');
-      }
-    }, 50);
+    console.log('[REDIRECT] Calling setWizardRedirect');
+    try {
+      setWizardRedirect('/citizen/reports/new', {
+        currentStep: resumeStep,
+        wizardResume: true,
+        isAnonymous: false
+      });
+      console.log('[REDIRECT] setWizardRedirect completed');
+    } catch (error) {
+      console.error('[REDIRECT] setWizardRedirect error:', error);
+    }
+    console.log('[REDIRECT] Showing toast');
+    try {
+      showToast(t('reports.create.loginRedirecting'), 'info');
+      console.log('[REDIRECT] Toast shown');
+    } catch (error) {
+      console.error('[REDIRECT] showToast error:', error);
+    }
+    console.log('[REDIRECT] REDIRECTING NOW with window.location.href');
+    window.location.href = '/auth/login';
+    console.log('[REDIRECT] window.location.href executed (this may not print)');
   }
 
   renderLocationStep() {
@@ -1285,7 +1335,7 @@ export class ReportWizard {
   renderCategoryStep() {
     const t = i18next.t.bind(i18next);
 
-    if (!this.categories.length) {
+    if (!this.categories || !this.categories.length) {
       return `
         <div class="text-center py-12 text-neutral-gray-500">
           ${t('reports.create.errors.loadCategoriesFailed')}

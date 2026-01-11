@@ -47,15 +47,15 @@ html[lang="ar"] .leaflet-top.leaflet-right {
 /* Custom components */
 @layer components {
   .btn-primary {
-    @apply bg-primary-400 hover:bg-primary-500 text-[#F5F2F2] font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-sm hover:shadow-md;
+    @apply bg-primary-400 hover:bg-primary-500 text-[#F5F2F2] font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-sm hover:shadow-md flex items-center justify-center;
   }
   
   .btn-secondary {
-    @apply bg-secondary-500 hover:bg-secondary-600 text-[#F5F2F2] font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-sm hover:shadow-md;
+    @apply bg-secondary-500 hover:bg-secondary-600 text-[#F5F2F2] font-semibold py-3 px-6 rounded-lg transition duration-200 shadow-sm hover:shadow-md flex items-center justify-center;
   }
   
   .btn-outline {
-    @apply border-2 border-primary-400 text-primary-400 hover:bg-primary-400 hover:text-white font-semibold py-3 px-6 rounded-lg transition duration-200;
+    @apply border-2 border-primary-400 text-primary-400 hover:bg-primary-400 hover:text-white font-semibold py-3 px-6 rounded-lg transition duration-200 flex items-center justify-center;
   }
 
   .approval-btn {
@@ -97,13 +97,19 @@ html[lang="ar"] .leaflet-top.leaflet-right {
 
 /* Loading spinner */
 .spinner {
-  border: 3px solid rgba(254, 176, 93, 0.3);
+  border: 2px solid rgba(254, 176, 93, 0.3);
   border-top-color: #FEB05D;
   border-radius: 50%;
-  width: 40px;
-  height: 40px;
+  width: 20px;
+  height: 20px;
   animation: spin 0.8s linear infinite;
 }
+
+/* Small helper to ensure spinner aligns nicely when placed inside buttons */
+.spinner-inline {
+  display: inline-block;
+  vertical-align: middle;
+} 
 
 @keyframes spin {
   to {

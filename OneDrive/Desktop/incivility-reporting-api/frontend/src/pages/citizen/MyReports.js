@@ -10,6 +10,7 @@ import { formatDate, getRelativeTime } from '../../utils/dateFormatter';
 import { showToast } from '../../utils/toast';
 import { showLoading, hideLoading } from '../../utils/loading';
 import { router } from '../../router/index.js';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 
 export const MyReports = {
   reports: [],
@@ -18,6 +19,7 @@ export const MyReports = {
     search: '',
     sortBy: 'date_desc'
   },
+  langSwitcher: new LanguageSwitcher(),
 
   async render() {
     const t = i18next.t.bind(i18next);
@@ -31,9 +33,12 @@ export const MyReports = {
               <h1 class="text-3xl font-bold text-dark-gray">${t('reports.myReports.title')}</h1>
               <p class="text-neutral-gray-600 mt-2">${t('reports.myReports.subtitle')}</p>
             </div>
-            <button onclick="window.router.navigateTo('/citizen/reports/new')" class="btn-primary">
-              + ${t('reports.myReports.newReport')}
-            </button>
+            <div class="flex items-center gap-3">
+              <div id="my-reports-lang-switcher-container"></div>
+              <button onclick="window.router.navigateTo('/citizen/reports/new')" class="btn-primary">
+                + ${t('reports.myReports.newReport')}
+              </button>
+            </div>
           </div>
 
           <!-- Filters -->
@@ -73,6 +78,15 @@ export const MyReports = {
   async init() {
     const app = document.getElementById('app');
     app.innerHTML = await this.render();
+
+    // Mount language switcher
+    const langContainer = document.getElementById('my-reports-lang-switcher-container');
+    if (langContainer) {
+      langContainer.innerHTML = this.langSwitcher.render();
+      setTimeout(() => {
+        this.langSwitcher.mount();
+      }, 0);
+    }
 
     // Attach event listeners
     document.getElementById('searchInput')?.addEventListener('input', (e) => {

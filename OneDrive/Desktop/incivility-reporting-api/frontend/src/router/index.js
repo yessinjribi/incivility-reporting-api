@@ -15,7 +15,7 @@ import { MayorDashboard } from '../pages/mayor/MayorDashboard.js';
 import { MayorAnalytics } from '../pages/mayor/MayorAnalyticsClean.js';
 import { MayorBudget } from '../pages/mayor/Budget.js';
 import MayorReportDetails from '../pages/mayor/ReportDetails.js';
-import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.js';
+import { DepartmentHeadDashboard } from '../pages/deptHead/DepartmentHeadDashboard.clean.js';
 import DeptHeadIncidentDetails from '../pages/deptHead/IncidentDetails.js';
 import WorkerDashboard from '../pages/worker/WorkerDashboard.js';
 import WorkerIncidentDetails from '../pages/worker/IncidentDetails.js';
@@ -119,7 +119,7 @@ class Router {
       const deptHeadIncidentMatch = lookupPath.match(/^\/dept-head\/incidents\/([^/]+)$/);
       const workerTaskMatch = lookupPath.match(/^\/worker\/tasks\/([^/]+)$/);
       if (citizenReportMatch) {
-        params.reportId = citizenReportMatch[1];
+        params.reportId = (citizenReportMatch[1] || '').replace(/:\d+$/, '');
         route = {
           PageClass: ReportDetails,
           requiresAuth: true,
@@ -127,7 +127,7 @@ class Router {
           params
         };
       } else if (mayorReportMatch) {
-        params.reportId = mayorReportMatch[1];
+        params.reportId = (mayorReportMatch[1] || '').replace(/:\d+$/, '');
         route = {
           PageClass: MayorReportDetails,
           requiresAuth: true,
@@ -135,7 +135,7 @@ class Router {
           params
         };
       } else if (deptHeadIncidentMatch) {
-        params.reportId = deptHeadIncidentMatch[1];
+        params.reportId = (deptHeadIncidentMatch[1] || '').replace(/:\d+$/, '');
         route = {
           PageClass: DeptHeadIncidentDetails,
           requiresAuth: true,
@@ -143,7 +143,7 @@ class Router {
           params
         };
       } else if (workerTaskMatch) {
-        params.reportId = workerTaskMatch[1];
+        params.reportId = (workerTaskMatch[1] || '').replace(/:\d+$/, '');
         route = {
           PageClass: WorkerIncidentDetails,
           requiresAuth: true,

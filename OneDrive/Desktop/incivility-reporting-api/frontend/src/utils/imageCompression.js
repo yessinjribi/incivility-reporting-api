@@ -52,7 +52,7 @@ export const compressImage = async (file, options = {}) => {
         canvas.toBlob(
           (blob) => {
             if (!blob) {
-              reject(new Error('Failed to compress image'));
+              reject(new Error(t('common.errors.imageCompressionFailed')));
               return;
             }
             
@@ -75,7 +75,7 @@ export const compressImage = async (file, options = {}) => {
         );
       };
       
-      img.onerror = () => reject(new Error('Failed to load image'));
+      img.onerror = () => reject(new Error(t('common.errors.imageLoadFailed')));
       img.src = e.target.result;
     };
     

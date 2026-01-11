@@ -41,13 +41,15 @@ def create_app(config_class=None):
     # returns a proper 200 with Access-Control headers for API routes.
     allowed_origins = [
         "http://127.0.0.1:5173",
-        "http://localhost:5173"
+        "http://localhost:5173",
+        "http://127.0.0.1:5174",
+        "http://localhost:5174"
     ]
     # In development, apply permissive CORS to all routes so the dev frontend receives headers.
-    # Use wildcard origins for convenience during local development. If you rely on
-    # credentialed requests (cookies), change this to explicit origins and enable
-    # supports_credentials=True.
-    CORS(app, resources={r"/*": {"origins": "*"}},
+    # Prefer explicit origin list instead of wildcard to avoid preflight issues when
+    # the frontend dev server uses a different port (e.g., 5174).
+    cors_origins = allowed_origins if app.config.get('ENV') == 'production' else allowed_origins + ["*"]
+    CORS(app, resources={r"/*": {"origins": cors_origins}},
          supports_credentials=False,
          methods=["GET", "HEAD", "POST", "OPTIONS", "PUT", "PATCH", "DELETE"],
          allow_headers=["Content-Type", "Authorization", "X-Requested-With", "Accept"])

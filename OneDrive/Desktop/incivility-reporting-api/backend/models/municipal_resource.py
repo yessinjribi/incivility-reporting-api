@@ -1,4 +1,5 @@
 from datetime import datetime
+from utils.time import to_isoutc
 from database import db
 from models.enums import ResourceType
 
@@ -59,6 +60,6 @@ class MunicipalResource(db.Model):
             "mileage": self.mileage,
             "current_value": self.current_value,
             "is_active": self.is_active,
-            "last_maintenance_date": self.last_maintenance_date.isoformat() if self.last_maintenance_date else None,
-            "next_maintenance_due": self.next_maintenance_due.isoformat() if self.next_maintenance_due else None
+            "last_maintenance_date": (to_isoutc(self.last_maintenance_date) if self.last_maintenance_date else None),
+            "next_maintenance_due": (to_isoutc(self.next_maintenance_due) if self.next_maintenance_due else None)
         }

@@ -58,9 +58,9 @@ export class LoginPage {
               <!-- Remember me / Forgot password removed per request -->
 
               <!-- Submit Button -->
-              <button type="submit" id="submit-btn" class="w-full btn-primary">
+              <button type="submit" id="submit-btn" class="w-full btn-primary h-10">
                 ${t('auth.login_btn')}
-              </button>
+              </button> 
 
               <!-- Sign Up Link -->
               <p class="text-center text-sm text-neutral-600">
@@ -107,6 +107,10 @@ export class LoginPage {
         // Store tokens
         authService.login(access_token, refresh_token, 'citizen');
 
+        // Reset button state before redirect
+        submitBtn.disabled = false;
+        submitBtn.textContent = t('auth.login_btn');
+
         // Show success message
         showToast(t('common.success'), 'success');
 
@@ -129,6 +133,11 @@ export class LoginPage {
   }
 
   destroy() {
-    // Cleanup
+    // Reset button state if component is destroyed
+    const submitBtn = document.getElementById('submit-btn');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = this.t ? this.t('auth.login_btn') : 'Se connecter';
+    }
   }
 }

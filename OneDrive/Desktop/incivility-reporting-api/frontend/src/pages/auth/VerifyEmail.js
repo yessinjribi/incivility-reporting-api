@@ -67,7 +67,7 @@ export class VerifyEmailPage {
                 <p class="text-xs text-neutral-500 mt-2" id="code-expiry">${expiryText}</p>
               </div>
 
-              <button type="submit" class="w-full btn-primary" id="submit-code-btn">
+              <button type="submit" class="w-full btn-primary h-10" id="submit-code-btn">
                 ${t('auth.submit_code')}
               </button>
             </form>
@@ -76,7 +76,7 @@ export class VerifyEmailPage {
               <p id="attempts-left" class="text-sm text-neutral-500">${attemptsLabel}</p>
               <button
                 id="resend-code-btn"
-                class="btn-outline w-full"
+                class="btn-outline w-full h-10"
                 ${this.remainingAttempts <= 0 ? 'disabled' : ''}
               >
                 ${t('auth.resend_email')}

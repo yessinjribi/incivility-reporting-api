@@ -115,25 +115,20 @@ class OriginalReportSchema(Schema):
     created_at = fields.DateTime()
     updated_at = fields.DateTime()
     reporter = fields.Dict()
+    resolution_submissions = fields.List(fields.Dict(), dump_only=True)
 
 
 class ConfirmationEntrySchema(Schema):
     validator_full_name = fields.String()
     proof_photos = fields.List(fields.Dict())
-    created_at = fields.DateTime()
-
-
-class ResolutionEntrySchema(Schema):
-    citizen_full_name = fields.String()
-    photos = fields.List(fields.Dict())
-    comment = fields.String()
-    created_at = fields.DateTime()
+    created_at = fields.DateTime(allow_none=True)
+    comment = fields.String(allow_none=True)
+    description = fields.String(allow_none=True)
 
 
 class ReportCompositeSchema(Schema):
     original_report = fields.Nested(OriginalReportSchema)
     confirmations = fields.List(fields.Nested(ConfirmationEntrySchema))
-    resolutions = fields.List(fields.Nested(ResolutionEntrySchema))
 
 
 class HeatmapClusterSchema(Schema):
@@ -164,41 +159,18 @@ class CitizenValidationSchema(Schema):
     validation_details = fields.Dict()
 
 
-class CitizenResolutionCommentSchema(Schema):
-    case_id = fields.String()
-    title = fields.String()
-    description = fields.String()
-    municipality = fields.String()
-    category = fields.String()
-    status = fields.String()
-    created_at = fields.DateTime()
-    resolution_details = fields.Dict()
-
-
 def _ensure_photo_collection(photos):
     collection = photos or []
     if len(collection) == 0:
-        raise ValidationError("At least one photo is required", field_name="photos")
+        abort(400, message="At least one photo is required")
     if len(collection) > Config.MAX_PHOTOS_PER_REPORT:
-        raise ValidationError(
-            f"No more than {Config.MAX_PHOTOS_PER_REPORT} photos are allowed",
-            field_name="photos"
-        )
+        abort(400, message=f"No more than {Config.MAX_PHOTOS_PER_REPORT} photos are allowed")
 
 
 class ReportConfirmationSchema(Schema):
     photos = fields.List(fields.Nested(PhotoPayloadSchema), required=True)
     description = fields.Str(validate=Length(max=Config.MAX_DESCRIPTION_LENGTH), allow_none=True)
     comment = fields.Str(required=False, allow_none=True)
-
-    @validates_schema
-    def validate_photos(self, data, **kwargs):
-        _ensure_photo_collection(data.get("photos"))
-
-
-class ReportResolutionSchema(Schema):
-    photos = fields.List(fields.Nested(PhotoPayloadSchema), required=True)
-    comment = fields.Str(required=True, validate=Length(max=Config.MAX_DESCRIPTION_LENGTH))
 
     @validates_schema
     def validate_photos(self, data, **kwargs):
@@ -264,7 +236,8 @@ def _serialize_report(report: Report, include_priority: bool = False, include_me
         "severity": report.severity,
         "created_at": report.created_at,
         "updated_at": report.updated_at,
-        "reporter": reporter_info
+        "reporter": reporter_info,
+        "resolution_submissions": getattr(report, 'resolution_submissions', []) or []
     }
     base["category"] = report.category.key
     # Always include priority_score (may be None) so frontend can display it directly
@@ -272,40 +245,40 @@ def _serialize_report(report: Report, include_priority: bool = False, include_me
     if include_priority:
         base["department"] = report.category.department_key.value
     if include_metadata:
-        # Sort confirmations and resolutions by created_at in descending order (newest first)
-        confirmations = report.citizen_confirmations or []
-        resolutions = report.resolution_submissions or []
-        
-        # Sort by created_at timestamp descending
-        sorted_confirmations = sorted(confirmations, key=lambda x: x.get("created_at", ""), reverse=True)
-        sorted_resolutions = sorted(resolutions, key=lambda x: x.get("created_at", ""), reverse=True)
-        
-        # Format confirmations to include only required fields
-        formatted_confirmations = [
-            {
-                "validator_full_name": conf.get("validator_full_name"),
-                "proof_photos": conf.get("proof_photos", []),
-                "created_at": _parse_iso_string(conf.get("created_at"))
+        try:
+            # Sort confirmations by created_at in descending order (newest first)
+            confirmations = report.citizen_confirmations or []
+            
+            # Sort by created_at timestamp descending - handle missing/invalid dates
+            def safe_get_date(conf):
+                date_str = conf.get("created_at", "")
+                return date_str if date_str else "1900-01-01T00:00:00Z"
+            
+            sorted_confirmations = sorted(confirmations, key=safe_get_date, reverse=True)
+            
+            # Format confirmations to include only required fields
+            formatted_confirmations = [
+                {
+                    "validator_full_name": conf.get("validator_full_name"),
+                    "proof_photos": conf.get("proof_photos", []),
+                    # Convert created_at to datetime when possible so marshmallow DateTime can serialize it
+                    "created_at": _parse_iso_string(conf.get("created_at")),
+                    "comment": conf.get("comment"),
+                    "description": conf.get("description")
+                }
+                for conf in sorted_confirmations
+            ]
+            
+            return {
+                "original_report": base,
+                "confirmations": formatted_confirmations
             }
-            for conf in sorted_confirmations
-        ]
-        
-        # Format resolutions to include only required fields
-        formatted_resolutions = [
-            {
-                "citizen_full_name": res.get("citizen_full_name"),
-                "photos": res.get("photos", []),
-                "comment": res.get("comment"),
-                "created_at": _parse_iso_string(res.get("created_at"))
-            }
-            for res in sorted_resolutions
-        ]
-        
-        return {
-            "original_report": base,
-            "confirmations": formatted_confirmations,
-            "resolutions": formatted_resolutions
-        }
+        except Exception as e:
+            print(f"Error serializing metadata: {e}")
+            import traceback
+            traceback.print_exc()
+            # Return without metadata if there's an error
+            return base
     return base
 
 
@@ -329,6 +302,10 @@ def _compute_photo_hash_from_file(photo: dict) -> str | None:
 def _existing_photo_hashes(report: Report) -> set[str]:
     hashes = set()
     for photo in (report.photos or []):
+        # For confirmations, allow duplicates of original and validation photos
+        # Only prevent duplicates against resolution photos
+        if photo.get("type") in ("validation", "report"):
+            continue
         digest = photo.get("hash") or _compute_photo_hash_from_file(photo)
         if digest:
             hashes.add(digest)
@@ -358,25 +335,33 @@ def _prevent_duplicate_photos(report: Report, stored_photos: list[dict]):
             continue
         if digest in existing_hashes or digest in seen:
             _cleanup_stored_photos(stored_photos)
-            raise ValidationError(
-                "A submitted photo was already uploaded for this report",
-                field_name="photos"
-            )
+            abort(400, message="A submitted photo was already uploaded for this report")
         seen.add(digest)
 
 
 def _get_report_or_404(case_id: str) -> Report:
-    report = (
-        Report.query.options(
-            joinedload(Report.reporter_citizen),
-            joinedload(Report.municipality),
-            joinedload(Report.category)
+    print(f"Looking up report {case_id}")
+    try:
+        report = (
+            Report.query.options(
+                joinedload(Report.reporter_citizen),
+                joinedload(Report.municipality),
+                joinedload(Report.category)
+            )
+            .filter_by(case_id=case_id)
+            .first()
         )
-        .filter_by(case_id=case_id)
-        .first()
-    )
+    except Exception as e:
+        print(f"Error querying report {case_id}: {e}")
+        import traceback
+        traceback.print_exc()
+        abort(500, message="Internal server error while fetching report")
+
     if not report:
+        print(f"Report {case_id} not found")
         abort(404, message="Report not found")
+    status_value = getattr(report.status, 'value', report.status)
+    print(f"Found report {case_id}: status={status_value}")
     return report
 
 
@@ -540,8 +525,25 @@ class ReportDetailResource(MethodView):
     @jwt_required(optional=True)
     @blp.response(200, ReportCompositeSchema)
     def get(self, case_id):
-        report = _get_report_or_404(case_id)
-        return _serialize_report(report, include_priority=True, include_metadata=True)
+        try:
+            report = _get_report_or_404(case_id)
+            # Debug: print types and sample values for datetime-like fields
+            try:
+                print(f"report.created_at type={type(report.created_at)} value={report.created_at}")
+                print(f"report.updated_at type={type(report.updated_at)} value={report.updated_at}")
+                print(f"photos sample: {report.photos[:2] if report.photos else 'none'}")
+                print(f"citizen_confirmations sample: {report.citizen_confirmations[:2] if report.citizen_confirmations else 'none'}")
+            except Exception as e:
+                print(f"Error while inspecting report fields: {e}")
+            result = _serialize_report(report, include_priority=True, include_metadata=True)
+            confirmations_count = len(result.get('confirmations', [])) if isinstance(result, dict) else 0
+            print(f"Serialized report for {case_id}: confirmations count = {confirmations_count}")
+            return result
+        except Exception as e:
+            print(f"Error in ReportDetailResource.get for {case_id}: {e}")
+            import traceback
+            traceback.print_exc()
+            raise
 
 
 @blp.route("/<string:case_id>/confirm")
@@ -550,84 +552,66 @@ class ReportConfirmationResource(MethodView):
     @blp.arguments(ReportConfirmationSchema)
     @blp.response(200, ReportCompositeSchema)
     def post(self, payload, case_id):
-        citizen = _get_authenticated_citizen()
-        report = _get_report_or_404(case_id)
+        try:
+            citizen = _get_authenticated_citizen()
+            report = _get_report_or_404(case_id)
+            
+            print(f"Confirming report {case_id}: status={report.status}, reporter={report.reporter_citizen_id}, validator={citizen.id}")
+            
+            # Only allow validation of reports with RECEIVED status
+            if report.status != ReportStatus.RECEIVED:
+                print(f"Report status is {report.status}, not RECEIVED")
+                abort(400, message="You can only validate reports that are in 'received' status")
 
-        stored_photos = persist_report_photos(payload["photos"])
-        _prevent_duplicate_photos(report, stored_photos)
-        report.photos = (report.photos or []) + stored_photos
+            stored_photos = persist_report_photos(payload["photos"])
+            _prevent_duplicate_photos(report, stored_photos)
+            
+            # Mark photos as validation type
+            for photo in stored_photos:
+                photo["type"] = "validation"
+            
+            report.photos = (report.photos or []) + stored_photos
 
-        proof_photos = [
-            {
-                "url": photo["url"],
-                "type": photo.get("type"),
-                "storage_provider": photo.get("storage_provider"),
-                "created_at": photo.get("created_at")
-            }
-            for photo in stored_photos
-        ]
-        previous_priority = report.priority_score
-        report.add_citizen_confirmation(
-            citizen.id,
-            citizen.full_name,
-            proof_photos,
-            comment=payload.get("comment"),
-            description=payload.get("description"),
-            previous_priority=previous_priority,
-            new_priority=None
-        )
-        report.priority_score = _calculate_citizen_confirmation_priority(report)
-        last_validation = report.citizen_confirmations[-1]
-        last_validation["previous_priority"] = previous_priority
-        last_validation["new_priority"] = report.priority_score
-        db.session.commit()
-        db.session.refresh(report)
-        return _serialize_report(report, include_priority=True, include_metadata=True)
+            proof_photos = [
+                {
+                    "url": photo["url"],
+                    "type": photo.get("type"),
+                    "storage_provider": photo.get("storage_provider"),
+                    "created_at": photo.get("created_at")
+                }
+                for photo in stored_photos
+            ]
+            previous_priority = report.priority_score
+            try:
+                report.add_citizen_confirmation(
+                    citizen.id,
+                    citizen.full_name,
+                    proof_photos,
+                    comment=payload.get("comment"),
+                    description=payload.get("description"),
+                    previous_priority=previous_priority,
+                    new_priority=None
+                )
+            except ValueError as e:
+                if "cannot validate their own reports" in str(e):
+                    abort(400, message="You cannot validate your own reports")
+                raise
+            report.priority_score = _calculate_citizen_confirmation_priority(report)
+            last_validation = report.citizen_confirmations[-1]
+            last_validation["previous_priority"] = previous_priority
+            last_validation["new_priority"] = report.priority_score
+            db.session.commit()
+            db.session.refresh(report)
+            return _serialize_report(report, include_priority=True, include_metadata=True)
+        except Exception as e:
+            print(f"Error in ReportConfirmationResource.post: {e}")
+            import traceback
+            traceback.print_exc()
+            db.session.rollback()
+            raise
 
 
 @blp.route("/<string:case_id>/resolve")
-class ReportResolutionResource(MethodView):
-    @jwt_required()
-    @blp.arguments(ReportResolutionSchema)
-    @blp.response(200, ReportCompositeSchema)
-    def post(self, payload, case_id):
-        citizen = _get_authenticated_citizen()
-        report = _get_report_or_404(case_id)
-
-        stored_photos = persist_report_photos(payload["photos"])
-        _prevent_duplicate_photos(report, stored_photos)
-        report.photos = (report.photos or []) + stored_photos
-
-        resolution_photos = [
-            {
-                "url": photo["url"],
-                "type": photo.get("type"),
-                "storage_provider": photo.get("storage_provider"),
-                "created_at": photo.get("created_at")
-            }
-            for photo in stored_photos
-        ]
-        previous_priority = report.priority_score
-        report.add_resolution_submission(
-            citizen.id,
-            citizen.full_name,
-            resolution_photos,
-            payload["comment"],
-            previous_priority=previous_priority,
-            new_priority=None
-        )
-        report.priority_score = current_app.config.get(
-            "REPORT_RESOLUTION_PRIORITY_RESET",
-            Config.REPORT_RESOLUTION_PRIORITY_RESET
-        )
-        last_submission = report.resolution_submissions[-1]
-        last_submission["previous_priority"] = previous_priority
-        last_submission["new_priority"] = report.priority_score
-        db.session.commit()
-        db.session.refresh(report)
-        return _serialize_report(report, include_priority=True, include_metadata=True)
-
-
 @blp.route("/heatmap")
 class HeatmapResource(MethodView):
     @blp.response(200)
@@ -914,7 +898,7 @@ class CitizenDashboardStatsResource(MethodView):
             try:
                 all_reports = Report.query.all()
                 for rpt in all_reports:
-                    for res in (rpt.resolution_submissions or []):
+                    for res in (getattr(rpt, 'resolution_submissions', []) or []):
                         if res.get('citizen_id') == citizen.id and res.get('comment'):
                             comments_count += 1
                     for conf in (rpt.citizen_confirmations or []):
@@ -989,45 +973,48 @@ class CitizenValidationsResource(MethodView):
         return validated_reports
 
 
-@blp.route("/citizen/my-resolution-comments")
-class CitizenResolutionCommentsResource(MethodView):
+@blp.route("/citizen/my-comments")
+class CitizenCommentsResource(MethodView):
     @jwt_required()
-    @blp.response(200, CitizenResolutionCommentSchema(many=True))
     def get(self):
-        """Get all resolution comments submitted by authenticated citizen"""
-        citizen = _get_authenticated_citizen()
-        citizen_id = citizen.id
-        
-        # Get all reports where this citizen has submitted a resolution
-        reports = Report.query.options(
-            joinedload(Report.municipality),
-            joinedload(Report.category)
-        ).all()
-        
-        resolution_reports = []
-        for report in reports:
-            resolutions = report.resolution_submissions or []
-            # Check if this citizen is in the resolutions list
-            for resolution in resolutions:
-                if resolution.get("citizen_id") == citizen_id:
-                    resolution_details = {
-                        "submitter_name": resolution.get("citizen_full_name"),
-                        "photos": resolution.get("photos", []),
-                        "comment": resolution.get("comment"),
-                        "submitted_at": resolution.get("created_at"),
-                        "previous_priority": resolution.get("previous_priority"),
-                        "new_priority": resolution.get("new_priority")
-                    }
-                    
-                    resolution_reports.append({
-                        "case_id": report.case_id,
-                        "title": report.title,
-                        "description": report.description,
-                        "municipality": report.municipality.get_name(),
-                        "category": report.category.key if report.category else None,
-                        "status": report.status.value,
-                        "created_at": report.created_at,
-                        "resolution_details": resolution_details
-                    })
-        
-        return resolution_reports
+        """Return comments made by the authenticated citizen (confirmations and resolution comments)"""
+        try:
+            citizen = _get_authenticated_citizen()
+            citizen_id = citizen.id
+
+            comments = []
+            # Scan reports for comments authored by this citizen
+            reports = Report.query.options(joinedload(Report.municipality), joinedload(Report.category)).all()
+            for report in reports:
+                # resolution submissions
+                for res in (getattr(report, 'resolution_submissions', []) or []):
+                    try:
+                        if res.get('citizen_id') == citizen_id and res.get('comment'):
+                            comments.append({
+                                'case_id': report.case_id,
+                                'title': report.title,
+                                'comment': res.get('comment'),
+                                'created_at': res.get('created_at') or res.get('createdAt') or report.resolved_at,
+                                'type': 'resolution'
+                            })
+                    except Exception:
+                        continue
+
+                # citizen confirmations
+                for conf in (report.citizen_confirmations or []):
+                    try:
+                        if conf.get('validator_citizen_id') == citizen_id and conf.get('comment'):
+                            comments.append({
+                                'case_id': report.case_id,
+                                'title': report.title,
+                                'comment': conf.get('comment'),
+                                'created_at': conf.get('created_at') or conf.get('createdAt'),
+                                'type': 'validation'
+                            })
+                    except Exception:
+                        continue
+
+            return comments
+        except Exception as exc:
+            print(f"Error fetching citizen comments: {exc}")
+            return []
