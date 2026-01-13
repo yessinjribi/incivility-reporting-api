@@ -18,13 +18,10 @@ def get_locale():
     if lang in ['ar', 'fr', 'en']:
         return lang
     
-    # Check Accept-Language header
-    accept_language = request.headers.get('Accept-Language', '')
-    
-    if 'ar' in accept_language.lower():
-        return 'ar'
-    elif 'en' in accept_language.lower():
-        return 'en'
+    # Check Accept-Language header using best match
+    best_match = request.accept_languages.best_match(['fr', 'en', 'ar'])
+    if best_match:
+        return best_match
     
     return 'fr'  # Default to French
 

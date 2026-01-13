@@ -2,7 +2,7 @@ import axios from 'axios';
 import { config } from '../config/index.js';
 import { authService } from './auth.js';
 import { showToast } from '../utils/toast.js';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 
 // Create axios instance
 const api = axios.create({
@@ -20,6 +20,8 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // Add current language to Accept-Language header
+    config.headers['Accept-Language'] = i18next.language || 'fr';
     return config;
   },
   (error) => {

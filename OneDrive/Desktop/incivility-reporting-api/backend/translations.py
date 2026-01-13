@@ -111,6 +111,69 @@ def get_translation(enum_type, key, locale='fr'):
     except KeyError:
         return key
 
+# System messages translations
+MESSAGES = {
+    "invalid_base64": {
+        "en": "Invalid base64 content for the image.",
+        "fr": "Contenu base64 invalide pour l'image.",
+        "ar": "محتوى base64 غير صالح للصورة."
+    },
+    "not_valid_image": {
+        "en": "The provided file is not a valid image.",
+        "fr": "Le fichier fourni n'est pas une image valide.",
+        "ar": "الملف المقدم ليس صورة صالحة."
+    },
+    "unsupported_image_format": {
+        "en": "Unsupported image format.",
+        "fr": "Format d'image non pris en charge.",
+        "ar": "تنسيق الصورة غير مدعوم."
+    },
+    "image_exceeds_max_size": {
+        "en": "Image exceeds maximum permitted size.",
+        "fr": "L'image dépasse la taille maximale autorisée.",
+        "ar": "الصورة تتجاوز الحجم المسموح به."
+    },
+    "photo_payload_format": {
+        "en": "Photo payloads must be objects or base64 strings.",
+        "fr": "Les photos doivent être des objets ou des chaînes base64.",
+        "ar": "يجب أن تكون حمولة الصور كائنات أو سلاسل base64."
+    },
+    "photo_entry_needs_data": {
+        "en": "Each photo entry needs a data field.",
+        "fr": "Chaque entrée photo doit contenir un champ data.",
+        "ar": "كل إدخال صورة بحاجة إلى حقل data."
+    },
+    "failed_persist_photos": {
+        "en": "Failed to process uploaded photos.",
+        "fr": "Échec du traitement des photos téléchargées.",
+        "ar": "فشل في معالجة الصور المرفوعة."
+    },
+    "municipality_not_found": {
+        "en": "Municipality not found.",
+        "fr": "Municipalité introuvable.",
+        "ar": "البلدية غير موجودة."
+    },
+    "category_not_found_or_inactive": {
+        "en": "Category not found or inactive.",
+        "fr": "Catégorie introuvable ou inactive.",
+        "ar": "الفئة غير موجودة أو غير نشطة."
+    },
+    "internal_server_error_saving_report": {
+        "en": "Internal server error while saving report.",
+        "fr": "Erreur interne du serveur lors de l'enregistrement du rapport.",
+        "ar": "خطأ داخلي في الخادم أثناء حفظ التقرير."
+    }
+}
+
+
+def get_message(key, locale='fr'):
+    """Return localized system message for key"""
+    try:
+        return MESSAGES[key][locale]
+    except KeyError:
+        # Fallback to English or key
+        return MESSAGES.get(key, {}).get('en', key)
+
 
 def translate_enum_dict(enum_dict, locale='fr'):
     """

@@ -172,6 +172,9 @@ app = create_app()
 @app.errorhandler(Exception)
 def _handle_exception(e):
     from flask import jsonify, request
+    # Log full exception with traceback for easier debugging
+    app.logger.exception('Unhandled exception')
+
     try:
         code = getattr(e, 'code', 500)
     except Exception:

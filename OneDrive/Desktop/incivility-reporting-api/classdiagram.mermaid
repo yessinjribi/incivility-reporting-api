@@ -190,31 +190,31 @@ classDiagram
   }
 
   %% Relationships
-  Municipality ||--o{ Citizen : has
-  Municipality ||--o{ MunicipalityOfficial : has
-  Municipality ||--o{ Report : has
-  Municipality ||--o{ DepartmentBudget : has
-  Municipality ||--o{ MunicipalResource : has
-  Municipality ||--o{ MunicipalityBudgetTransaction : has
+  Municipality "1" --> "*" Citizen : has
+  Municipality "1" --> "*" MunicipalityOfficial : has
+  Municipality "1" --> "*" Report : has
+  Municipality "1" --> "*" DepartmentBudget : has
+  Municipality "1" --> "*" MunicipalResource : has
+  Municipality "1" --> "*" MunicipalityBudgetTransaction : has
 
-  Citizen ||--o{ Report : reports
+  Citizen "1" --> "*" Report : reports
 
-  MunicipalityOfficial ||--o{ Report : assigns/resolves
-  MunicipalityOfficial ||--o{ DepartmentBudget : heads
-  MunicipalityOfficial ||--o{ DepartmentBudgetTransaction : creates
-  MunicipalityOfficial ||--o{ MunicipalityBudgetTransaction : creates
-  MunicipalityOfficial ||--o{ ResourceAllocation : allocates
-  MunicipalityOfficial ||--o{ IncidentResourceUsage : uses
-  MunicipalityOfficial ||--o{ ReportWorker : assigns
+  MunicipalityOfficial "1" --> "*" Report : assigns/resolves
+  MunicipalityOfficial "1" --> "1" DepartmentBudget : heads
+  MunicipalityOfficial "1" --> "*" DepartmentBudgetTransaction : creates
+  MunicipalityOfficial "1" --> "*" MunicipalityBudgetTransaction : creates
+  MunicipalityOfficial "1" --> "*" ResourceAllocation : allocates
+  MunicipalityOfficial "1" --> "*" IncidentResourceUsage : uses
+  MunicipalityOfficial "1" --> "*" ReportWorker : assigns
 
-  Category ||--o{ Report : categorizes
+  Category "1" --> "*" Report : categorizes
 
-  Report ||--o{ ResourceAllocation : requires
-  Report ||--o{ IncidentResourceUsage : uses
-  Report ||--o{ ReportWorker : assigns
+  Report "1" --> "*" ResourceAllocation : requires
+  Report "1" --> "*" IncidentResourceUsage : uses
+  Report "1" --> "*" ReportWorker : assigns
 
-  DepartmentBudget ||--o{ DepartmentBudgetTransaction : records
+  DepartmentBudget "1" --> "*" DepartmentBudgetTransaction : records
 
-  Resource ||--o{ MunicipalResource : inventories
-  Resource ||--o{ ResourceAllocation : allocates
-  Resource ||--o{ IncidentResourceUsage : uses
+  Resource "1" --> "*" MunicipalResource : inventories
+  Resource "1" --> "*" ResourceAllocation : allocates
+  Resource "1" --> "*" IncidentResourceUsage : uses

@@ -402,55 +402,75 @@ class ReportsResource(MethodView):
     @blp.arguments(ReportSubmitSchema)
     @blp.response(201, ReportResponseSchema)
     def post(self, payload):
-        payload.pop("captcha_token", None)
-        is_anonymous = _coerce_to_bool(payload.pop("is_anonymous", None))
+        from i18n_helper import get_locale
+        from translations import get_message
+        current_app.logger.info(f'Report submission attempt with locale: {get_locale()}, payload keys: {list(payload.keys())}')
+        # Wrap the entire handler to ensure we return localized 500 messages on unexpected errors
+        try:
+            payload.pop("captcha_token", None)
+            is_anonymous = _coerce_to_bool(payload.pop("is_anonymous", None))
 
-        photos_payload = payload.pop("photos", [])
+            photos_payload = payload.pop("photos", [])
 
-        municipality = Municipality.query.filter_by(id=str(payload["municipality_id"]))
-        municipality = municipality.first()
-        if not municipality:
-            abort(404, message="Municipality not found")
+            municipality = Municipality.query.filter_by(id=str(payload["municipality_id"]))
+            municipality = municipality.first()
+            if not municipality:
+                abort(404, message=get_message('municipality_not_found', get_locale()))
 
-        category = Category.query.filter_by(id=str(payload["category_id"]))
-        category = category.first()
-        if not category or not category.active:
-            abort(404, message="Category not found or inactive")
+            category = Category.query.filter_by(id=str(payload["category_id"]))
+            category = category.first()
+            if not category or not category.active:
+                abort(404, message=get_message('category_not_found_or_inactive', get_locale()))
 
-        reporter_type = ReportReporterType.ANONYMOUS
-        reporter_citizen = None
-
-        if not is_anonymous:
-            identity = get_jwt_identity()
-            if identity:
-                reporter_citizen = Citizen.query.get(identity)
-                if reporter_citizen:
-                    reporter_type = ReportReporterType.CITIZEN
-        else:
+            reporter_type = ReportReporterType.ANONYMOUS
             reporter_citizen = None
 
-        stored_photos = persist_report_photos(photos_payload)
+            if not is_anonymous:
+                identity = get_jwt_identity()
+                if identity:
+                    reporter_citizen = Citizen.query.get(identity)
+                    if reporter_citizen:
+                        reporter_type = ReportReporterType.CITIZEN
+            else:
+                reporter_citizen = None
 
-        report = Report(
-            case_id=_build_case_id(),
-            title=payload["title"],
-            description=payload["description"],
-            municipality_id=municipality.id,
-            category_id=category.id,
-            latitude=payload["latitude"],
-            longitude=payload["longitude"],
-            reporter_type=reporter_type,
-            reporter_citizen_id=reporter_citizen.id if reporter_citizen else None,
-            severity=getattr(category, "severity_default", current_app.config.get("REPORT_DEFAULT_SEVERITY", 3)),
-            photos=stored_photos or []
-        )
-        db.session.add(report)
-        db.session.flush()
-        report.priority_score = _calculate_priority_score(report)
-        db.session.commit()
-        db.session.refresh(report)
+            try:
+                stored_photos = persist_report_photos(photos_payload)
+            except Exception as e:
+                current_app.logger.exception('Failed to persist report photos')
+                abort(500, message=get_message('failed_persist_photos', get_locale()))
 
-        return _serialize_report(report, include_priority=True)
+            report = Report(
+                case_id=_build_case_id(),
+                title=payload["title"],
+                description=payload["description"],
+                municipality_id=municipality.id,
+                category_id=category.id,
+                latitude=payload["latitude"],
+                longitude=payload["longitude"],
+                reporter_type=reporter_type,
+                reporter_citizen_id=reporter_citizen.id if reporter_citizen else None,
+                severity=getattr(category, "severity_default", current_app.config.get("REPORT_DEFAULT_SEVERITY", 3)),
+                photos=stored_photos or []
+            )
+            current_app.logger.info(f'Created report object: case_id={report.case_id}, severity={report.severity}')
+            db.session.add(report)
+            try:
+                db.session.flush()
+                report.priority_score = _calculate_priority_score(report)
+                db.session.commit()
+            except Exception as e:
+                current_app.logger.exception('Database commit failed while creating report')
+                db.session.rollback()
+                abort(500, message=get_message('internal_server_error_saving_report', get_locale()))
+
+            db.session.refresh(report)
+
+            return _serialize_report(report, include_priority=True)
+        except Exception as e:
+            # Final safety net: log traceback and return localized internal error
+            current_app.logger.exception('Unexpected error in ReportsResource.post')
+            abort(500, message=get_message('internal_server_error_saving_report', get_locale()))
 
     @blp.response(200, ReportListSchema(many=True))
     def get(self):

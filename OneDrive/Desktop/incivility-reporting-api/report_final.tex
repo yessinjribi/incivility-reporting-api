@@ -1,0 +1,415 @@
+\documentclass[a4paper,12pt]{report}
+
+% ---------------- PACKAGES ----------------
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+
+% Layout fixes: no paragraph indentation, ragged bottom to avoid gaps
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\raggedbottom
+\let\cleardoublepage\clearpage
+
+% Keep TOC to one page
+\setcounter{tocdepth}{1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  showstringspaces=false
+}
+
+\begin{document}
+
+% ============================================================
+% TITLE PAGE
+% ============================================================
+\begin{titlepage}
+\centering
+
+\vspace*{0.6cm}
+\includegraphics[width=0.35\textwidth]{images/itbs_logo.png}\\[1.0cm]
+
+{\Large \textbf{Department of Information Technology}}\\[0.3cm]
+{\Large Bachelor of Science in Business Administration}\\[0.2cm]
+{\Large Major: Business Analytics \ \textbar \ Minor: Information Technology}\\[1.2cm]
+
+\rule{0.85\textwidth}{0.6pt}\\[0.4cm]
+
+{\LARGE \textbf{Public Incivility Management API}}\\[0.25cm]
+{\Large \textbf{Design and Implementation of a Civic Incident Management Platform}}\\[0.4cm]
+
+\rule{0.85\textwidth}{0.6pt}\\[2.0cm]
+
+\begin{tabular}{p{7cm} p{7cm}}
+\textbf{Elaborated By:} & \textbf{Professor:} \\
+Yessin Jribi & Mr. Montassar Ben Messaoud \\
+\end{tabular}
+
+\vfill
+{\Large 15 January 2026}
+
+\end{titlepage}
+
+% ============================================================
+% ABSTRACT + DECLARATION
+% ============================================================
+\thispagestyle{plain}
+
+\section*{Abstract}
+Traditional incident management in Tunisian municipalities relies on fragmented channels like phone calls and social media, lacking structured data capture, historical tracking, and accountability. This results in delayed interventions and inefficient resource allocation.
+
+This project presents a Public Incivility Management API designed for Tunisian administrative structures. The platform enables citizens to report urban issues through anonymous or authenticated modes with enhanced tracking.
+
+The technical architecture employs Flask-based RESTful services, PostgreSQL with PostGIS support, and JWT authentication with role-based access control. A novel crowd-verification mechanism allows citizens to validate incidents, reducing false positives. The system implements a four-tier hierarchy: citizens, field workers, department heads, and mayors. The frontend is built with modern JavaScript, Vite, and Tailwind CSS, providing a responsive multilingual interface.
+
+Key features include automated departmental task routing, complete audit trails, budget monitoring, and interactive maps powered by Leaflet and OpenStreetMap. The architecture prioritizes scalability for multi-municipality deployment and interoperability through OpenAPI documentation, transforming informal complaints into actionable intelligence for data-driven urban management.
+
+\bigskip
+\noindent\textbf{Keywords:} Civic Technology, Municipal Governance, REST API, Crowd-Verification, Tunisia, Flask, PostgreSQL, PostGIS, Vite, Tailwind CSS, Role-Based Access Control, Urban Management
+
+\vspace{1cm}
+
+\section*{Declaration of Originality}
+I hereby declare that this report entitled \textit{Public Incivility Management API: Design and Implementation of a Civic Incident Management Platform} is my original work and has been completed independently. All sources of information used in this report have been properly acknowledged. This work has not been submitted, either in part or in full, for the award of any other academic degree.
+
+\newpage
+
+% ============================================================
+% TABLE OF CONTENTS
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+% CHAPTER 1: PROBLEM UNDERSTANDING
+% ============================================================
+\chapter{Problem Understanding}
+
+\section{Overall Purpose of the API}
+The Public Incivility Management API transforms informal citizen complaints into organized, actionable municipal workflows. Traditional management in Tunisia relies on phone calls, physical visits, and social media posts—methods that lack structure, historical records, and performance tracking. This creates inefficient resource allocation and limited accountability.
+
+The API establishes unified digital infrastructure capturing geolocated, timestamped incident data with photographic evidence, implementing structured workflows aligned with Tunisian municipal departments, and enabling data-driven decision-making. The goal is shifting from reactive complaint handling toward proactive, intelligence-driven urban management.
+
+\section{Analysis of Similar Solutions}
+\textbf{FixMyStreet}: Open-source platform with GPS reporting and mature documentation, but lacks alignment with Tunisian legal frameworks and administrative structures.
+
+\textbf{SeeClickFix}: Strong citizen engagement with mobile-first design, but commercial licensing presents cost barriers and workflow management is insufficient for multi-departmental coordination.
+
+\textbf{Social Media}: High visibility and citizen familiarity, but generates unstructured data that cannot be systematically converted into work orders or analyzed for trends.
+
+\textbf{Our Solution (Reporty)}: Differentiates through legal compliance with Tunisian legislation, crowd-verification for data quality, automatic departmental routing based on category mappings, complete audit trails for administrative accountability, and a modern responsive web interface with multilingual support.
+
+\section{Target Audience}
+\textbf{Citizens}: Require simple reporting mechanisms with optional anonymity, transparent status tracking, confidence in municipal action, and intuitive map-based interfaces accessible on both desktop and mobile devices.
+
+\textbf{Municipal Officials}: Field workers need mobile-accessible task lists and status updates. Department heads require department oversight and resource allocation tools. Mayors need municipality-wide dashboards and strategic planning data with visualizations and analytics.
+
+\section{Required Inputs and Expected Outputs}
+\textbf{Inputs}: Incident category, GPS location (via interactive maps), photos (up to 10, max 5MB each), description, optional reporter identification, validation confirmations from other citizens, and status updates from officials.
+
+\textbf{Outputs}: Unique case tracking IDs, real-time status updates, prioritized task queues, performance dashboards with charts, trend analysis via heatmaps, and resolution documentation.
+
+% ============================================================
+% CHAPTER 2: REQUIREMENTS AND PLANNING
+% ============================================================
+\chapter{Requirements and Planning}
+
+\section{Use Cases and Features}
+\textbf{Citizen Features}: Anonymous and authenticated reporting with municipality selection, interactive map location pinning, category selection, photo upload (up to 10 images, 5MB each), character-limited title/description. Email verification for authenticated users. Crowd-verification allows registered citizens to validate reports with proof photos. Public transparency via interactive heatmaps and statistics dashboards.
+
+\textbf{Municipal Features}: Super-admin invitation system with role assignment. Automatic routing to four departments (Parks \& Green Spaces, Urban Planning, Sanitation \& Health, Shared Services). Priority scoring considers severity, validations, proximity, and age. Status lifecycle: Received → Validated → Assigned → In Progress → Resolved → Archived with full audit trails. Field workers submit resolutions with photos; budget deducts automatically. Analytics dashboards show KPIs, bottlenecks, and trends.
+
+\section{Reusable APIs and Libraries}
+\textbf{Mapping}: Leaflet.js, OpenStreetMap, Nominatim (geocoding). \textbf{Email}: SendGrid API. \textbf{Auth}: Flask-JWT-Extended. \textbf{Database}: PostgreSQL with PostGIS. \textbf{Frontend}: Axios, Chart.js, i18next, Flatpickr. \textbf{Build}: Vite, Tailwind CSS, PostCSS.
+
+\section{Constraints}
+The system is designed to operate under realistic municipal conditions:
+\begin{itemize}
+\item \textbf{Intermittent connectivity}: Offline-capable UI patterns (local caching, form persistence, retry queues) and progressive enhancement allow users to create reports while offline; background sync / service worker strategies are planned for eventual PWA support and reliable submission when connectivity is restored.
+\item \textbf{Responsive design}: Mobile-first layout with defined breakpoints ensures usability across devices (mobile phones, tablets, laptops, desktops); map interactions and photo capture are optimized for small screens and touch inputs.
+\item \textbf{Multilingual support}: Multilingual content (French / Arabic / English) with full RTL support for Arabic, locale-aware formatting (dates/numbers) and translation keys managed via i18next to match strings in the codebase.
+\item \textbf{Browser compatibility}: Target modern evergreen browsers supporting ES6 modules and Fetch; graceful degradation and polyfills are used where necessary for older environments.
+\item \textbf{Minimal server maintenance}: Containerized deployment (Docker Compose) with automated migrations (Alembic), CI checks, and health endpoints to reduce manual operational burden.
+\end{itemize}
+
+% ============================================================
+% CHAPTER 3: API DESIGN
+% ============================================================
+\chapter{API Design}
+
+\section{Resource and Endpoint Modeling}
+Core resources include Users (Citizen, MunicipalityOfficial), Reports, Categories, Municipalities, DepartmentBudgets, and Resources. Endpoints follow RESTful conventions: \texttt{/api/v1/\{resource\}} for collections, \texttt{/api/v1/\{resource\}/\{id\}} for individual items, and \texttt{/api/v1/\{resource\}/\{id\}/\{action\}} for operations.
+
+\section{User Hierarchy and Roles}
+Four-tier hierarchy: \textbf{Citizens} (report submission, crowd-verification, tracking), \textbf{Field Workers} (task management, status updates, resolutions), \textbf{Department Heads} (oversight, assignment, analytics), \textbf{Mayors} (municipality-wide access, budgets, cross-department analytics). Anonymous reporting supported.
+
+\section{Department Routing}
+Departments in \texttt{DepartmentKey} enum: \texttt{parks\_green\_spaces} (parks, playgrounds, green spaces), \texttt{urban\_planning} (roads, potholes, sidewalks, buildings, infrastructure), \texttt{sanitation\_health} (waste collection, illegal dumping, public hygiene), \texttt{shared\_services} (street lighting, signage, public facilities). Categories automatically route to departments (e.g., \texttt{pothole} → \texttt{urban\_planning}, \texttt{illegal\_dumping} → \texttt{sanitation\_health}).
+
+% ============================================================
+% CHAPTER 4: DATA MODELING
+% ============================================================
+\chapter{Data Modeling}
+
+\section{Core Entities}
+\textbf{Citizen}: UUID id, email (unique), password\_hash (bcrypt), full\_name, home\_municipality\_id (FK), verified, created\_at.
+
+\textbf{MunicipalityOfficial}: UUID id, email, password\_hash, full\_name, home/work municipality IDs, department\_key (enum), role (super\_admin | mayor | dept\_head | field\_worker), invite fields, verified, created\_at.
+
+\textbf{Report}: case\_id (PRIMARY, format: MUN-YYYY-NNNN), title (50 max), description (500 max), municipality\_id, category\_id, status (enum), coordinates, reporter\_type, priority fields. JSON fields: photos, crowd\_validations, status\_history, resolution\_submissions. Timestamps: created\_at, updated\_at, assigned\_at, resolved\_at.
+
+\textbf{Category}: UUID id, key, department\_key (enum), severity\_default, standard\_resolution\_cost, multilingual names/descriptions (ar/fr/en), active, created\_at.
+
+\textbf{Municipality}: UUID id, multilingual names/governorates, overall\_budget (nullable), timestamps. PostGIS support available.
+
+\textbf{DepartmentBudget}: UUID id, municipality\_id, department\_head\_id, fiscal\_year, allocated\_budget, spent\_budget, is\_active, notes, timestamps.
+
+\section{Relationships}
+Entities are organized with clear referential structure enforced by foreign keys and pragmatic denormalization where useful:
+\begin{itemize}
+\item \textbf{Municipality → Citizens / Officials / Reports (1:N)}: A municipality owns its citizens, officials, and reports. This enables scoped queries, municipality-level dashboards, and budget calculations.
+\item \textbf{Category → Reports (1:N)}: Categories carry department mappings and standard resolution costs and are referenced by reports for routing and budgeting.
+\item \textbf{Report → Municipality / Category / Officials / Citizens}: Each report references its municipality and category and may reference reporter (citizen or official), assigned official, and resolving official. Status history and crowd validations are stored as append-only JSON arrays for auditability while core relations remain normalized for joins and constraints.
+\item \textbf{DepartmentBudget ↔ Municipality}: DepartmentBudget is scoped to a municipality and department head, enabling per-department fiscal tracking and controlled balance adjustments on resolution events.
+\end{itemize}
+
+\section{Class Diagram}
+% Tighter inclusion without float to avoid vertical gaps before the diagram
+\noindent\makebox[\textwidth][c]{\includegraphics[width=\textwidth,height=0.94\textheight,keepaspectratio]{images/class_diagram_a4.png}}
+\vspace{-0.5em}
+\begin{center}
+\captionof{figure}{Project Class Diagram (single-page) showing entity relationships and JSON collections}\label{fig:class}
+\end{center}
+
+% ============================================================
+% CHAPTER 5: IMPLEMENTATION
+% ============================================================
+\chapter{Implementation}
+
+\section{Technology Stack}
+\textbf{Backend}: Python 3.10+, Flask, Flask-Smorest (OpenAPI), Flask-JWT-Extended, Flask-CORS, PostgreSQL 13+ with PostGIS, SQLAlchemy, Alembic, bcrypt, Pillow, SendGrid, pytest.
+
+\textbf{Frontend}: Vanilla JavaScript (ES6+), Vite 5.x, Tailwind CSS 3.4+, Axios, Leaflet, Chart.js, i18next, Flatpickr.
+
+\section{Code Structure}
+\textbf{Backend}: Models (\texttt{models/} - SQLAlchemy entities, enums), Services (\texttt{services/} - auth, email, storage), Resources (\texttt{resources/} - Flask-Smorest blueprints), Configuration (environment-specific configs).
+
+\textbf{Frontend}: Entry point (\texttt{main.js}), Router (client-side routing), Pages (role-organized: citizen, worker, deptHead, mayor, public), Components (MapPicker, PhotoUploader, Modal, Toast, StatusBadge), Services (API clients), Utilities (helpers), i18n (translations).
+
+\section{Key Endpoints}
+\textbf{Auth}: POST \texttt{/auth/register}, \texttt{/auth/login}, \texttt{/auth/verify-email}, \texttt{/officials/authenticate}, \texttt{/officials/invite}.
+
+\textbf{Reports}: POST \texttt{/reports}, GET \texttt{/reports}, \texttt{/reports/\{id\}}, \texttt{/reports/me}, \texttt{/reports/heatmap}, POST \texttt{/reports/\{id\}/confirm}.
+
+\textbf{Workers}: GET \texttt{/workers/tasks}, PATCH \texttt{/workers/tasks/\{id\}/status}, POST \texttt{/workers/tasks/\{id\}/resolution}.
+
+\textbf{Dept Heads}: GET \texttt{/dept-heads/incidents}, POST \texttt{/dept-heads/incidents/\{id\}/assign}, \texttt{/dept-heads/incidents/\{id\}/priority-boost}.
+
+\textbf{Mayors}: GET \texttt{/mayors/dashboard}, \texttt{/mayors/budget}, POST \texttt{/mayors/budget/departments/\{dept\}/increment}.
+
+\section{Security}
+Email verification (6-digit codes, 15min expiry), password policy (12+ chars, mixed case, symbols), JWT tokens (15min access, 7d refresh), role-based decorators, bcrypt hashing (cost 12), rate limiting (100-1000 req/15min by role), HTTPS/HSTS, parameterized queries, XSS/CSRF protection.
+
+% ============================================================
+% CHAPTER 6: TESTING
+% ============================================================
+\chapter{Testing}
+
+\section{Backend Testing}
+\textbf{Unit Tests (pytest)}: Focused tests validate business logic such as priority calculation (severity, validations, time decay, proximity), budget deduction idempotency, crowd-verification rules (self/duplicate prevention), status transition validation, and Marshmallow-based data validation for coordinates and lengths. Authentication tests cover JWT claim inclusion and expiry, and bcrypt hashing checks.
+
+\textbf{Integration Tests}: Use Flask test client to exercise end-to-end HTTP flows: anonymous and authenticated report submissions (including photo uploads), verification workflows, assignment and resolution chains, role-based permissions, and transactional integrity (FKs, rollbacks under error conditions).
+
+\textbf{Fixtures and Mocks}: Tests run against an isolated test DB (seeded via factory functions). External services such as SendGrid, geocoding, and storage are mocked to ensure deterministic test outcomes and fast CI runs.
+
+\textbf{CI / Smoke Tests}: Lightweight smoke checks (health endpoint, sample API call) run during deployment (via START_SERVICES or CI jobs) to verify platform readiness before routing traffic. The test suite referenced in this chapter corresponds to the repository's `tests/` directory (e.g. `test_models.py`, `test_resources.py`, `test_services.py`) and is executed with `pytest` in CI and local runs.
+
+\section{Frontend Testing}
+Manual testing across browsers (Chrome, Firefox, Safari, Edge), devices (desktop 1920×1080, laptop 1366×768, tablet 768×1024, mobile 375×667), user flows per role, map interactions, i18n (language switching, RTL for Arabic). Automated E2E planned (Playwright/Cypress). Backend coverage: 80\% threshold (CI enforced), critical paths >95\%.
+
+% ============================================================
+% CHAPTER 7: DOCUMENTATION AND DEPLOYMENT
+% ============================================================
+\chapter{Documentation and Deployment}
+
+Interactive Swagger UI at \texttt{/api/docs/swagger-ui} with auto-generated OpenAPI 3.0 schema (Flask-Smorest). All endpoints documented with request/response schemas, JWT auth requirements, error codes (\texttt{\{"code", "message", "details"\}}), examples. README covers Docker setup, migrations (Alembic), testing (pytest).
+
+\textbf{Project Images:} Project screenshots and diagrams are included from the repository's \texttt{images/} folder and rendered at optimized sizes below.
+
+Figure~\ref{fig:swagger_overview} shows the Swagger UI with all endpoint groups.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/swagger_overview.png}
+\caption{Swagger UI Overview (project screenshot)}
+\label{fig:swagger_overview}
+\end{figure}
+
+Figure~\ref{fig:swagger_post} demonstrates POST /reports endpoint details.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/swagger_reports_post.png}
+\caption{Swagger UI -- POST /reports Details (project screenshot)}
+\label{fig:swagger_post}
+\end{figure}
+
+\section{Deployment}
+The project provides explicit local and CI-based deployment steps used by the repository:
+\begin{itemize}
+\item \textbf{Local full-stack (recommended for development)}: run \texttt{docker-compose up --build} from the project root or execute the provided \texttt{START\_SERVICES.ps1} PowerShell script which: checks Docker and Node.js availability, initializes or starts backend containers (\texttt{docker-compose up -d} inside \texttt{backend/}), runs basic health checks against \texttt{http://127.0.0.1:5000/health}, and starts the Vite dev server at \texttt{http://localhost:5173} for the frontend.
+\item \textbf{CI / CD (repository)}: Code is pushed to GitHub; GitHub Actions workflows run on pushes and pull requests to perform linting and testing (pytest with coverage checks, eslint) and build verification. Artifact publication or production deploys are not automatically performed from this repository — production deployments and image registry pushes are handled manually or via protected workflows requiring approval.
+\item \textbf{Service endpoints and checks}: Backend runs on \texttt{http://127.0.0.1:5000} with the OpenAPI UI served at \texttt{/api/docs} and OpenAPI JSON at \texttt{/api/openapi.json}. The health endpoint \texttt{/health} is used for readiness checks. Photo uploads are served in development at the configured PHOTO URL base (default \texttt{/media/photos}).
+\end{itemize}
+
+\textbf{Monitoring}: Structured JSON logs and Prometheus metrics are collected as described in project docs; alerts are configured for error rates, latency, and resource exhaustion in the operational setup.
+
+\section{Future Improvements}
+Planned next steps (short term): real-time notifications (WebSockets), E2E test automation (Playwright), PWA capabilities for offline-first behavior, and ML experiments for priority prediction and duplicate detection.
+
+\section{Conclusion}
+The Public Incivility Management API transforms Tunisian municipal governance through structured workflows, transparent reporting, and role-based accountability. Key achievements include RESTful architecture with OpenAPI documentation, JWT-based RBAC, trilingual support (FR/AR/EN with RTL), modern frontend (Vite + Tailwind + Leaflet), crowd-verification mechanisms, and automated budget tracking.
+
+The platform replaces informal complaint channels with data-driven workflows enabling evidence-based decision making and strategic urban planning. Department structure aligns with Tunisian municipal organization, while multilingual (French / Arabic / English) support reflects the linguistic landscape and enables broader accessibility. The API-first architecture creates a foundation for ecosystem growth, positioning the system as both a practical tool for municipalities and a model for digital governance initiatives respecting local realities.
+
+\end{document}
+% ============================================================
+\chapter{Documentation and Deployment}
+
+\section{API Documentation}
+Interactive Swagger UI at \texttt{/api/docs/swagger-ui} with auto-generated OpenAPI 3.0 schema (Flask-Smorest). All endpoints documented with request/response schemas, JWT auth requirements, error codes (\texttt{\{"code", "message", "details"\}}), examples. README covers Docker setup, migrations (Alembic), testing (pytest).
+
+\section{Deployment}
+
+\subsection{GitHub Actions Workflow}
+\textbf{Trigger Events}: Push to develop branch (staging deploy), push to main branch (production deploy with approval), pull requests (tests only).
+
+\textbf{Testing Stage}: 
+\begin{itemize}
+\item Ubuntu runner with Python 3.10 and Node.js 18
+\item Install backend dependencies and run pytest with coverage report
+\item Coverage threshold 80\% enforced (build fails if below)
+\item Frontend build test (npm install, npm run build)
+\item Linting (flake8 for Python, custom checks for JavaScript)
+\end{itemize}
+
+\textbf{Build Stage}:
+\begin{itemize}
+\item Build Docker images for backend and nginx
+\item Tag with commit SHA and branch name
+\item Run Trivy security scanner for vulnerabilities
+\item Push images to Docker registry (Docker Hub or AWS ECR)
+\end{itemize}
+
+\textbf{Deployment Stage}:
+\begin{itemize}
+\item SSH to target server (staging or production)
+\item Backup current database with timestamp
+\item Pull latest images from registry
+\item Run Alembic migrations (database schema updates)
+\item Rolling restart (zero-downtime using Docker health checks)
+\item Smoke tests (health endpoint check, sample API call)
+\item Rollback on failure (restore from backup, revert to previous image)
+\end{itemize}
+
+Staging deploys automatically on develop branch merge. Production requires manual approval from repository maintainers.
+
+\section{Monitoring and Observability}
+
+\subsection{Logging}
+Structured JSON logs with consistent format: timestamp, severity level (DEBUG, INFO, WARNING, ERROR, CRITICAL), correlation ID for request tracing, user ID (if authenticated), endpoint path, response status, execution time, error stack traces.
+
+Logs aggregated to centralized system (ELK Stack: Elasticsearch for storage/search, Logstash for processing, Kibana for visualization, or AWS CloudWatch Logs).
+
+\subsection{Metrics}
+Application metrics collected via Prometheus or CloudWatch:
+\begin{itemize}
+\item \textbf{Response Times}: 50th, 95th, 99th percentile per endpoint
+\item \textbf{Error Rates}: Percentage of 4xx and 5xx responses
+\item \textbf{Request Volume}: Requests per minute/hour
+\item \textbf{Database Performance}: Query execution times, connection pool usage
+\item \textbf{Resource Utilization}: CPU, memory, disk I/O
+\item \textbf{Business Metrics}: Reports created per day, resolution times, validation rate
+\end{itemize}
+
+Dashboards built in Grafana or CloudWatch Dashboards showing real-time metrics with historical trends.
+
+\subsection{Alerting}
+Automated alerts via email, Slack, or PagerDuty:
+\begin{itemize}
+\item Error rate exceeds 5\% over 5-minute window
+\item 95th percentile response time exceeds 1000ms
+\item Database connection pool exhaustion
+\item Disk space below 10\% free
+\item Service health check failures (3 consecutive failures)
+\item SSL certificate expiring within 7 days
+\end{itemize}
+
+\subsection{Health Checks}
+Health endpoint at \texttt{/api/health} returns:
+\begin{lstlisting}
+{
+  "status": "healthy",
+  "timestamp": "2026-01-15T10:30:00Z",
+  "services": {
+    "database": "up",
+    "redis": "up",
+    "storage": "up"
+  },
+  "version": "1.2.3"
+}
+\end{lstlisting}
+
+Used by load balancers, Docker health checks, and monitoring systems to determine instance health.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 9: FUTURE ENHANCEMENTS AND CONCLUSION
+% ============================================================
+\chapter{Future Enhancements and Conclusion}
+
+\section{Planned Improvements}
+\textbf{Real-Time}: WebSockets for push notifications, live dashboard updates.
+
+\textbf{AI/ML}: Priority prediction models, duplicate detection (NLP + image similarity), seasonal forecasting, predictive resource allocation, geographic heatmaps with temporal animation.
+
+\textbf{Mobile}: Native iOS/Android apps with offline-first architecture, GPS navigation, FCM push notifications, biometric auth. PWA for installable web experience.
+
+\textbf{Performance}: Redis caching, CDN for photos, materialized views, GraphQL API, database read replicas, query result caching.
+
+\textbf{Engagement}: Gamification (points, badges, leaderboards), social features (sharing, comments, following).
+
+\textbf{Operations}: Route optimization for workers, contractor management, budget forecasting, external integrations (national systems, GIS, payment).
+
+\textbf{Scalability}: Multi-tenancy (schema-per-tenant), horizontal scaling (load balancers, auto-scaling), microservices decomposition, multi-region deployment.
+
+\section{Conclusion}
+The Public Incivility Management API transforms Tunisian municipal governance through structured workflows, transparent reporting, and role-based accountability. Key achievements: RESTful architecture with OpenAPI docs, JWT-based RBAC, trilingual support (FR/AR/EN with RTL), modern frontend (Vite + Tailwind + Leaflet), crowd-verification mechanisms, automated budget tracking.
+
+\textbf{Impact}: Replaces informal complaint channels with structured data-driven workflows enabling evidence-based decision making and strategic urban planning. Department structure aligns with Tunisian municipal organization; multilingual (French / Arabic / English) support reflects the linguistic landscape; mobile-first design addresses high mobile adoption.
+
+The API-first architecture with comprehensive documentation creates a foundation for ecosystem growth. Future enhancements (real-time communication, AI analytics, native apps) build upon this solid technical foundation. The platform serves as both a practical tool and a model for digital governance initiatives respecting local realities.
+
+\vspace{1cm}
+\noindent\rule{\textwidth}{0.4pt}
+\noindent\textbf{Technical Notes}: Export diagrams at 1200×800px @ 300 DPI (PNG) or vector (PDF/SVG). Run \texttt{npm run dev} for frontend, \texttt{flask run} for backend, \texttt{pytest --cov} for testing.
+
+\end{document}

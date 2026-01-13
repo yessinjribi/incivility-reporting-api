@@ -1,0 +1,334 @@
+\documentclass[a4paper,12pt]{report}
+
+% ---------------- PACKAGES ----------------
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{setspace}
+
+% Layout and paragraph behavior (no extra leading spaces, consistent alignment)
+\setlength{\parindent}{0pt}        % No paragraph indentation
+\setlength{\parskip}{0.5em}        % Small vertical space between paragraphs
+\raggedbottom                       % Avoid LaTeX stretching pages which can leave large white gaps
+% Make report single-sided behavior for chapter breaks (avoid blank pages on new chapters)
+\let\cleardoublepage\clearpage
+
+% Table of contents depth to keep content page to one page
+\setcounter{tocdepth}{1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  showstringspaces=false
+}
+
+% Recommended image inclusion helper macro (shows full content, keeps aspect ratio)
+\newcommand{\fullimage}[2][]{%
+  \begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio,#1]{#2}
+  \end{figure}
+}
+
+\begin{document}
+
+% ============================================================
+% TITLE PAGE
+% ============================================================
+\begin{titlepage}
+\centering
+
+\vspace*{0.6cm}
+\includegraphics[width=0.35\textwidth]{images/itbs_logo.png}\\[1.0cm]
+
+{\Large \textbf{Department of Information Technology}}\\[0.3cm]
+{\Large Bachelor of Science in Business Administration}\\[0.2cm]
+{\Large Major: Business Analytics \ \textbar \ Minor: Information Technology}\\[1.2cm]
+
+\rule{0.85\textwidth}{0.6pt}\\[0.4cm]
+
+{\LARGE \textbf{Public Incivility Management API}}\\[0.25cm]
+{\Large \textbf{Design and Implementation of a Civic Incident Management Platform}}\\[0.4cm]
+
+\rule{0.85\textwidth}{0.6pt}\\[2.0cm]
+
+\begin{tabular}{p{7cm} p{7cm}}
+\textbf{Elaborated By:} & \textbf{Professor:} \\
+Yessin Jribi & Mr. Montassar Ben Messaoud \\
+\end{tabular}
+
+\vfill
+{\Large 15 January 2026}
+
+\end{titlepage}
+
+% ============================================================
+% PAGE 2: ABSTRACT + DECLARATION
+% ============================================================
+\thispagestyle{plain}
+
+\section*{Abstract}
+Traditional incident management in Tunisian municipalities relies on fragmented channels like phone calls and social media, lacking structured data capture, historical tracking, and accountability. This results in delayed interventions and inefficient resource allocation.
+
+This project presents a Public Incivility Management API designed for Tunisian administrative structures. The platform enables citizens to report urban issues through anonymous or authenticated modes with enhanced tracking.
+
+The technical architecture employs a Flask-based REST API, PostgreSQL (PostGIS supported), and JWT authentication with role-based access control. A crowd-verification mechanism allows citizens to validate incidents, reducing false positives. The system implements a four-tier hierarchy: citizens, field workers, department heads, and mayors.
+
+Key features include automated departmental task routing, complete audit trails, and budget monitoring. The architecture prioritizes scalability for multi-municipality deployment and interoperability through OpenAPI documentation, transforming informal complaints into actionable intelligence for data-driven urban management.
+
+\bigskip
+\noindent\textbf{Keywords:} Civic Technology, Municipal Governance, REST API, Crowd-Verification, Tunisia, Flask, PostgreSQL, PostGIS (optional), JWT, Role-Based Access Control
+
+\vspace{1cm}
+
+\section*{Declaration of Originality}
+I hereby declare that this report entitled \textit{Public Incivility Management API: Design and Implementation of a Civic Incident Management Platform} is my original work and has been completed independently. All sources of information used in this report have been properly acknowledged. This work has not been submitted, either in part or in full, for the award of any other academic degree.
+
+\newpage
+
+% ============================================================
+% TABLE OF CONTENTS (kept to one page: chapters + top-level sections)
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+% CHAPTER 1: PROBLEM UNDERSTANDING
+% ============================================================
+\chapter{Problem Understanding}
+
+\section{Overall Purpose of the API}
+The Public Incivility Management API transforms informal citizen complaints into organized, actionable municipal workflows. Traditional management in Tunisia relies on phone calls, physical visits, and social media posts—methods that lack structure, historical records, and performance tracking. This creates inefficient resource allocation and limited accountability.
+
+The API establishes a unified digital infrastructure capturing geolocated, timestamped incident data with photographic evidence, implementing structured workflows aligned with municipal departments, and enabling data-driven decision-making.
+
+\section{Analysis of Similar Solutions}
+\textbf{FixMyStreet}: Open-source platform with GPS reporting and mature documentation, but lacks alignment with Tunisian administrative structures.
+
+\textbf{SeeClickFix}: Good citizen engagement patterns, but commercial licensing presents cost barriers and multi-department workflow limitations.
+
+\textbf{Social Media}: High visibility but produces unstructured data that cannot be systematically converted into work orders.
+
+\textbf{Our Solution (Reporty)}: Differentiates through crowd-verification, automatic departmental routing using per-municipality mappings, and audit trails for administrative accountability.
+
+\section{Target Audience}
+\textbf{Citizens}: Simple reporting, optional anonymity, status tracking, and evidence uploads.
+
+\textbf{Municipal Officials}: Field workers need mobile-aware task lists; department heads need allocation and analytics; mayors need municipality-wide dashboards.
+
+\section{Required Inputs and Expected Outputs}
+\textbf{Inputs}: Incident category, coordinates, photos (recommended: full content preserved — see Image Guidelines), description, optional reporter identity, and crowd validations.
+
+\textbf{Outputs}: Case IDs, real-time status updates, prioritized task queues, dashboards, and resolution documentation.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 2: REQUIREMENTS AND PLANNING
+% ============================================================
+\chapter{Requirements and Planning}
+
+\section{Use Cases and Features}
+\subsection{Citizen Features}
+\textbf{Anonymous Reporting}: Municipality selection, location pinning, category selection, photo upload (up to 10 images). Title and description limits enforced by API schemas.
+
+\textbf{Authenticated Reporting}: Email verification, password policy, optional identity toggle, personal dashboard, and saved locations.
+
+\textbf{Crowd-Verification}: Registered users can validate incidents with proof photos and comments.
+
+\subsection{Municipal Features}
+\textbf{Account Setup}: Super-admin invitation flow with time-limited setup links.
+
+\textbf{Workflow Management}: Automatic routing to departments based on category-to-department mappings configurable per municipality. Priority scoring combines severity, validations, proximity, and age.
+
+\textbf{Status Lifecycle}: Received → Validated → Assigned → In Progress → Resolved → Archived. Every transition is recorded in status history with actor and timestamp.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 3: API DESIGN
+% ============================================================
+\chapter{API Design}
+
+\section{Resource and Endpoint Modeling}
+Core resources: Citizens, Reports, Categories, Municipalities, DepartmentBudgets, Resources. Endpoint conventions follow /api/v1/{resource} and action endpoints under resource paths.
+
+\section{User Hierarchy and Roles}
+See code enums: Citizen, Field Worker, Department Head, Mayor, plus a Super Admin role for initial setup.
+
+\section{Department Routing}
+Departments defined in code (\texttt{models.enums.DepartmentKey}):
+\begin{itemize}
+  \item \textbf{parks\\_green\\_spaces} (parks and green-space maintenance)
+  \item \textbf{urban\\_planning} (roads, potholes, urban repairs)
+  \item \textbf{sanitation\\_health} (waste management, illegal dumping)
+  \item \textbf{shared\\_services} (street lighting, signage, shared utilities)
+\end{itemize}
+
+Example category → department mappings (configurable per municipality):
+\begin{itemize}
+  \item \texttt{pothole} → \texttt{urban\_planning}
+  \item \texttt{illegal\_dumping} → \texttt{sanitation\_health}
+  \item \texttt{street\_lighting} → \texttt{shared\_services}
+  \item \texttt{graffiti} → \texttt{shared\_services} or \texttt{parks\_green\_spaces}
+\end{itemize}
+
+Mappings are stored per municipality so different local organizations can override defaults.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 4: DATA MODELING
+% ============================================================
+\chapter{Data Modeling}
+This section reflects the actual database models implemented in the codebase (see \texttt{backend/models}). Key fields are listed to match the implementation.
+
+\section{Core Entities}
+\textbf{Citizen}: \texttt{id (UUID), email (unique), password\_hash, full\_name, home\_municipality\_id, verified, created\_at}. Passwords hashed with bcrypt.
+
+\textbf{MunicipalityOfficial}: \texttt{id, email, password\_hash, full\_name, home\_municipality\_id, work\_municipality\_id, department\_key (enum), role (enum), verified, created\_at}.
+
+\textbf{Report}: \texttt{case\_id (PRIMARY), title, description, municipality\_id, category\_id, status (enum), latitude, longitude, reporter\_type (enum), manual\_priority\_boost, severity, priority\_score}. Complex fields stored as JSON: \texttt{photos}, \texttt{crowd\_validations}, \texttt{status\_history}, \texttt{resolution\_submissions}. Timestamps: \texttt{created\_at}, \texttt{updated\_at}, \texttt{assigned\_at}, \texttt{resolved\_at}.
+
+\textbf{Category}: \texttt{id, key, department\_key (enum), severity\_default, standard\_resolution\_cost, name\_ar, name\_fr, name\_en, description\_*, active, created\_at}.
+
+\textbf{Municipality}: \texttt{id, name\_ar, name\_fr, name\_en, governorate\_*, overall\_budget (nullable), created\_at}. (PostGIS support available in deployment if mapping boundaries are added.)
+
+\section{Relationships}
+Municipality → Citizens/Officials/Reports (1:N), Category → Reports (1:N). Many audit/history fields are stored as JSON arrays for efficient append-only operations.
+
+\section{Class Diagram}
+Figure~\ref{fig:class} (uses diagram image exported from the workspace). The diagram shows relationships and JSON-based embedded collections.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth,height=0.85\textheight,keepaspectratio]{images/class_diagram.png}
+\caption{Class Diagram of the Public Incivility Management System}
+\label{fig:class}
+\end{figure}
+
+\clearpage
+
+% ============================================================
+% CHAPTER 5: IMPLEMENTATION
+% ============================================================
+\chapter{Implementation}
+
+\section{Technology Stack}
+\textbf{Backend}: Python 3.10+, Flask, Flask-Smorest (OpenAPI generation), Flask-JWT-Extended (JWT management), Flask-CORS.
+
+\textbf{Database}: PostgreSQL (13+). PostGIS is included in the deployment image for future geospatial features.
+
+\textbf{ORM / Migrations}: SQLAlchemy, Alembic.
+
+\textbf{Email}: SendGrid (configured via environment variables in \texttt{backend/config.py}).
+
+\textbf{Image Handling}: Pillow for EXIF extraction and optimizations. Stored image metadata kept in JSON fields.
+
+\textbf{Testing / Quality}: pytest, coverage.py, pre-commit hooks (black, flake8).
+
+\section{Code Structure}
+\textbf{Models}: \texttt{backend/models/}\newline
+\textbf{Resources / API}: \texttt{backend/resources/} (Flask-Smorest blueprints)
+\textbf{Services}: \texttt{backend/services/} (email, storage, captcha)
+
+\section{Key Endpoints}
+(See the project's \texttt{endpoints\_document.md} for the full list). Representative endpoints:
+\begin{itemize}
+  \item POST \texttt{/api/v1/auth/register} - Register citizen
+  \item POST \texttt{/api/v1/auth/login} - Login
+  \item POST \texttt{/api/v1/reports} - Submit report
+  \item GET \texttt{/api/v1/reports/public/categories} - Public categories
+  \item POST \texttt{/api/v1/dept-heads/incidents/{case\_id}/assign} - Assign to worker
+  \item PATCH \texttt{/api/v1/workers/tasks/{case\_id}/status} - Worker updates status
+  \item GET \texttt{/api/v1/mayors/dashboard} - Mayor dashboard
+\end{itemize}
+
+\section{Security Implementation}
+Authentication uses email verification and JWTs (access + refresh), role-based decorators protect endpoints, and the code uses parameterized queries through SQLAlchemy. Sensitive data handling and rate limiting are implemented in services.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 6: TESTING
+% ============================================================
+\chapter{Testing}
+All testing content is consolidated in one chapter to avoid duplication. Tests mirror the code structure and validate both business logic and end-to-end flows.
+
+\section{Unit Tests}
+Unit tests validate priority score calculations, crowd-validation rules (one validation per user per report), budget deduction idempotency, and status transition rules that prevent invalid jumps. Marshmallow schemas are tested to ensure validation and error message formatting.
+
+\section{Integration Tests}
+Integration tests perform full HTTP request-response cycles using test clients: report submission (anonymous/authenticated), crowd verification, departmental assignment workflow, worker resolution submissions (including photo uploads), and analytics endpoints. Tests use isolated database instances seeded with fixtures and verify constraints, foreign keys, and transaction rollbacks.
+
+\section{Test Tooling / Coverage}
+pytest is the test runner; coverage threshold set to 80\% in CI. Tests use factory fixtures, authentication helpers, and mocks for external services (SendGrid, Nominatim).
+
+\clearpage
+
+% ============================================================
+% CHAPTER 7: DOCUMENTATION
+% ============================================================
+\chapter{Documentation}
+
+\section{OpenAPI / Swagger}
+Flask-Smorest auto-generates OpenAPI specs accessible at \texttt{/api/docs} and \texttt{/api/openapi.json}. The specs are used to generate client SDKs and API docs.
+
+\section{Error Handling}
+Consistent JSON error format with a top-level \texttt{success} boolean, an \texttt{error} object (\texttt{code}, \texttt{message}, optional \texttt{details}), and a timestamp.
+
+\section{Authentication Guide}
+Registration → Email verification → Login (access + refresh tokens). Use \texttt{Authorization: Bearer <token>} for protected endpoints.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 8: DEPLOYMENT
+% ============================================================
+\chapter{Deployment}
+
+\section{Dockerization}
+Application image (Python 3.10-slim) and PostgreSQL (PostGIS) compose file available. Environment-specific compose overrides are used for production vs. staging.
+
+\section{CI/CD}
+GitHub Actions runs tests, builds images (SHA tags), runs Trivy security scans, and optionally deploys (manual approval to production).
+
+\section{Monitoring}
+Structured logs (JSON), metrics (response times), and alerts (error rate, latency spikes). Health check at \texttt{/api/health}.
+
+\clearpage
+
+% ============================================================
+% CHAPTER 9: FUTURE WORK AND CONCLUSION
+% ============================================================
+\chapter{Future Enhancements and Conclusion}
+Planned improvements include WebSockets for real-time updates, ML-based priority prediction, mobile apps with offline support, and advanced analytics. Multi-tenancy, read replicas, and microservice decomposition are next steps for scaling.
+
+\section{Conclusion}
+The Public Incivility Management API provides a practical, extensible platform for Tunisian municipalities to modernize incident management, increase transparency, and enable data-driven decisions.
+
+\vspace{1cm}
+\noindent\textbf{Appendix: Image & Layout Guidelines}\
+\begin{itemize}
+  \item To ensure full content of images is visible when included in the report, use the provided \texttt{\textbackslash fullimage{<path>}} macro. This sets width to paper text width and limits height to 85\% of text height while keeping the aspect ratio.
+  \item Recommended export sizes for raster images: 1200 × 800 pixels at 300 DPI for full-width figures. Diagrams are better exported as vector PDF/SVG where possible.
+  \item For photos used as evidence, keep originals but include optimized copies (JPEG, max 5MB) in the project. The API supports up to 10 photos per report and verifies size/types.
+  \item To avoid extra leading spaces when editing source, make sure lines do not begin with a literal space character. With \texttt{\setlength{\parindent}{0pt}} the rendered text will be left-aligned and consistent.
+\end{itemize}
+
+\end{document}

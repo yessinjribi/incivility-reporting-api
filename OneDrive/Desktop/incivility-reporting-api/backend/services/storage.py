@@ -14,6 +14,8 @@ from marshmallow import ValidationError
 from PIL import Image
 from werkzeug.utils import secure_filename
 
+from utils.time import to_isoutc
+
 _DATA_URI_PATTERN = re.compile(r"data:(image/(png|jpeg|jpg|webp));base64,(.+)", re.IGNORECASE)
 
 
@@ -60,9 +62,13 @@ def _normalize_payload(value):
         return {"data": value}
     if isinstance(value, dict):
         if "data" not in value:
-            abort(400, message="Each photo entry needs a data field.")
+            from i18n_helper import get_locale
+            from translations import get_message
+            abort(400, message=get_message('photo_entry_needs_data', get_locale()))
         return value
-    abort(400, message="Photo payloads must be objects or base64 strings.")
+    from i18n_helper import get_locale
+    from translations import get_message
+    abort(400, message=get_message('photo_payload_format', get_locale()))
 
 
 def _decode_image(payload: str):
@@ -72,30 +78,40 @@ def _decode_image(payload: str):
     try:
         decoded = base64.b64decode(payload)
     except (binascii.Error, ValueError):
-        abort(400, message="Invalid base64 content for the image.")
+        from i18n_helper import get_locale
+        from translations import get_message
+        abort(400, message=get_message('invalid_base64', get_locale()))
 
     try:
         with Image.open(BytesIO(decoded)) as image:
             image_format = image.format
     except (OSError, ValueError):
-        abort(400, message="The provided file is not a valid image.")
+        from i18n_helper import get_locale
+        from translations import get_message
+        abort(400, message=get_message('not_valid_image', get_locale()))
 
     if not image_format:
-        abort(400, message="Unable to determine the image format.")
+        from i18n_helper import get_locale
+        from translations import get_message
+        abort(400, message=get_message('not_valid_image', get_locale()))
 
     extension = image_format.lower()
     if extension == "jpeg":
         extension = "jpg"
 
     if extension not in current_app.config["ALLOWED_IMAGE_EXTENSIONS"]:
-        abort(400, message="Unsupported image format.")
+        from i18n_helper import get_locale
+        from translations import get_message
+        abort(400, message=get_message('unsupported_image_format', get_locale()))
 
     return decoded, extension
 
 
 def _ensure_size(data, max_size):
     if len(data) > max_size:
-        abort(400, message="Image exceeds maximum permitted size.")
+        from i18n_helper import get_locale
+        from translations import get_message
+        abort(400, message=get_message('image_exceeds_max_size', get_locale()))
 
 
 def _build_filename(provided=None):
