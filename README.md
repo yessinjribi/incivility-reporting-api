@@ -72,6 +72,3 @@ Keep changes small and documented in PR descriptions.
 
 📫 Contact
 If you need help running the project or want to contribute, open an issue or a pull request on GitHub.
-Thank you for working on this project! ⚡️
-
-132 lines, 502 words, 3815 chars
