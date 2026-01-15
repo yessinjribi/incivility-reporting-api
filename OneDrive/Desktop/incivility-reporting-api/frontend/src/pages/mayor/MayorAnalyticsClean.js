@@ -200,20 +200,22 @@ export class MayorAnalytics {
     try {
       const lang = i18next.language || 'fr';
       if (startEl) {
-        flatpickr(startEl, {
+        const opts = {
           dateFormat: 'd/m/Y',
           defaultDate: this.state.start_display,
-          locale: (lang === 'fr' ? 'fr' : undefined),
           onChange: (selectedDates, dateStr) => { startEl.value = dateStr; startEl.dispatchEvent(new Event('change')); }
-        });
+        };
+        if (lang === 'fr') opts.locale = 'fr';
+        flatpickr(startEl, opts);
       }
       if (endEl) {
-        flatpickr(endEl, {
+        const opts2 = {
           dateFormat: 'd/m/Y',
           defaultDate: this.state.end_display,
-          locale: (lang === 'fr' ? 'fr' : undefined),
           onChange: (selectedDates, dateStr) => { endEl.value = dateStr; endEl.dispatchEvent(new Event('change')); }
-        });
+        };
+        if (lang === 'fr') opts2.locale = 'fr';
+        flatpickr(endEl, opts2);
       }
     } catch (e) {
       // ignore if flatpickr not available

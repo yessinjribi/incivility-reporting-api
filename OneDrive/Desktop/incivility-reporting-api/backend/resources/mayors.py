@@ -351,23 +351,6 @@ class MayorStats(MethodView):
         }
 
 
-@blp.route('/ai-suggestions')
-class MayorAISuggestions(MethodView):
-    @jwt_required()
-    def get(self):
-        official = _require_mayor()
-        suggestions = _generate_suggestions(official.work_municipality_id)
-        return {"suggestions": suggestions}
-
-
-@blp.route('/approvals/pending')
-class MayorPendingApprovals(MethodView):
-    @jwt_required()
-    def get(self):
-        # Resource requests and approvals have been removed from the API
-        abort(410, message="Resource request approvals are disabled")
-
-
 @blp.route('/reports/recent')
 class MayorRecentReports(MethodView):
     @jwt_required()

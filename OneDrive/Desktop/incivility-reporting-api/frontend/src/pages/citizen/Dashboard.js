@@ -34,7 +34,7 @@ export class CitizenDashboard {
             </div>
             <div class="flex items-center gap-3">
               <div id="citizen-lang-switcher-container"></div>
-              <button id="citizen-dashboard-logout" class="btn-outline self-start md:self-center">
+              <button id="citizen-dashboard-logout" class="btn-outline h-10 inline-flex items-center justify-center self-center">
                 ${t('nav.logout')}
               </button>
             </div>
@@ -234,7 +234,7 @@ export class CitizenDashboard {
         <div class="text-center py-12 text-neutral-gray-500 space-y-4">
           <div class="text-4xl">📭</div>
           <p class="text-lg font-semibold">${t('citizen.noReports')}</p>
-          <button id="citizen-dashboard-create-report" class="btn-primary">
+          <button id="citizen-dashboard-create-report" class="btn-primary mx-auto">
             ${t('citizen.createFirst')}
           </button>
         </div>

@@ -52,10 +52,6 @@ class OfficialCompleteSetupSchema(Schema):
     home_municipality_id = fields.UUID(required=True)
 
 
-class OfficialResendSchema(Schema):
-    email = fields.Email(required=True)
-
-
 class OfficialLoginSchema(Schema):
     email = fields.Email(required=True)
     password = fields.Str(required=True)
@@ -233,43 +229,6 @@ class OfficialCompleteSetupResource(MethodView):
         }
 
         return tokens, 200
-
-
-@blp.route('/resend-code')
-class OfficialResendCodeResource(MethodView):
-    @blp.arguments(OfficialResendSchema)
-    @blp.response(200)
-    def post(self, payload):
-        email = payload['email'].strip().lower()
-        official = MunicipalityOfficial.query.filter_by(email=email).first()
-        if not official:
-            abort(404, message='Official not found')
-
-        if official.verified:
-            return {'message': 'Already verified'}, 200
-
-        # Limit resend attempts
-        if official.verification_resend_count is not None and official.verification_resend_count >= 3:
-            abort(429, message='Maximum resend attempts reached')
-
-        code_length = Config.EMAIL_VERIFICATION_CODE_LENGTH
-        verification_code = f"{secrets.randbelow(10 ** code_length):0{code_length}d}"
-        verification_expires_at = datetime.utcnow() + timedelta(minutes=Config.EMAIL_VERIFICATION_CODE_EXPIRY_MINUTES)
-
-        official.email_verification_code = verification_code
-        official.verification_expires_at = verification_expires_at
-        official.verification_sent_at = datetime.utcnow()
-        official.verification_resend_count = (official.verification_resend_count or 0) + 1
-        db.session.commit()
-
-        send_verification_email(
-            email=official.email,
-            full_name=official.full_name,
-            verification_code=verification_code,
-            language=Config.DEFAULT_LANGUAGE
-        )
-
-        return {'success': True, 'message': 'Verification code resent'}, 200
 
 
 def _validate_password_strength(password: str):
@@ -570,87 +529,4 @@ class OfficialMeResource(MethodView):
             "department_key": official.department_key.value if official.department_key else None,
             "work_municipality_id": official.work_municipality_id,
             "home_municipality_id": official.home_municipality_id
-        }, 200
-
-
-@blp.route("/home-municipality")
-class SetHomeMunicipalityResource(MethodView):
-    @jwt_required()
-    @blp.arguments(SetHomeMunicipalitySchema)
-    def patch(self, payload):
-        """Set home municipality for official (available to all authenticated officials)"""
-        official = _get_authenticated_official()
-        
-        home_municipality = Municipality.query.get(str(payload["home_municipality_id"]))
-        if not home_municipality:
-            abort(404, message="Home municipality not found")
-        
-        official.home_municipality_id = home_municipality.id
-        db.session.commit()
-        db.session.refresh(official)
-        
-        return {
-            "success": True,
-            "message": "Home municipality set successfully",
-            "home_municipality_id": official.home_municipality_id,
-            "home_municipality": home_municipality.get_name()
-        }, 200
-
-
-class RevokeAccessSchema(Schema):
-    official_id = fields.UUID(required=True)
-
-
-@blp.route("/revoke-access")
-class RevokeAccessResource(MethodView):
-    @jwt_required()
-    @blp.arguments(RevokeAccessSchema)
-    def post(self, payload):
-        """Revoke access from an official (same permissions as invite)
-        - Root Admin can revoke any official
-        - Mayor can revoke department heads and workers in their municipality
-        - Department Head can revoke workers in their department
-        """
-        current_official = _get_authenticated_official()
-        target_official_id = str(payload["official_id"])
-        
-        # Can't revoke yourself
-        if current_official.id == target_official_id:
-            abort(400, message="You cannot revoke your own access")
-        
-        target_official = MunicipalityOfficial.query.get(target_official_id)
-        if not target_official:
-            abort(404, message="Official not found")
-        
-        # Determine if current user can revoke the target official
-        can_revoke = False
-        
-        if current_official.role == OfficialRole.SUPER_ADMIN:
-            # Root admin can revoke anyone
-            can_revoke = True
-        
-        elif current_official.role == OfficialRole.MAYOR:
-            # Mayor can revoke department heads and workers in their municipality
-            if target_official.work_municipality_id == current_official.work_municipality_id:
-                if target_official.role in [OfficialRole.DEPT_HEAD, OfficialRole.FIELD_WORKER]:
-                    can_revoke = True
-        
-        elif current_official.role == OfficialRole.DEPT_HEAD:
-            # Department head can revoke workers in their department
-            if (target_official.work_municipality_id == current_official.work_municipality_id and
-                target_official.role == OfficialRole.FIELD_WORKER and
-                target_official.department_key == current_official.department_key):
-                can_revoke = True
-        
-        if not can_revoke:
-            abort(403, message="You do not have permission to revoke this official")
-        
-        # Deactivate the official (delete from database)
-        db.session.delete(target_official)
-        db.session.commit()
-        
-        return {
-            "success": True,
-            "message": f"Access revoked for {target_official.full_name}",
-            "revoked_official_id": target_official_id
         }, 200

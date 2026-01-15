@@ -694,6 +694,7 @@ export class DepartmentHeadDashboard {
         // Attach handlers
         requestResourceModal.querySelector('#request-resource-cancel')?.addEventListener('click', () => {
           requestResourceModal.classList.add('hidden'); requestResourceModal.style.display = 'none';
+          try { (document.getElementById('dept-head-request-resource') || document.body).focus(); } catch (e) { /* noop */ }
         });
         requestResourceModal.querySelector('#request-resource-form')?.addEventListener('submit', (e) => this.submitResourceRequest(e));
       } catch (e) { console.warn('Failed to create requestResourceModal dynamically', e); }
@@ -724,6 +725,7 @@ export class DepartmentHeadDashboard {
         document.body.appendChild(requestResourceSimpleModal);
         requestResourceSimpleModal.querySelector('#request-resource-simple-cancel')?.addEventListener('click', () => {
           requestResourceSimpleModal.classList.add('hidden'); requestResourceSimpleModal.style.display = 'none';
+          try { (document.getElementById('dept-head-request-resource-simple') || document.body).focus(); } catch (e) { /* noop */ }
         });
         requestResourceSimpleModal.querySelector('#request-resource-simple-form')?.addEventListener('submit', (e) => this.submitSimpleResourceRequest(e));
       } catch (e) { console.warn('Failed to create requestResourceSimpleModal dynamically', e); }
@@ -843,6 +845,9 @@ export class DepartmentHeadDashboard {
         addWorkerModal.style.visibility = 'hidden';
         addWorkerModal.setAttribute('aria-hidden', 'true');
       }
+      try {
+        (addWorkerBtn || document.getElementById('dept-head-add-worker') || document.body).focus();
+      } catch (e) { /* noop */ }
     });
 
     addWorkerForm?.addEventListener('submit', async (e) => {
@@ -1762,6 +1767,15 @@ export class DepartmentHeadDashboard {
       modal.setAttribute('aria-hidden', 'true');
     }
 
+    // Move focus away from modal content to avoid aria-hidden on a focused element
+    try {
+      if (this._pendingAssignSelect) {
+        this._pendingAssignSelect.focus();
+      } else {
+        document.body.focus();
+      }
+    } catch (e) { /* noop */ }
+
     // If there was a pending status-select that we opened the modal for and the assignment
     // was NOT confirmed, revert the select back to its previous value
     try {
@@ -1904,9 +1918,17 @@ export class DepartmentHeadDashboard {
     showLoading();
 
     try {
-      if (!this.selectedIncident) throw new Error('No incident selected');
+      if (!this.selectedIncident) {
+        showToast(i18next.t('deptHead.errors.noIncidentSelected') || 'No incident selected', 'error');
+        hideLoading();
+        return;
+      }
       const incidentIdentifier = this.selectedIncident.id || this.selectedIncident.case_id || this.selectedIncident.caseId;
-      if (!incidentIdentifier) throw new Error('Selected incident missing identifier');
+      if (!incidentIdentifier) {
+        showToast(i18next.t('deptHead.errors.missingIncidentIdentifier') || 'Selected incident missing identifier', 'error');
+        hideLoading();
+        return;
+      }
 
       // Send worker_ids array to support multiple workers
       if (apiService.deptHead.assignWorkerToIncident) {

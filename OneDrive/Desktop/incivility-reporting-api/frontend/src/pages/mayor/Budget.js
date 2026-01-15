@@ -359,7 +359,7 @@ export class MayorBudget {
       const bud = (this.budgetData.budgets || []).find(x => x.key === dk) || {};
       // Clear input for new allocation amount
       document.getElementById('edit-allocated').value = '';
-      document.getElementById('edit-allocated').placeholder = 'Montant à allouer';
+      document.getElementById('edit-allocated').placeholder = (this.safeT && this.safeT('mayor.amountToAllocate')) || 'Montant à allouer';
       modal.classList.remove('hidden');
       modal.style.display = 'flex';
     }));
